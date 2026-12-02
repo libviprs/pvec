@@ -66,7 +66,9 @@ pub struct Calibration {
 impl Calibration {
     /// The number of records present, which is the `count` of the block's directory entry.
     pub fn records(&self) -> u32 {
-        u32::from(self.scale.is_some()) + u32::from(self.georeference.is_some()) + u32::from(self.ext.is_some())
+        u32::from(self.scale.is_some())
+            + u32::from(self.georeference.is_some())
+            + u32::from(self.ext.is_some())
     }
 }
 
@@ -439,7 +441,7 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
     (
         "CAL-06",
         "BadPoints",
-        "two control points with the same source point and different world points, or a measured pair no further apart than NP-06's degenerate length",
+        "two control points with the same source point and different world points (a typed point also clashes by a different frame or elevation), or a measured pair no further apart than NP-06's degenerate length",
     ),
     (
         "CAL-07",
@@ -449,13 +451,17 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
     (
         "CAL-08",
         "BadTag",
-        "an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, or a definition format that disagrees with the definition's length",
+        "an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, a definition format that disagrees with the definition's length, or an undefined transform kind, value source, world frame, zone, `north` or `has_elevation`",
     ),
-    ("CAL-09", "Empty", "no scale, georeference or extension is present, or a georeference has neither a CRS id nor a definition"),
+    (
+        "CAL-09",
+        "Empty",
+        "no scale, georeference or extension is present, or a georeference has neither a CRS id nor a definition",
+    ),
     (
         "CAL-10",
         "BadEvidence",
-        "evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record",
+        "evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record, or in the extension a source of 0 beside a value or a value beside a source of 0, a plan level or elevation set where its source says none, or a transform kind with fewer typed points than its model is fitted from",
     ),
     (
         "CAL-11",
@@ -643,7 +649,15 @@ fn check_ext(e: &CalibrationExt) -> Result<(), CalibrationError> {
         .iter()
         .map(|p| {
             let z = p.elevation.map_or((0, 0), |z| (1, bits(z)));
-            [bits(p.source[0]), bits(p.source[1]), bits(p.world[0]), bits(p.world[1]), z.0, z.1, frame(p.frame)]
+            [
+                bits(p.source[0]),
+                bits(p.source[1]),
+                bits(p.world[0]),
+                bits(p.world[1]),
+                z.0,
+                z.1,
+                frame(p.frame),
+            ]
         })
         .collect();
     keyed.sort_unstable();
@@ -732,7 +746,8 @@ pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError> 
     }
     out.extend_from_slice(c.external_id.as_bytes());
     if let Some(e) = &c.ext {
-        let fixed_end = HEADER + c.scale.as_ref().map_or(0, |_| SCALE) + c.georeference.as_ref().map_or(0, |_| GEO);
+        let fixed_end =
+            HEADER + c.scale.as_ref().map_or(0, |_| SCALE) + c.georeference.as_ref().map_or(0, |_| GEO);
         let src = |s: ValueSource| match s {
             ValueSource::User => 1u8,
             ValueSource::Host => 2,
@@ -746,7 +761,9 @@ pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError> 
             };
             (k, src(t.source))
         });
-        let datum = |d: &Option<Sourced<String>>| d.as_ref().map_or((0u8, 0u8), |d| (d.value.len() as u8, src(d.source)));
+        let datum = |d: &Option<Sourced<String>>| {
+            d.as_ref().map_or((0u8, 0u8), |d| (d.value.len() as u8, src(d.source)))
+        };
         let (hd, vd) = (datum(&e.horizontal_datum), datum(&e.vertical_datum));
         let mut fixed = Vec::with_capacity(EXT);
         f(&mut fixed, e.plan_level_metres.as_ref().map_or(0.0, |l| l.value));
@@ -772,7 +789,16 @@ pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError> 
                 WorldFrame::Utm { zone, north } => (2, zone, u8::from(north)),
                 WorldFrame::Mtm { zone } => (3, zone, 0),
             };
-            out.extend_from_slice(&[frame, zone, north, src(p.origin), u8::from(p.elevation.is_some()), 0, 0, 0]);
+            out.extend_from_slice(&[
+                frame,
+                zone,
+                north,
+                src(p.origin),
+                u8::from(p.elevation.is_some()),
+                0,
+                0,
+                0,
+            ]);
         }
         for d in [&e.horizontal_datum, &e.vertical_datum].into_iter().flatten() {
             out.extend_from_slice(d.value.as_bytes());
@@ -949,7 +975,13 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
                     1 => Some(x(4)),
                     _ => return Err(E::BadTag),
                 };
-                Ok(TypedPoint { source: [x(0), x(1)], world: [x(2), x(3)], frame, elevation, origin: source(p[43])? })
+                Ok(TypedPoint {
+                    source: [x(0), x(1)],
+                    world: [x(2), x(3)],
+                    frame,
+                    elevation,
+                    origin: source(p[43])?,
+                })
             })
             .collect::<Result<Vec<_>, E>>()?;
         let horizontal_datum = datum(hd_len, hs)?;
@@ -1046,8 +1078,10 @@ pub fn read_calibration(bytes: &[u8]) -> Result<CalibrationRead, CalibrationErro
     match decode_calibration(bytes) {
         Err(CalibrationError::UnknownVersion { version }) => {
             let leads = bytes[6] & 1 == 1 && bytes.len() >= HEADER + SCALE;
-            let m = f64::from_le_bytes(bytes[HEADER..HEADER + 8].try_into().expect("eight bytes"));
-            Ok(CalibrationRead::Newer { version, metres_per_source_unit: (leads && factor(m).is_ok()).then_some(m) })
+            let m = leads
+                .then(|| f64::from_le_bytes(bytes[HEADER..HEADER + 8].try_into().expect("eight bytes")))
+                .filter(|m| factor(*m).is_ok());
+            Ok(CalibrationRead::Newer { version, metres_per_source_unit: m })
         }
         other => other.map(CalibrationRead::Current),
     }

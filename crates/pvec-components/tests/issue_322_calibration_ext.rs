@@ -4,11 +4,13 @@
 //! version this reader does not know is read for the scale only and never rewritten (CAL-13).
 
 use pvec_components::{
-    CALIBRATION_ERRORS, Calibration, CalibrationError, CalibrationExt, CalibrationRead, MAX_CALIBRATION_BYTES,
-    MAX_CALIBRATION_EXT_POINTS, MAX_CALIBRATION_POINTS, Sourced, TransformKind, TypedPoint, ValueSource,
-    WorldFrame, decode_calibration, encode_calibration, read_calibration,
+    CALIBRATION_ERRORS, Calibration, CalibrationError, CalibrationExt, CalibrationRead,
+    MAX_CALIBRATION_BYTES, MAX_CALIBRATION_EXT_POINTS, MAX_CALIBRATION_POINTS, Sourced, TransformKind,
+    TypedPoint, ValueSource, WorldFrame, decode_calibration, encode_calibration, read_calibration,
 };
-use pvec_components::{ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim};
+use pvec_components::{
+    ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim,
+};
 
 fn utm_point(i: u32) -> TypedPoint {
     let f = f64::from(i);
@@ -122,7 +124,12 @@ fn every_transform_kind_frame_and_source_survives() {
     for kind in [TransformKind::Similarity, TransformKind::Affine, TransformKind::Projective] {
         for source in [ValueSource::User, ValueSource::Host, ValueSource::File] {
             e.transform = Some(Sourced { value: kind, source });
-            let c = Calibration { scale: None, georeference: None, external_id: String::new(), ext: Some(e.clone()) };
+            let c = Calibration {
+                scale: None,
+                georeference: None,
+                external_id: String::new(),
+                ext: Some(e.clone()),
+            };
             let b = encode_calibration(&c).unwrap();
             assert_eq!(decode_calibration(&b).unwrap(), c);
         }
@@ -131,7 +138,14 @@ fn every_transform_kind_frame_and_source_survives() {
 
 #[test]
 fn an_extension_with_nothing_set_is_still_a_calibration_carrying_its_revision() {
-    let e = CalibrationExt { revision: 41, transform: None, plan_level_metres: None, horizontal_datum: None, vertical_datum: None, points: vec![] };
+    let e = CalibrationExt {
+        revision: 41,
+        transform: None,
+        plan_level_metres: None,
+        horizontal_datum: None,
+        vertical_datum: None,
+        points: vec![],
+    };
     let c = Calibration { scale: None, georeference: None, external_id: String::new(), ext: Some(e) };
     assert_eq!(decode_calibration(&encode_calibration(&c).unwrap()).unwrap(), c);
 }
@@ -144,7 +158,10 @@ fn the_extension_sits_beside_the_scale_and_the_georeference() {
         crs_kind: CrsKind::Projected,
         method: FitMethod::Manual,
         crs_id: "EPSG:32631".to_string(),
-        definition: Some(CrsDefinition { format: DefinitionFormat::Wkt2, text: "PROJCRS[\"x\"]".to_string() }),
+        definition: Some(CrsDefinition {
+            format: DefinitionFormat::Wkt2,
+            text: "PROJCRS[\"x\"]".to_string(),
+        }),
         control_points: vec![ControlPoint { source: [0.0, 0.0], world: [500_000.0, 5_000_000.0] }],
         residual_max: 0.0,
     });
@@ -245,8 +262,15 @@ fn zones_and_tags_are_held_to_cal_08() {
 #[test]
 fn text_is_held_to_cal_07_and_cal_03() {
     assert_eq!(rule(&mutate(|e| e.horizontal_datum.as_mut().unwrap().value = "a\nb".to_string())), "CAL-07");
-    assert_eq!(rule(&mutate(|e| e.vertical_datum.as_mut().unwrap().value = "\u{202E}x".to_string())), "CAL-07");
-    assert_eq!(rule(&mutate(|e| e.horizontal_datum.as_mut().unwrap().value = String::new())), "CAL-07", "empty name");
+    assert_eq!(
+        rule(&mutate(|e| e.vertical_datum.as_mut().unwrap().value = "\u{202E}x".to_string())),
+        "CAL-07"
+    );
+    assert_eq!(
+        rule(&mutate(|e| e.horizontal_datum.as_mut().unwrap().value = String::new())),
+        "CAL-07",
+        "empty name"
+    );
     assert_eq!(rule(&mutate(|e| e.horizontal_datum.as_mut().unwrap().value = "d".repeat(65))), "CAL-03");
     assert_eq!(rule(&mutate(|e| e.horizontal_datum.as_mut().unwrap().value = "d".repeat(64))), "accepted");
 }
@@ -377,7 +401,10 @@ fn a_newer_block_shorter_than_its_scale_record_reads_without_panicking() {
         b[6] = 1;
         b[8..12].copy_from_slice(&(len as u32).to_le_bytes());
         assert!(
-            matches!(read_calibration(&b), Ok(CalibrationRead::Newer { version: 3, metres_per_source_unit: None })),
+            matches!(
+                read_calibration(&b),
+                Ok(CalibrationRead::Newer { version: 3, metres_per_source_unit: None })
+            ),
             "{len} bytes"
         );
     }
