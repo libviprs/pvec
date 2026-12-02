@@ -1706,6 +1706,15 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             }
         }
         if e.kind == CALIBRATION_KIND {
+            // a block of a version this build does not know is never replaced: the new one would drop what it holds
+            // (CAL-13). Removing it is an explicit act and stays allowed.
+            if block.is_some() {
+                let old = reader.read_block(BlockId(i as u32)).map_err(read)?;
+                let old = old.as_bytes();
+                if old.len() >= 6 && old[..4] == *b"PVCL" && u16::from_le_bytes([old[4], old[5]]) > 2 {
+                    return Err(RecalibrateError::Write(WriteError::Calibration { rule: "CAL-13" }));
+                }
+            }
             continue;
         }
         blocks.push(RawBlock {

@@ -39,8 +39,10 @@ fn newer() -> Vec<u8> {
 #[test]
 fn replacing_a_block_of_an_unknown_version_is_refused_with_cal_13() {
     let bytes = newer();
-    let e = recalibrate(&bytes, Some(&scale_only(0.5))).unwrap_err();
-    assert_eq!(e.rule(), "CAL-13");
+    match recalibrate(&bytes, Some(&scale_only(0.5))) {
+        Err(e) => assert_eq!(e.rule(), "CAL-13"),
+        Ok(_) => panic!("a block of version 3 was replaced"),
+    }
 }
 
 #[test]
