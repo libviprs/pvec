@@ -144,7 +144,13 @@ CAL-10. The extension is evidence for a host: the affine is still the georeferen
 refits it. A projective model is stored as the kind and its points only.
 
 A version above 2 is CAL-13 for `decode_calibration`; `read_calibration` still hands the scale factor of a leading
-scale record to the reader, and nothing writes such a block back. The largest block the rules allow with the extension
+scale record to the reader, and nothing writes such a block back: `recalibrate` refuses to replace one with CAL-13.
+Removing the calibration (`recalibrate` with none) stays allowed, since that is an explicit act and nothing of the old
+block is written. The container reader's `calibration()` still goes through `decode_calibration`, so a version above 2
+refuses the calibration with CAL-13 and the file opens without it; `read_calibration` is the component-level way to
+get the scale of such a block, and is not wired through the reader yet. The host owns two things the block does not
+check: duplicate typed points count toward a transform's point minimum, and points in mixed frames are accepted under
+one transform. The largest block the rules allow with the extension
 is 62,342 bytes, under LIMIT-17.
 
 ## 2. What a reader does with it
@@ -179,11 +185,11 @@ georeference of its own (this closes ADR 0018 open question 2).
 | CAL-03 | `TooMany` | more than 1,024 control points, a CRS id over 64 bytes, a definition over 16,384 bytes, or a note or external id over 255 bytes (which only a writer can be handed), or more than 256 typed points or a datum name over 64 bytes |
 | CAL-04 | `BadNumber` | a float that is not finite, is subnormal, is `-0.0` or passes 2^40 (NP-01, NP-02); a factor or a distance outside `[2^-40, 2^40]`; an uncertainty outside `[0, 1)`; a negative residual |
 | CAL-05 | `BadAffine` | the affine fails NP-19: singular under PVec's rule, or a linear entry above 2^20 |
-| CAL-06 | `BadPoints` | two control points with the same source point and different world points, or a measured pair no further apart than NP-06's degenerate length |
+| CAL-06 | `BadPoints` | two control points with the same source point and different world points (a typed point also clashes by a different frame or elevation), or a measured pair no further apart than NP-06's degenerate length |
 | CAL-07 | `BadText` | a CRS id outside `[A-Za-z0-9:_.+-]`, or a definition, note or external id that is not UTF-8 or holds a control (LF and TAB in a definition aside), a line or paragraph separator or a bidi override |
-| CAL-08 | `BadTag` | an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, or a definition format that disagrees with the definition's length |
+| CAL-08 | `BadTag` | an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, a definition format that disagrees with the definition's length, or an undefined transform kind, value source, world frame, zone, `north` or `has_elevation` |
 | CAL-09 | `Empty` | no scale, georeference or extension is present, or a georeference has neither a CRS id nor a definition |
-| CAL-10 | `BadEvidence` | evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record |
+| CAL-10 | `BadEvidence` | evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record, or in the extension a source of 0 beside a value or a value beside a source of 0, a plan level or elevation set where its source says none, or a transform kind with fewer typed points than its model is fitted from |
 | CAL-11 | `ResidualMismatch` | `pvec validate` only: the residual recomputed from the points and the affine is not NP-05 near the stored one at the scale of the largest world coordinate |
 | CAL-12 | `Directory` | a second kind 11 block, or a kind 11 entry with `cell`, `subtype` or a flag set |
 | CAL-13 | `UnknownVersion` | the version is above 2: the scale is still read, and the block is never rewritten |
