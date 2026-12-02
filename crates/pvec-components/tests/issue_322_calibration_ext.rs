@@ -367,3 +367,18 @@ fn the_error_table_names_cal_13_and_still_counts_in_order() {
     assert_eq!(rules.len(), 14);
     assert_eq!(CALIBRATION_ERRORS.last().unwrap().1, "UnknownVersion");
 }
+
+#[test]
+fn a_newer_block_shorter_than_its_scale_record_reads_without_panicking() {
+    for len in 16..(16 + 80) {
+        let mut b = vec![0u8; len];
+        b[..4].copy_from_slice(b"PVCL");
+        b[4..6].copy_from_slice(&3u16.to_le_bytes());
+        b[6] = 1;
+        b[8..12].copy_from_slice(&(len as u32).to_le_bytes());
+        assert!(
+            matches!(read_calibration(&b), Ok(CalibrationRead::Newer { version: 3, metres_per_source_unit: None })),
+            "{len} bytes"
+        );
+    }
+}
