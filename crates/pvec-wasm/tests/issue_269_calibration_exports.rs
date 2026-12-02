@@ -45,6 +45,7 @@ fn calibration() -> Calibration {
             residual_max: 0.0,
         }),
         external_id: "sheet-7".into(),
+        ext: None,
     }
 }
 

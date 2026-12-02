@@ -712,6 +712,7 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             }),
             georeference: Some(geo(4, Some(wkt))),
             external_id: String::new(),
+            ext: None,
         },
         Calibration {
             scale: Some(scale(
@@ -725,6 +726,7 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             )),
             georeference: None,
             external_id: "sheet-a1".to_string(),
+            ext: None,
         },
         Calibration {
             scale: Some(scale(
@@ -734,8 +736,9 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             )),
             georeference: None,
             external_id: String::new(),
+            ext: None,
         },
-        Calibration { scale: None, georeference: Some(geo(1_024, None)), external_id: String::new() },
+        Calibration { scale: None, georeference: Some(geo(1_024, None)), external_id: String::new(), ext: None },
         Calibration {
             scale: Some(scale(Provenance::DeclaredUnit, 0.0254 / 72.0, "points")),
             georeference: Some(Georeference {
@@ -749,6 +752,7 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
                 ..geo(0, None)
             }),
             external_id: String::new(),
+            ext: None,
         },
     ];
     let mut out = Vec::new();

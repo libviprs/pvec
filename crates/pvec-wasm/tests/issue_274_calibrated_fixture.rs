@@ -75,6 +75,7 @@ fn issue_274_the_calibrated_viewer_fixture_is_what_this_test_writes_and_the_modu
                 residual_max: 0.0,
             }),
             external_id: "sheet-A101".into(),
+            ext: None,
         })
         .expect("the calibration");
         w.finish().expect("the file")

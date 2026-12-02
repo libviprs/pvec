@@ -858,7 +858,7 @@ pub fn calibrate(
             Err(e) => return (read_refusal("calibrate", path, size, &e, Json::object([])), None),
         };
         let base =
-            kept.unwrap_or(Calibration { scale: None, georeference: None, external_id: String::new() });
+            kept.unwrap_or(Calibration { scale: None, georeference: None, external_id: String::new(), ext: None });
         Some(Calibration { scale, ..base })
     };
     let new = match recalibrate(bytes, wanted.as_ref()) {

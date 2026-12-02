@@ -33,6 +33,18 @@ const MAGIC: [u8; 4] = *b"PVCL";
 const HEADER: usize = 16;
 const SCALE: usize = 80;
 const GEO: usize = 72;
+/// The most typed control points the extension may carry (CAL-03). With every other cap at its maximum the block
+/// is 62,342 bytes, under LIMIT-17.
+pub const MAX_CALIBRATION_EXT_POINTS: usize = 256;
+
+/// The version a block without the extension is written as, and the one a block with it is written as.
+const VERSION_1: u16 = 1;
+const VERSION_2: u16 = 2;
+/// The fixed extension record, and one typed control point.
+const EXT: usize = 32;
+const EXT_POINT: usize = 48;
+/// The longest datum name, in bytes (CAL-03).
+const MAX_DATUM: usize = 64;
 /// The longest CRS id, definition, note and external id, in bytes (CAL-03).
 const MAX_CRS_ID: usize = 64;
 const MAX_DEFINITION: usize = 16_384;
@@ -47,13 +59,126 @@ pub struct Calibration {
     pub georeference: Option<Georeference>,
     /// Plain text of at most 255 bytes, empty for none: where the libviprs sidecar's `calibration_id` goes.
     pub external_id: String,
+    /// What the user picked and typed beside the affine (issue 322); its presence makes the block version 2.
+    pub ext: Option<CalibrationExt>,
 }
 
 impl Calibration {
     /// The number of records present, which is the `count` of the block's directory entry.
     pub fn records(&self) -> u32 {
-        u32::from(self.scale.is_some()) + u32::from(self.georeference.is_some())
+        u32::from(self.scale.is_some()) + u32::from(self.georeference.is_some()) + u32::from(self.ext.is_some())
     }
+}
+
+/// Who a value came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ValueSource {
+    /// Typed or picked by the user.
+    User,
+    /// Supplied by the host application.
+    Host,
+    /// Read from the file the plan came from.
+    File,
+}
+
+/// A value and where it came from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sourced<T> {
+    /// The value.
+    pub value: T,
+    /// Who it came from.
+    pub source: ValueSource,
+}
+
+/// The transform model the user picked, so a reload fits the same one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TransformKind {
+    /// Rotation, uniform scale and translation: fitted from at least 2 points.
+    Similarity,
+    /// A general affine: at least 3 points.
+    Affine,
+    /// A projective (homography): at least 4 points.
+    Projective,
+}
+
+impl TransformKind {
+    /// The fewest typed points the model is fitted from.
+    fn least_points(self) -> usize {
+        match self {
+            TransformKind::Similarity => 2,
+            TransformKind::Affine => 3,
+            TransformKind::Projective => 4,
+        }
+    }
+}
+
+/// The frame a typed control point's world coordinates are in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WorldFrame {
+    /// Longitude then latitude, in degrees.
+    LonLat,
+    /// Easting then northing in metres, in UTM zone 1 to 60.
+    Utm {
+        /// The zone, 1 to 60.
+        zone: u8,
+        /// True in the northern hemisphere.
+        north: bool,
+    },
+    /// Easting then northing in metres, in an MTM zone 1 to 32.
+    Mtm {
+        /// The zone, 1 to 32.
+        zone: u8,
+    },
+}
+
+/// A control point with its frame, an optional elevation in metres and who it came from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TypedPoint {
+    /// In source space.
+    pub source: [f64; 2],
+    /// Longitude and latitude, or easting and northing, as `frame` says.
+    pub world: [f64; 2],
+    /// What `world` is in.
+    pub frame: WorldFrame,
+    /// The vertical value in metres, when there is one.
+    pub elevation: Option<f64>,
+    /// Who the point came from.
+    pub origin: ValueSource,
+}
+
+/// The extension of the calibration block (issue 322): what the user picked and typed, saved beside the plan.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CalibrationExt {
+    /// The revision the values were saved at.
+    pub revision: u64,
+    /// The transform model the user picked.
+    pub transform: Option<Sourced<TransformKind>>,
+    /// The plan level, in metres.
+    pub plan_level_metres: Option<Sourced<f64>>,
+    /// The horizontal datum name, at most 64 bytes of plain text.
+    pub horizontal_datum: Option<Sourced<String>>,
+    /// The vertical datum name, at most 64 bytes of plain text.
+    pub vertical_datum: Option<Sourced<String>>,
+    /// At most 256 typed control points.
+    pub points: Vec<TypedPoint>,
+}
+
+/// What a reader makes of a block: one it knows, or a newer version it can only take the scale from.
+#[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)] // one value per file read, and callers match the plain `Calibration`
+pub enum CalibrationRead {
+    /// Version 1 or 2, parsed and checked.
+    Current(Calibration),
+    /// A version this reader does not know: nothing but the scale factor is read, and the block is never rewritten.
+    Newer {
+        /// The block's version.
+        version: u16,
+        /// The first record's `metres_per_source_unit`, when the flags say a valid scale record leads the block.
+        metres_per_source_unit: Option<f64>,
+    },
 }
 
 /// The scale record: a claim about the world, never applied to a coordinate.
@@ -224,6 +349,11 @@ pub enum CalibrationError {
     },
     /// CAL-12: a second kind 11 block, or a kind 11 entry with `cell`, `subtype` or a flag set.
     Directory,
+    /// CAL-13: a version above 2. [`read_calibration`] still gives the scale; nothing may rewrite the block.
+    UnknownVersion {
+        /// The block's version.
+        version: u16,
+    },
 }
 
 impl CalibrationError {
@@ -243,6 +373,7 @@ impl CalibrationError {
             CalibrationError::BadEvidence => "CAL-10",
             CalibrationError::ResidualMismatch { .. } => "CAL-11",
             CalibrationError::Directory => "CAL-12",
+            CalibrationError::UnknownVersion { .. } => "CAL-13",
         }
     }
 }
@@ -283,7 +414,7 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
     (
         "CAL-01",
         "BadHeader",
-        "the magic is not `PVCL`, the version is not 1, a flag bit other than 0 and 1 is set, or a reserved field is not zero",
+        "the magic is not `PVCL`, the version is 0, a flag bit other than 0, 1 and 2 is set (bit 2 exactly when the version is 2), or a reserved field is not zero",
     ),
     (
         "CAL-02",
@@ -293,7 +424,7 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
     (
         "CAL-03",
         "TooMany",
-        "more than 1,024 control points, a CRS id over 64 bytes, a definition over 16,384 bytes, or a note or external id over 255 bytes (which only a writer can be handed)",
+        "more than 1,024 control points, a CRS id over 64 bytes, a definition over 16,384 bytes, or a note or external id over 255 bytes (which only a writer can be handed), or more than 256 typed points or a datum name over 64 bytes",
     ),
     (
         "CAL-04",
@@ -320,7 +451,7 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
         "BadTag",
         "an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, or a definition format that disagrees with the definition's length",
     ),
-    ("CAL-09", "Empty", "neither record is present, or a georeference has neither a CRS id nor a definition"),
+    ("CAL-09", "Empty", "no scale, georeference or extension is present, or a georeference has neither a CRS id nor a definition"),
     (
         "CAL-10",
         "BadEvidence",
@@ -335,6 +466,11 @@ pub const CALIBRATION_ERRORS: &[(&str, &str, &str)] = &[
         "CAL-12",
         "Directory",
         "a second kind 11 block, or a kind 11 entry with `cell`, `subtype` or a flag set",
+    ),
+    (
+        "CAL-13",
+        "UnknownVersion",
+        "the version is above 2: the scale is still read, and the block is never rewritten",
     ),
 ];
 
@@ -363,7 +499,7 @@ fn plain(text: &str, lf_tab: bool) -> Result<(), CalibrationError> {
 /// The rules that need no bytes: what both the encoder and the decoder refuse.
 fn check(c: &Calibration) -> Result<(), CalibrationError> {
     use CalibrationError as E;
-    if c.scale.is_none() && c.georeference.is_none() {
+    if c.scale.is_none() && c.georeference.is_none() && c.ext.is_none() {
         return Err(E::Empty);
     }
     if c.external_id.len() > MAX_STRING {
@@ -450,6 +586,70 @@ fn check(c: &Calibration) -> Result<(), CalibrationError> {
             None => {}
         }
     }
+    if let Some(e) = &c.ext {
+        check_ext(e)?;
+    }
+    Ok(())
+}
+
+/// The rules of the extension: CAL-03 caps, CAL-04 numbers and ranges, CAL-07 text, CAL-08 zones, CAL-06 clashes and
+/// CAL-10 for a transform without the points its model is fitted from.
+fn check_ext(e: &CalibrationExt) -> Result<(), CalibrationError> {
+    use CalibrationError as E;
+    let datums = [&e.horizontal_datum, &e.vertical_datum];
+    if e.points.len() > MAX_CALIBRATION_EXT_POINTS
+        || datums.iter().any(|d| d.as_ref().is_some_and(|d| d.value.len() > MAX_DATUM))
+    {
+        return Err(E::TooMany);
+    }
+    for d in datums.into_iter().flatten() {
+        if d.value.is_empty() {
+            return Err(E::BadText);
+        }
+        plain(&d.value, false)?;
+    }
+    if let Some(l) = &e.plan_level_metres {
+        number(l.value)?;
+    }
+    for p in &e.points {
+        for x in [p.source[0], p.source[1], p.world[0], p.world[1]] {
+            number(x)?;
+        }
+        if let Some(z) = p.elevation {
+            number(z)?;
+        }
+        match p.frame {
+            WorldFrame::LonLat => {
+                if p.world[0].abs() > 180.0 || p.world[1].abs() > 90.0 {
+                    return Err(E::BadNumber);
+                }
+            }
+            WorldFrame::Utm { zone, .. } if !(1..=60).contains(&zone) => return Err(E::BadTag),
+            WorldFrame::Mtm { zone } if !(1..=32).contains(&zone) => return Err(E::BadTag),
+            _ => {}
+        }
+    }
+    if e.transform.as_ref().is_some_and(|t| e.points.len() < t.value.least_points()) {
+        return Err(E::BadEvidence);
+    }
+    let bits = |x: f64| (x + 0.0).to_bits();
+    let frame = |f: WorldFrame| match f {
+        WorldFrame::LonLat => 0u64,
+        WorldFrame::Utm { zone, north } => 0x100 | u64::from(zone) << 1 | u64::from(north),
+        WorldFrame::Mtm { zone } => 0x10000 | u64::from(zone),
+    };
+    let mut keyed: Vec<[u64; 7]> = e
+        .points
+        .iter()
+        .map(|p| {
+            let z = p.elevation.map_or((0, 0), |z| (1, bits(z)));
+            [bits(p.source[0]), bits(p.source[1]), bits(p.world[0]), bits(p.world[1]), z.0, z.1, frame(p.frame)]
+        })
+        .collect();
+    keyed.sort_unstable();
+    if keyed.windows(2).any(|w| w[0][..2] == w[1][..2] && w[0] != w[1]) {
+        return Err(E::BadPoints);
+    }
     Ok(())
 }
 
@@ -461,8 +661,10 @@ pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError> 
     // `x + 0.0` is `x`, except that `-0.0` becomes `+0.0` (NP-03), so a zero has one byte form
     let f = |out: &mut Vec<u8>, x: f64| out.extend_from_slice(&(x + 0.0).to_le_bytes());
     out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&1u16.to_le_bytes());
-    let flags = u16::from(c.scale.is_some()) | (u16::from(c.georeference.is_some()) << 1);
+    out.extend_from_slice(&(if c.ext.is_some() { VERSION_2 } else { VERSION_1 }).to_le_bytes());
+    let flags = u16::from(c.scale.is_some())
+        | (u16::from(c.georeference.is_some()) << 1)
+        | (u16::from(c.ext.is_some()) << 2);
     out.extend_from_slice(&flags.to_le_bytes());
     out.extend_from_slice(&[0; 4]); // the length, filled in at the end
     out.push(c.external_id.len() as u8);
@@ -529,6 +731,53 @@ pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError> 
         out.extend_from_slice(s.note.as_bytes());
     }
     out.extend_from_slice(c.external_id.as_bytes());
+    if let Some(e) = &c.ext {
+        let fixed_end = HEADER + c.scale.as_ref().map_or(0, |_| SCALE) + c.georeference.as_ref().map_or(0, |_| GEO);
+        let src = |s: ValueSource| match s {
+            ValueSource::User => 1u8,
+            ValueSource::Host => 2,
+            ValueSource::File => 3,
+        };
+        let (kind, kind_src) = e.transform.as_ref().map_or((0, 0), |t| {
+            let k = match t.value {
+                TransformKind::Similarity => 1u8,
+                TransformKind::Affine => 2,
+                TransformKind::Projective => 3,
+            };
+            (k, src(t.source))
+        });
+        let datum = |d: &Option<Sourced<String>>| d.as_ref().map_or((0u8, 0u8), |d| (d.value.len() as u8, src(d.source)));
+        let (hd, vd) = (datum(&e.horizontal_datum), datum(&e.vertical_datum));
+        let mut fixed = Vec::with_capacity(EXT);
+        f(&mut fixed, e.plan_level_metres.as_ref().map_or(0.0, |l| l.value));
+        fixed.extend_from_slice(&e.revision.to_le_bytes());
+        fixed.extend_from_slice(&(e.points.len() as u16).to_le_bytes());
+        fixed.extend_from_slice(&[
+            kind,
+            kind_src,
+            e.plan_level_metres.as_ref().map_or(0, |l| src(l.source)),
+            hd.0,
+            hd.1,
+            vd.0,
+            vd.1,
+        ]);
+        fixed.extend_from_slice(&[0; 7]);
+        out.splice(fixed_end..fixed_end, fixed);
+        for p in &e.points {
+            for x in [p.source[0], p.source[1], p.world[0], p.world[1], p.elevation.unwrap_or(0.0)] {
+                f(&mut out, x);
+            }
+            let (frame, zone, north) = match p.frame {
+                WorldFrame::LonLat => (1, 0, 0),
+                WorldFrame::Utm { zone, north } => (2, zone, u8::from(north)),
+                WorldFrame::Mtm { zone } => (3, zone, 0),
+            };
+            out.extend_from_slice(&[frame, zone, north, src(p.origin), u8::from(p.elevation.is_some()), 0, 0, 0]);
+        }
+        for d in [&e.horizontal_datum, &e.vertical_datum].into_iter().flatten() {
+            out.extend_from_slice(d.value.as_bytes());
+        }
+    }
     let n = out.len() as u32;
     out[8..12].copy_from_slice(&n.to_le_bytes());
     Ok(out)
@@ -549,7 +798,17 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
     let u32_at = |at: usize| u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
     let f64_at = |at: usize| f64::from_le_bytes(bytes[at..at + 8].try_into().expect("eight bytes"));
     let flags = u16_at(6);
-    if bytes[0..4] != MAGIC || u16_at(4) != 1 || flags & !3 != 0 || bytes[13..16] != [0, 0, 0] {
+    if bytes[0..4] != MAGIC {
+        return Err(E::BadHeader);
+    }
+    let version = u16_at(4);
+    match version {
+        VERSION_1 | VERSION_2 => {}
+        0 => return Err(E::BadHeader),
+        version => return Err(E::UnknownVersion { version }),
+    }
+    let allowed = if version == VERSION_2 { 7 } else { 3 };
+    if flags & !allowed != 0 || (version == VERSION_2) != (flags & 4 != 0) || bytes[13..16] != [0, 0, 0] {
         return Err(E::BadHeader);
     }
     if u32_at(8) as usize != bytes.len() {
@@ -559,7 +818,9 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
         return Err(E::Empty);
     }
     let (has_scale, has_geo) = (flags & 1 != 0, flags & 2 != 0);
-    let fixed = HEADER + if has_scale { SCALE } else { 0 } + if has_geo { GEO } else { 0 };
+    let has_ext = flags & 4 != 0;
+    let ext_at = HEADER + if has_scale { SCALE } else { 0 } + if has_geo { GEO } else { 0 };
+    let fixed = ext_at + if has_ext { EXT } else { 0 };
     if bytes.len() < fixed {
         return Err(E::BadLength);
     }
@@ -583,6 +844,12 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
     if has_geo {
         floats(g, 7)?;
     }
+    if has_ext {
+        if bytes[ext_at + 25..ext_at + EXT] != [0; 7] {
+            return Err(E::BadHeader);
+        }
+        floats(ext_at, 1)?;
+    }
     let (points, id_len, def_len) = if has_geo {
         (usize::from(u16_at(g + 60)), usize::from(bytes[g + 64]), u32_at(g + 56) as usize)
     } else {
@@ -593,10 +860,22 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
     }
     let note_len = if has_scale { usize::from(bytes[s + 74]) } else { 0 };
     let ext_len = usize::from(bytes[12]);
-    if fixed + points * 32 + id_len + def_len + note_len + ext_len != bytes.len() {
+    let (ext_points, hd_len, vd_len) = if has_ext {
+        (usize::from(u16_at(ext_at + 16)), usize::from(bytes[ext_at + 21]), usize::from(bytes[ext_at + 23]))
+    } else {
+        (0, 0, 0)
+    };
+    if ext_points > MAX_CALIBRATION_EXT_POINTS || hd_len > MAX_DATUM || vd_len > MAX_DATUM {
+        return Err(E::TooMany);
+    }
+    let v1_end = fixed + points * 32 + id_len + def_len + note_len + ext_len;
+    if v1_end + ext_points * EXT_POINT + hd_len + vd_len != bytes.len() {
         return Err(E::BadLength);
     }
     floats(fixed, points * 4)?;
+    for i in 0..ext_points {
+        floats(v1_end + i * EXT_POINT, 5)?;
+    }
     let mut at = fixed;
     let mut take = |n: usize| {
         let t = &bytes[at..at + n];
@@ -615,6 +894,77 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
     let definition_text = text(take(def_len))?;
     let note = text(take(note_len))?;
     let external_id = text(take(ext_len))?;
+    let ext = if has_ext {
+        let source = |b: u8| match b {
+            1 => Ok(ValueSource::User),
+            2 => Ok(ValueSource::Host),
+            3 => Ok(ValueSource::File),
+            _ => Err(E::BadTag),
+        };
+        let transform = match (bytes[ext_at + 18], bytes[ext_at + 19]) {
+            (0, 0) => None,
+            (0, _) | (1..=3, 0) => return Err(E::BadEvidence),
+            (k @ 1..=3, s) => Some(Sourced {
+                value: match k {
+                    1 => TransformKind::Similarity,
+                    2 => TransformKind::Affine,
+                    _ => TransformKind::Projective,
+                },
+                source: source(s)?,
+            }),
+            _ => return Err(E::BadTag),
+        };
+        let level = f64_at(ext_at);
+        let plan_level_metres = match bytes[ext_at + 20] {
+            0 if level.to_bits() == 0 => None,
+            0 => return Err(E::BadEvidence),
+            s => Some(Sourced { value: level, source: source(s)? }),
+        };
+        take(ext_points * EXT_POINT); // the points are read from their offsets below
+        let mut datum = |len: usize, s: u8| -> Result<Option<Sourced<String>>, E> {
+            let name = text(take(len))?;
+            match (len, s) {
+                (0, 0) => Ok(None),
+                (0, _) | (_, 0) => Err(E::BadEvidence),
+                (_, s) => Ok(Some(Sourced { value: name, source: source(s)? })),
+            }
+        };
+        let (hs, vs) = (bytes[ext_at + 22], bytes[ext_at + 24]);
+        let points = (0..ext_points)
+            .map(|i| {
+                let p = &bytes[v1_end + i * EXT_POINT..v1_end + (i + 1) * EXT_POINT];
+                let x = |k: usize| f64::from_le_bytes(p[8 * k..8 * k + 8].try_into().expect("eight bytes"));
+                if p[45..48] != [0; 3] {
+                    return Err(E::BadHeader);
+                }
+                let frame = match (p[40], p[41], p[42]) {
+                    (1, 0, 0) => WorldFrame::LonLat,
+                    (2, zone @ 1..=60, n @ 0..=1) => WorldFrame::Utm { zone, north: n == 1 },
+                    (3, zone @ 1..=32, 0) => WorldFrame::Mtm { zone },
+                    _ => return Err(E::BadTag),
+                };
+                let elevation = match p[44] {
+                    0 if x(4).to_bits() == 0 => None,
+                    0 => return Err(E::BadEvidence),
+                    1 => Some(x(4)),
+                    _ => return Err(E::BadTag),
+                };
+                Ok(TypedPoint { source: [x(0), x(1)], world: [x(2), x(3)], frame, elevation, origin: source(p[43])? })
+            })
+            .collect::<Result<Vec<_>, E>>()?;
+        let horizontal_datum = datum(hd_len, hs)?;
+        let vertical_datum = datum(vd_len, vs)?;
+        Some(CalibrationExt {
+            revision: u64::from_le_bytes(bytes[ext_at + 8..ext_at + 16].try_into().expect("eight bytes")),
+            transform,
+            plan_level_metres,
+            horizontal_datum,
+            vertical_datum,
+            points,
+        })
+    } else {
+        None
+    };
     let scale = if has_scale {
         let (paper, numerator, denominator) = (f64_at(s + 16), u32_at(s + 24), u32_at(s + 28));
         let (p0, p1, distance) =
@@ -683,9 +1033,24 @@ pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
     } else {
         None
     };
-    let c = Calibration { scale, georeference, external_id };
+    let c = Calibration { scale, georeference, external_id, ext };
     check(&c)?;
     Ok(c)
+}
+
+/// Reads a block of any version. A version above 2 is not an error here: the scale factor of a leading scale record
+/// is handed over and the rest is left alone, because a layout this reader does not know is not one it can check.
+/// Rewriting such a block is refused: [`decode_calibration`] gives CAL-13 for it and [`encode_calibration`] only
+/// writes versions 1 and 2.
+pub fn read_calibration(bytes: &[u8]) -> Result<CalibrationRead, CalibrationError> {
+    match decode_calibration(bytes) {
+        Err(CalibrationError::UnknownVersion { version }) => {
+            let leads = bytes[6] & 1 == 1 && bytes.len() >= HEADER + SCALE;
+            let m = f64::from_le_bytes(bytes[HEADER..HEADER + 8].try_into().expect("eight bytes"));
+            Ok(CalibrationRead::Newer { version, metres_per_source_unit: (leads && factor(m).is_ok()).then_some(m) })
+        }
+        other => other.map(CalibrationRead::Current),
+    }
 }
 
 /// CAL-11, `pvec validate`'s check of the producer's arithmetic: the largest residual of the points under the

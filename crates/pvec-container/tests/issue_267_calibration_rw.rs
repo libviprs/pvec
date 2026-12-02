@@ -39,6 +39,7 @@ fn calibration() -> Calibration {
             residual_max: 0.0,
         }),
         external_id: "cal-1".into(),
+        ext: None,
     }
 }
 

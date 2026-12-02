@@ -23,9 +23,11 @@ mod raster;
 mod semantic;
 
 pub use calibration::{
-    CALIBRATION_CAPABILITY, CALIBRATION_ERRORS, CALIBRATION_KIND, Calibration, CalibrationError,
-    ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, MAX_CALIBRATION_BYTES,
-    MAX_CALIBRATION_POINTS, Provenance, ScaleClaim, check_residual, decode_calibration, encode_calibration,
+    CALIBRATION_CAPABILITY, CALIBRATION_ERRORS, CALIBRATION_KIND, Calibration, CalibrationError, CalibrationExt,
+    CalibrationRead, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference,
+    MAX_CALIBRATION_BYTES, MAX_CALIBRATION_EXT_POINTS, MAX_CALIBRATION_POINTS, Provenance, ScaleClaim, Sourced,
+    TransformKind, TypedPoint, ValueSource, WorldFrame, check_residual, decode_calibration, encode_calibration,
+    read_calibration,
 };
 pub use clip::{
     ClipRecord, ClipRun, ClipStream, MAX_CLIP_BOUNDARY, MAX_CLIP_DEPTH, MAX_CLIP_RUNS, MAX_CLIPS,

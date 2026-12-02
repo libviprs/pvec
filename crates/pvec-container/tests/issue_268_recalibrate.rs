@@ -25,6 +25,7 @@ fn scale_only(metres: f64) -> Calibration {
         }),
         georeference: None,
         external_id: String::new(),
+        ext: None,
     }
 }
 
@@ -50,6 +51,7 @@ fn georeferenced() -> Calibration {
             residual_max: 0.0,
         }),
         external_id: "sheet-7".into(),
+        ext: None,
     }
 }
 
