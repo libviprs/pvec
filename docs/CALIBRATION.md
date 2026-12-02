@@ -16,7 +16,7 @@ calibration is present, and a reader draws it the same way.
 ## 1. The block
 
 One per artifact. Directory entry: kind 11, capability 22, `cell` 0, `subtype` 0, `count` = the number of records
-present (1 or 2; informational, a reader takes the records from the flags), must-understand clear, has-bounds clear, codec 0 (the default policy names 0 for kind 11, so a
+present (1 to 3; informational, a reader takes the records from the flags), must-understand clear, has-bounds clear, codec 0 (the default policy names 0 for kind 11, so a
 rewrite tool needs no compressor; a reader still decodes another codec it knows). The writer puts it after every
 other block, kind 9 and 10 included, so it is always the last block in the canonical order (`CONTAINER.md` 4.3). A
 second kind 11 block, or one with `cell`, `subtype` or a flag set, is CAL-12, from the directory alone. Its stored
@@ -32,8 +32,8 @@ consumed exactly.
 | offset | size | field | type | meaning |
 |---|---|---|---|---|
 | 0 | 4 | `magic` | 4 bytes | `PVCL` (`50 56 43 4C`) |
-| 4 | 2 | `version` | u16 | 1 |
-| 6 | 2 | `flags` | u16 | bit 0 a scale record follows, bit 1 a georeference record follows; the rest zero |
+| 4 | 2 | `version` | u16 | 1, or 2 when the extension (1.5) is present |
+| 6 | 2 | `flags` | u16 | bit 0 a scale record follows, bit 1 a georeference record follows, bit 2 the extension (version 2 only); the rest zero |
 | 8 | 4 | `length` | u32 | the bytes of the whole payload, this header included |
 | 12 | 1 | `external_id_len` | u8 | 0 to 255 |
 | 13 | 3 | reserved | 3 x u8 | zero |
@@ -111,6 +111,48 @@ U+2069), with LF and TAB allowed in the definition only.
 The largest block the rules allow is 16 + 80 + 72 + 1,024 x 32 + 64 + 16,384 + 255 + 255 = 49,894 bytes, so LIMIT-17
 never refuses a block the rules accept.
 
+### 1.5 The extension (version 2, issue 322)
+
+What the user picked and typed beside the affine: the transform model, typed control points with an elevation, the
+plan level, the datum names, who each value came from and the revision it was saved at. It is optional. A block with it
+is version 2 with flag bit 2 set; a block without it stays version 1, byte for byte as before, so nothing that wrote
+version 1 changes. Version and bit 2 agree or the block is CAL-01.
+
+The 32 byte extension record follows the other fixed records. The extension's tail follows the external id: the typed
+points, then the horizontal datum name, then the vertical one.
+
+| offset | size | field | type | meaning |
+|---|---|---|---|---|
+| 0 | 8 | `plan_level` | f64 | metres, `+0.0` when `plan_level_source` is 0 |
+| 8 | 8 | `revision` | u64 | the revision the values were saved at |
+| 16 | 2 | `point_count` | u16 | 0 to 256 (CAL-03) |
+| 18 | 1 | `transform_kind` | u8 | 0 none, 1 similarity (2 points or more), 2 affine (3), 3 projective (4) |
+| 19 | 1 | `transform_source` | u8 | 0 exactly when the kind is 0, else 1 user, 2 host, 3 file |
+| 20 | 1 | `plan_level_source` | u8 | 0 for no plan level, else 1 to 3 |
+| 21 | 1 | `hdatum_len` | u8 | 0 to 64 |
+| 22 | 1 | `hdatum_source` | u8 | 0 exactly when the length is 0, else 1 to 3 |
+| 23 | 1 | `vdatum_len` | u8 | 0 to 64 |
+| 24 | 1 | `vdatum_source` | u8 | as the horizontal one |
+| 25 | 7 | reserved | 7 x u8 | zero |
+
+A typed point is 48 bytes: `sx sy wa wb elevation` as f64 (`elevation` is `+0.0` when `has_elevation` is 0), then
+`frame` (1 longitude and latitude in degrees, 2 UTM easting and northing in metres, 3 MTM), `zone` (0 for longitude
+and latitude, 1 to 60 for UTM, 1 to 32 for MTM), `north` (UTM only, 0 or 1), `source` (1 to 3), `has_elevation`
+and 3 reserved bytes. Longitude is held to 180 degrees and latitude to 90 (CAL-04). Numbers, text, clashing points and
+the zones follow the rules of the table below; a transform kind with fewer points than its model is fitted from is
+CAL-10. The extension is evidence for a host: the affine is still the georeference record's, and a reader never
+refits it. A projective model is stored as the kind and its points only.
+
+A version above 2 is CAL-13 for `decode_calibration`; `read_calibration` still hands the scale factor of a leading
+scale record to the reader, and nothing writes such a block back: `recalibrate` refuses to replace one with CAL-13.
+Removing the calibration (`recalibrate` with none) stays allowed, since that is an explicit act and nothing of the old
+block is written. The container reader's `calibration()` still goes through `decode_calibration`, so a version above 2
+refuses the calibration with CAL-13 and the file opens without it; `read_calibration` is the component-level way to
+get the scale of such a block, and is not wired through the reader yet. The host owns two things the block does not
+check: duplicate typed points count toward a transform's point minimum, and points in mixed frames are accepted under
+one transform. The largest block the rules allow with the extension
+is 62,342 bytes, under LIMIT-17.
+
 ## 2. What a reader does with it
 
 A reader without capability 22 skips the block from its directory entry and reports `Effect::Uncalibrated` ("this
@@ -138,18 +180,19 @@ georeference of its own (this closes ADR 0018 open question 2).
 | rule | error | meaning |
 |---|---|---|
 | LIMIT-17 | `TooLarge` | the block is stored as, or decodes to, more than `max_calibration_bytes` (65,536 by default and in the browser preset), refused from the directory entry before a byte is fetched |
-| CAL-01 | `BadHeader` | the magic is not `PVCL`, the version is not 1, a flag bit other than 0 and 1 is set, or a reserved field is not zero |
+| CAL-01 | `BadHeader` | the magic is not `PVCL`, the version is 0, a flag bit other than 0, 1 and 2 is set (bit 2 exactly when the version is 2), or a reserved field is not zero |
 | CAL-02 | `BadLength` | the `length` field is not the payload's length, the structure ends before the bytes do, or bytes are left over |
-| CAL-03 | `TooMany` | more than 1,024 control points, a CRS id over 64 bytes, a definition over 16,384 bytes, or a note or external id over 255 bytes (which only a writer can be handed) |
+| CAL-03 | `TooMany` | more than 1,024 control points, a CRS id over 64 bytes, a definition over 16,384 bytes, or a note or external id over 255 bytes (which only a writer can be handed), or more than 256 typed points or a datum name over 64 bytes |
 | CAL-04 | `BadNumber` | a float that is not finite, is subnormal, is `-0.0` or passes 2^40 (NP-01, NP-02); a factor or a distance outside `[2^-40, 2^40]`; an uncertainty outside `[0, 1)`; a negative residual |
 | CAL-05 | `BadAffine` | the affine fails NP-19: singular under PVec's rule, or a linear entry above 2^20 |
-| CAL-06 | `BadPoints` | two control points with the same source point and different world points, or a measured pair no further apart than NP-06's degenerate length |
+| CAL-06 | `BadPoints` | two control points with the same source point and different world points (a typed point also clashes by a different frame or elevation), or a measured pair no further apart than NP-06's degenerate length |
 | CAL-07 | `BadText` | a CRS id outside `[A-Za-z0-9:_.+-]`, or a definition, note or external id that is not UTF-8 or holds a control (LF and TAB in a definition aside), a line or paragraph separator or a bidi override |
-| CAL-08 | `BadTag` | an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, or a definition format that disagrees with the definition's length |
-| CAL-09 | `Empty` | neither record is present, or a georeference has neither a CRS id nor a definition |
-| CAL-10 | `BadEvidence` | evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record |
+| CAL-08 | `BadTag` | an undefined provenance, method, CRS kind or definition format, a `has_uncertainty` other than 0 or 1, a definition format that disagrees with the definition's length, or an undefined transform kind, value source, world frame, zone, `north` or `has_elevation` |
+| CAL-09 | `Empty` | no scale, georeference or extension is present, or a georeference has neither a CRS id nor a definition |
+| CAL-10 | `BadEvidence` | evidence set for a provenance that does not use it or missing for one that does, an uncertainty without its flag, a residual on a record that is not fitted from at least 3 points, a fitted record with fewer than 2 points, or provenance `georeference` without a georeference record, or in the extension a source of 0 beside a value or a value beside a source of 0, a plan level or elevation set where its source says none, or a transform kind with fewer typed points than its model is fitted from |
 | CAL-11 | `ResidualMismatch` | `pvec validate` only: the residual recomputed from the points and the affine is not NP-05 near the stored one at the scale of the largest world coordinate |
 | CAL-12 | `Directory` | a second kind 11 block, or a kind 11 entry with `cell`, `subtype` or a flag set |
+| CAL-13 | `UnknownVersion` | the version is above 2: the scale is still read, and the block is never rewritten |
 <!-- calibration-errors:end -->
 
 A kind 11 entry that names a capability other than 22, or none, refuses the file at NEGOTIATE-06, like the raster

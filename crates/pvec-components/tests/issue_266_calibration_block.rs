@@ -26,6 +26,7 @@ fn plan_scale() -> Calibration {
         }),
         georeference: None,
         external_id: String::new(),
+        ext: None,
     }
 }
 
@@ -39,6 +40,7 @@ fn measured() -> Calibration {
         }),
         georeference: None,
         external_id: "cal-7".to_string(),
+        ext: None,
     }
 }
 
@@ -74,6 +76,7 @@ fn geopdf() -> Calibration {
             residual_max: 0.0,
         }),
         external_id: String::new(),
+        ext: None,
     }
 }
 
@@ -192,7 +195,7 @@ fn limit_17_refuses_a_block_over_the_ceiling_before_it_is_parsed() {
 #[test]
 fn cal_01_magic_version_flags_and_reserved() {
     let b = encode_calibration(&plan_scale()).unwrap();
-    for (at, v) in [(0, b'Q'), (4, 2), (6, 1 | 4), (7, 1), (13, 1), (15, 1), (HEADER + 79, 1)] {
+    for (at, v) in [(0, b'Q'), (4, 1), (6, 1 | 4), (7, 1), (13, 1), (15, 1), (HEADER + 79, 1)] {
         let mut m = b.clone();
         m[at] = if at == 6 { v } else { m[at] ^ v };
         assert_eq!(rule(&m), "CAL-01", "byte {at}");
@@ -337,7 +340,7 @@ fn cal_08_undefined_tags() {
 
 #[test]
 fn cal_09_nothing_present() {
-    let c = Calibration { scale: None, georeference: None, external_id: "x".to_string() };
+    let c = Calibration { scale: None, georeference: None, external_id: "x".to_string(), ext: None };
     assert_eq!(encode_rule(&c), "CAL-09");
     let mut c = geopdf();
     let g = c.georeference.as_mut().unwrap();
@@ -400,7 +403,7 @@ fn cal_11_the_residual_is_recomputed_the_same_way_everywhere() {
 fn the_error_table_has_one_row_per_rule_in_order() {
     let rules: Vec<&str> = CALIBRATION_ERRORS.iter().map(|(r, _, _)| *r).collect();
     let mut want = vec!["LIMIT-17".to_string()];
-    want.extend((1..=12).map(|n| format!("CAL-{n:02}")));
+    want.extend((1..=13).map(|n| format!("CAL-{n:02}")));
     assert_eq!(rules, want);
 }
 

@@ -60,10 +60,10 @@ fn calibration_md_carries_the_layout_and_every_rule() {
     ] {
         assert!(d.contains(needle), "docs/CALIBRATION.md does not say {needle:?}");
     }
-    for n in 1..=12 {
+    for n in 1..=13 {
         assert!(d.contains(&format!("| CAL-{n:02} |")), "docs/CALIBRATION.md has no CAL-{n:02} row");
     }
-    assert!(d.contains("| LIMIT-17 |") && !d.contains("| CAL-13 |"));
+    assert!(d.contains("| LIMIT-17 |") && !d.contains("| CAL-14 |"));
 }
 
 #[test]

@@ -36,6 +36,7 @@ fn calibration(residual_max: f64) -> Calibration {
             residual_max,
         }),
         external_id: String::new(),
+        ext: None,
     }
 }
 

@@ -694,7 +694,7 @@ pub fn fuzz_calibration(data: &[u8]) -> String {
         Ok(data),
         "a block that parses is not the block that encodes"
     );
-    assert!(c.scale.is_some() || c.georeference.is_some(), "a calibration with no record");
+    assert!(c.scale.is_some() || c.georeference.is_some() || c.ext.is_some(), "a calibration with no record");
     if let Some(g) = &c.georeference {
         assert!(
             pvec_numeric::Policy::V1.validate_affine(g.source_to_crs).is_ok(),

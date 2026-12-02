@@ -30,6 +30,7 @@ fn scale(metres: f64) -> Calibration {
         }),
         georeference: None,
         external_id: String::new(),
+        ext: None,
     }
 }
 

@@ -671,8 +671,9 @@ fn spill_inputs() -> Vec<Vec<u8>> {
 /// `-0.0`, a tag set past its range, the flags cleared, a count raised past its cap and the block cut short.
 fn calibration_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{
-        Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference,
-        Provenance, ScaleClaim, encode_calibration,
+        Calibration, CalibrationExt, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod,
+        Georeference, Provenance, ScaleClaim, Sourced, TransformKind, TypedPoint, ValueSource, WorldFrame,
+        encode_calibration,
     };
     let affine = [0.0001, 0.0, 0.0, 0.0001, -1.5, 51.25];
     let points = |n: usize| -> Vec<ControlPoint> {
@@ -712,6 +713,7 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             }),
             georeference: Some(geo(4, Some(wkt))),
             external_id: String::new(),
+            ext: None,
         },
         Calibration {
             scale: Some(scale(
@@ -725,6 +727,7 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             )),
             georeference: None,
             external_id: "sheet-a1".to_string(),
+            ext: None,
         },
         Calibration {
             scale: Some(scale(
@@ -734,8 +737,14 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
             )),
             georeference: None,
             external_id: String::new(),
+            ext: None,
         },
-        Calibration { scale: None, georeference: Some(geo(1_024, None)), external_id: String::new() },
+        Calibration {
+            scale: None,
+            georeference: Some(geo(1_024, None)),
+            external_id: String::new(),
+            ext: None,
+        },
         Calibration {
             scale: Some(scale(Provenance::DeclaredUnit, 0.0254 / 72.0, "points")),
             georeference: Some(Georeference {
@@ -749,6 +758,58 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
                 ..geo(0, None)
             }),
             external_id: String::new(),
+            ext: None,
+        },
+        Calibration {
+            scale: None,
+            georeference: None,
+            external_id: String::new(),
+            ext: Some(CalibrationExt {
+                revision: 7,
+                transform: Some(Sourced { value: TransformKind::Affine, source: ValueSource::User }),
+                plan_level_metres: Some(Sourced { value: 3.25, source: ValueSource::Host }),
+                horizontal_datum: Some(Sourced {
+                    value: "NAD83(CSRS)".to_string(),
+                    source: ValueSource::File,
+                }),
+                vertical_datum: Some(Sourced { value: "CGVD2013".to_string(), source: ValueSource::User }),
+                points: vec![
+                    TypedPoint {
+                        source: [0.0, 0.0],
+                        world: [-73.5, 45.5],
+                        frame: WorldFrame::LonLat,
+                        elevation: None,
+                        origin: ValueSource::File,
+                    },
+                    TypedPoint {
+                        source: [1.0, 0.0],
+                        world: [300_000.0, 5_040_000.0],
+                        frame: WorldFrame::Mtm { zone: 8 },
+                        elevation: Some(-4.0),
+                        origin: ValueSource::Host,
+                    },
+                    TypedPoint {
+                        source: [0.0, 1.0],
+                        world: [500_000.0, 5_000_000.0],
+                        frame: WorldFrame::Utm { zone: 31, north: true },
+                        elevation: Some(12.5),
+                        origin: ValueSource::User,
+                    },
+                ],
+            }),
+        },
+        Calibration {
+            scale: Some(scale(Provenance::Manual, 0.002, "")),
+            georeference: None,
+            external_id: "cal-322".to_string(),
+            ext: Some(CalibrationExt {
+                revision: 1,
+                transform: None,
+                plan_level_metres: None,
+                horizontal_datum: None,
+                vertical_datum: None,
+                points: Vec::new(),
+            }),
         },
     ];
     let mut out = Vec::new();
@@ -766,7 +827,22 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
         out.push(mutant(16, &f64::NAN.to_le_bytes()));
         out.push(mutant(16, &(-0.0f64).to_le_bytes()));
         out.push(b[..b.len() - 1].to_vec());
-        if c.scale.is_some() {
+        if let Some(e) = &c.ext {
+            // the extension record follows the fixed records: the transform kind and source, the point count and
+            // the first point's frame
+            let at = 16 + c.scale.as_ref().map_or(0, |_| 80);
+            out.push(mutant(at + 18, &[4]));
+            out.push(mutant(at + 19, &[9]));
+            out.push(mutant(at + 16, &257u16.to_le_bytes()));
+            out.push(mutant(at + 25, &[1]));
+            if !e.points.is_empty() {
+                out.push(mutant(at + 32 + 40, &[9]));
+                out.push(mutant(at + 32 + 32, &f64::NAN.to_le_bytes()));
+            }
+            if c.scale.is_some() {
+                out.push(mutant(16 + 72, &[9]));
+            }
+        } else if c.scale.is_some() {
             out.push(mutant(16 + 72, &[9]));
         } else {
             out.push(mutant(16 + 62, &[7]));
