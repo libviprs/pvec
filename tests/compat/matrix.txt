@@ -197,3 +197,21 @@ outcome = open_degraded
 skipped = 14,15,16,18,20,26
 reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
 geometry = same
+
+case old-reader-background-fill-file-open-degraded
+reader = s_old
+base = mixed
+caps = 27:optional:1.0
+outcome = open_degraded
+skipped = 14,15,16,18,20,27
+reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
+geometry = same
+
+case old-reader-entity-link-file-open-degraded
+reader = s_old
+base = mixed
+caps = 28:optional:1.0
+outcome = open_degraded
+skipped = 14,15,16,18,20,28
+reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
+geometry = same

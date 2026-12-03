@@ -35,18 +35,19 @@ fn active(format: &str) -> Snapshot {
 #[test]
 fn the_committed_policy_numbers_are_the_ones_the_document_states() {
     assert_eq!((DEPRECATED_MIN_MINORS, WRITE_DISABLED_MIN_MINORS), (2, 2));
-    assert_eq!(FORMAT_VERSION, Version::new(1, 3, 0));
+    assert_eq!(FORMAT_VERSION, Version::new(1, 4, 0));
 }
 
 #[test]
 fn the_v1_registry_round_trips_through_its_snapshot_text() {
     let s = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(s.entries.len(), 26);
+    assert_eq!(s.entries.len(), 28);
     assert!(s.entries.iter().all(|e| e.status == Status::Active));
     // an entry carries the format version it entered at: 21 is the first 1.1.0 addition, 22 the first 1.2.0 one
     let since = |id: u32| match id {
         21 => Version::new(1, 1, 0),
         22 => Version::new(1, 2, 0),
+        // 23 to 26 entered at 1.3.0 and 27, 28 at 1.4.0, but a snapshot carries min_reader, which is 1.0.0
         _ => Version::new(1, 0, 0),
     };
     assert!(s.entries.iter().all(|e| e.status_since == since(e.id)));
@@ -210,8 +211,9 @@ fn the_step_from_1_1_0_to_1_2_0_that_adds_the_calibration_entry_is_a_legal_non_b
 
 #[test]
 fn the_step_from_1_2_0_to_1_3_0_that_adds_the_paint_entries_is_a_legal_non_breaking_one() {
-    let new = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(new.format_version, Version::new(1, 3, 0));
+    let mut new = Snapshot::from_registry(&Registry::v1());
+    new.format_version = Version::new(1, 3, 0);
+    new.entries.retain(|e| e.id < 27);
     let mut old = new.clone();
     old.format_version = Version::new(1, 2, 0);
     old.entries.retain(|e| e.id < 23);
@@ -223,4 +225,16 @@ fn the_step_from_1_2_0_to_1_3_0_that_adds_the_paint_entries_is_a_legal_non_break
     // the new entries are the two of P1, in id order
     let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 23).map(|e| e.name.as_str()).collect();
     assert_eq!(added, vec!["paint_order", "stroke_paint", "fill_paint", "clip"]);
+}
+
+#[test]
+fn the_step_from_1_3_0_to_1_4_0_that_adds_background_fill_and_entity_link_is_a_legal_non_breaking_one() {
+    let new = Snapshot::from_registry(&Registry::v1());
+    assert_eq!(new.format_version, Version::new(1, 4, 0));
+    let mut old = new.clone();
+    old.format_version = Version::new(1, 3, 0);
+    old.entries.retain(|e| e.id < 27);
+    assert_eq!(lint_transition(&old, &new), vec![], "27 and 28 are optional components at 1.0.0, min reader 1.0.0");
+    let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 27).map(|e| e.name.as_str()).collect();
+    assert_eq!(added, vec!["background_fill", "entity_link"]);
 }

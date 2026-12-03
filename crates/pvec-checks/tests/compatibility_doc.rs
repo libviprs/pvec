@@ -108,6 +108,8 @@ fn the_document_and_the_matrix_agree_on_the_raster_row() {
         "eighteen",
         "nineteen",
         "twenty",
+        "twenty-one",
+        "twenty-two",
     ];
     assert!(
         d.contains(&format!("outcome of {} reader and file pairs", words[pairs - 11])),
@@ -118,7 +120,7 @@ fn the_document_and_the_matrix_agree_on_the_raster_row() {
 #[test]
 fn the_committed_snapshot_has_entry_21_raster_optional_at_1_1_0() {
     let text = fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap();
-    assert!(text.starts_with("# ") && text.contains("format_version = \"1.3.0\""));
+    assert!(text.starts_with("# ") && text.contains("format_version = \"1.4.0\""));
     let s = Snapshot::parse(&text).unwrap();
     let e = s.entries.iter().find(|e| e.id == 21).expect("entry 21");
     assert_eq!((e.name.as_str(), e.class.as_str(), e.requirement.as_str()), ("raster", "raster", "optional"));
@@ -148,7 +150,7 @@ fn the_document_has_the_calibration_row_and_the_matrix_its_three_cases() {
     for needle in [
         "kind 11, capability 22",
         "Effect::Uncalibrated",
-        "`FORMAT_VERSION`, 1.3.0 today",
+        "`FORMAT_VERSION`, 1.4.0 today",
         "calibration) cannot be declared required",
     ] {
         assert!(d.contains(needle), "docs/COMPATIBILITY.md does not say {needle:?}");

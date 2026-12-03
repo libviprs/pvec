@@ -191,7 +191,7 @@ fn component_set(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn old_reader() -> ReaderCapabilities {
-    let mut r = (14..=26).fold(ReaderCapabilities::v1(), |r, n| r.without(CapabilityId::new(n)));
+    let mut r = (14..=28).fold(ReaderCapabilities::v1(), |r, n| r.without(CapabilityId::new(n)));
     r.version = Version::new(1, 0, 0);
     r
 }

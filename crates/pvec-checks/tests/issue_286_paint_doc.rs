@@ -10,10 +10,10 @@ fn read(rel: &str) -> String {
 }
 
 #[test]
-fn the_format_version_is_1_3_0_and_the_snapshot_says_so() {
-    assert_eq!(FORMAT_VERSION, Version::new(1, 3, 0));
-    assert!(read("docs/capabilities.toml").contains("format_version = \"1.3.0\""));
-    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.3.0 today"));
+fn the_format_version_is_1_4_0_and_the_snapshot_says_so() {
+    assert_eq!(FORMAT_VERSION, Version::new(1, 4, 0));
+    assert!(read("docs/capabilities.toml").contains("format_version = \"1.4.0\""));
+    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.4.0 today"));
 }
 
 #[test]

@@ -12,11 +12,13 @@
 //! curve, which is why a stream cannot change a geometry verdict. The tests prove the independence per
 //! stream anyway. The byte layout is in `docs/COMPONENT_STREAMS.md`.
 
+mod background;
 mod calibration;
 mod clip;
 mod error;
 mod fill_paint;
 mod frame;
+mod link;
 mod paint;
 mod payloads;
 mod raster;
@@ -29,6 +31,8 @@ pub use calibration::{
     ScaleClaim, Sourced, TransformKind, TypedPoint, ValueSource, WorldFrame, check_residual,
     decode_calibration, encode_calibration, read_calibration,
 };
+pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS};
+pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI};
 pub use clip::{
     ClipRecord, ClipRun, ClipStream, MAX_CLIP_BOUNDARY, MAX_CLIP_DEPTH, MAX_CLIP_RUNS, MAX_CLIPS,
 };

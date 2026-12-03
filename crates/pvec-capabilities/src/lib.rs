@@ -108,6 +108,10 @@ pub mod ids {
     pub const FILL_PAINT: CapabilityId = CapabilityId::new(25);
     /// The clip stream (issue 286, ADR 0021).
     pub const CLIP: CapabilityId = CapabilityId::new(26);
+    /// The background fill stream (issue 324).
+    pub const BACKGROUND_FILL: CapabilityId = CapabilityId::new(27);
+    /// The entity link stream (issue 324).
+    pub const ENTITY_LINK: CapabilityId = CapabilityId::new(28);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
