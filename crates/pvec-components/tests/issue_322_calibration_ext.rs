@@ -225,7 +225,7 @@ fn numbers_are_held_to_cal_04() {
     assert_eq!(rule(&mutate(|e| e.plan_level_metres.as_mut().unwrap().value = 2f64.powi(41))), "CAL-04");
     assert_eq!(rule(&mutate(|e| e.points[0].elevation = Some(f64::INFINITY))), "CAL-04");
     assert_eq!(rule(&mutate(|e| e.points[0].world[0] = f64::NAN)), "CAL-04");
-    assert_eq!(rule(&mutate(|e| e.points[0].source[1] = 5e-324)), "CAL-04");
+    assert_eq!(rule(&mutate(|e| e.points[0].source[1] = f64::from_bits(1))), "CAL-04");
     assert_eq!(rule(&mutate(|e| e.points[0].frame = WorldFrame::LonLat)), "CAL-04", "easting as a longitude");
     let lat = |e: &mut CalibrationExt| {
         e.points[0].frame = WorldFrame::LonLat;

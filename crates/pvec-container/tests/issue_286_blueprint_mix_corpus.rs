@@ -1,4 +1,4 @@
-//! Issue 286 follow-up: one golden file per paint stream (23 to 26), written with the semantics of the
+//! Issue 286 follow-up: one golden file per paint stream (23 to 26, and 27 and 28 of issue 324), written with the semantics of the
 //! `blueprint-mix` page (a sheet frame, a filled title block, a raster underlay with a white mask and a translucent
 //! hatch over it, strokes in two colours, a title text, and a drawing area clip with a hole). Each file holds the
 //! geometry and that one stream. A current reader gets the stream back unchanged and skips nothing, and an old
@@ -157,6 +157,25 @@ fn clip() -> ClipStream {
     }
 }
 
+/// Issue 324: hatch record 1 is the white mask of the page, which a wipeout writes as "the background".
+fn background_fill() -> BackgroundFillStream {
+    BackgroundFillStream { hatches: vec![1] }
+}
+
+/// Issue 324: the title block and the drawing line carry a link.
+fn entity_link() -> EntityLinkStream {
+    EntityLinkStream {
+        links: vec![
+            EntityLink {
+                entity: id(1),
+                uri: "https://example.com/title".into(),
+                description: "Title block".into(),
+            },
+            EntityLink { entity: id(2), uri: "mailto:plans@example.com".into(), description: String::new() },
+        ],
+    }
+}
+
 fn cases() -> Vec<(&'static str, CapabilityId, Stream)> {
     let r = Registry::v1();
     vec![
@@ -165,6 +184,12 @@ fn cases() -> Vec<(&'static str, CapabilityId, Stream)> {
         ("blueprint-mix-25-fill-paint", ids::FILL_PAINT, fill_paint().into_stream(&r).unwrap()),
         ("blueprint-mix-25-radial-tiling", ids::FILL_PAINT, fill_paint_variants().into_stream(&r).unwrap()),
         ("blueprint-mix-26-clip", ids::CLIP, clip().into_stream(&r).unwrap()),
+        (
+            "blueprint-mix-27-background-fill",
+            ids::BACKGROUND_FILL,
+            background_fill().into_stream(&r).unwrap(),
+        ),
+        ("blueprint-mix-28-entity-link", ids::ENTITY_LINK, entity_link().into_stream(&r).unwrap()),
     ]
 }
 
@@ -191,7 +216,7 @@ fn component_set(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn old_reader() -> ReaderCapabilities {
-    let mut r = (14..=26).fold(ReaderCapabilities::v1(), |r, n| r.without(CapabilityId::new(n)));
+    let mut r = (14..=28).fold(ReaderCapabilities::v1(), |r, n| r.without(CapabilityId::new(n)));
     r.version = Version::new(1, 0, 0);
     r
 }
@@ -216,8 +241,15 @@ fn a_current_reader_gets_each_stream_back_and_skips_nothing() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/compat");
     let registry = Registry::v1();
     let current = Reader {
-        version: Version::new(1, 3, 0),
-        implemented: vec![ids::PAINT_ORDER, ids::STROKE_PAINT, ids::FILL_PAINT, ids::CLIP],
+        version: Version::new(1, 4, 0),
+        implemented: vec![
+            ids::PAINT_ORDER,
+            ids::STROKE_PAINT,
+            ids::FILL_PAINT,
+            ids::CLIP,
+            ids::BACKGROUND_FILL,
+            ids::ENTITY_LINK,
+        ],
     };
     for (name, cap, stream) in cases() {
         let bytes = fs::read(dir.join(format!("{name}.pvec"))).unwrap();
@@ -269,4 +301,6 @@ fn each_stream_validates_against_the_page() {
     clip().validate(drawn, drawn, 3, 1, 1).unwrap();
     fill_paint().validate(3).unwrap();
     fill_paint_variants().validate(3).unwrap();
+    background_fill().validate(3, |_| true).unwrap();
+    entity_link().validate(|e| e.index() < 8).unwrap();
 }

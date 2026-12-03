@@ -135,6 +135,22 @@ consumer = true
 golden = "tests/compat/blueprint-mix-26-clip.pvec"
 
 [[feature]]
+key = "27.background"
+what = "A solid hatch record painted as the background the viewer shows behind the drawing, with its own white as the fallback."
+producer = true
+driver = false
+consumer = false
+golden = "tests/compat/blueprint-mix-27-background-fill.pvec"
+
+[[feature]]
+key = "28.link"
+what = "A URI (http, https or mailto) and a description on an entity."
+producer = true
+driver = false
+consumer = false
+golden = "tests/compat/blueprint-mix-28-entity-link.pvec"
+
+[[feature]]
 key = "none.blend_mode"
 what = "Blend modes other than normal."
 reason = "alpha is straight and there is no blend operator in the format."

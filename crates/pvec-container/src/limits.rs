@@ -594,7 +594,9 @@ These are fixed by the layout of the stream, not fields of `Limits`: a decoder h
 | 23 `paint_order` | 1,048,576 runs (12 bytes each, so 12 MiB), and at most 2^24 items once the runs are expanded; a run of zero items is `COMP-05`, an item named twice `COMP-21` |\n\
 | 24 `stroke_paint` | 65,536 colours and 2^24 assignments (8 bytes each); no colours at all is `COMP-05`, keys that do not ascend `COMP-28` |\n\
 | 25 `fill_paint` | 4,096 gradients, 1,024 tilings and 2^20 assignments; 2 to 256 stops a gradient (`COMP-05` below, `COMP-03` above); 1 to 256 primitives a tiling, 4,096 points a primitive, and 8,192 points in all (`COMP-27`) |\n\
-| 26 `clip` | 65,536 clips and 2^20 runs; 1 to 4,096 entities in a boundary (`COMP-05` below, `COMP-03` above); chains 8 deep (`COMP-26`); a parent that is not an earlier clip is `COMP-25`; an item named by two runs is `COMP-21` |\n",
+| 26 `clip` | 65,536 clips and 2^20 runs; 1 to 4,096 entities in a boundary (`COMP-05` below, `COMP-03` above); chains 8 deep (`COMP-26`); a parent that is not an earlier clip is `COMP-25`; an item named by two runs is `COMP-21` |\n\
+| 27 `background_fill` | 2^20 hatch records (4 bytes each, so 4 MiB); indices that do not strictly ascend are `COMP-28`, an index that is not a solid hatch record `COMP-22` |\n\
+| 28 `entity_link` | 2^20 links; a URI of 2,048 bytes and a description of 1,024 bytes at most (`COMP-04`), an empty URI `COMP-05`, a scheme other than http, https or mailto, or a control character or space in the URI, `COMP-29`; entities that do not strictly ascend `COMP-28` |\n",
     );
     s.push_str(
         "\n## Refusal behaviour\n\n\

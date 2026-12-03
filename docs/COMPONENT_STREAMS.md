@@ -2,7 +2,7 @@
 
 Style, text, hatch, provenance and the semantic class of what is drawn evolve on a different schedule from the geometry mathematics, so they
 are not geometry. Each is an independently versioned, independently skippable stream with its own registry
-capability (`docs/CAPABILITIES.md`, ids 14 to 20, and 23 to 26 of the paint model, `docs/PAINT.md`), and none of them can move a conformance verdict. The
+capability (`docs/CAPABILITIES.md`, ids 14 to 20, 23 to 26 of the paint model, and 27 and 28 of issue 324, `docs/PAINT.md`), and none of them can move a conformance verdict. The
 implementation is `crates/pvec-components`. This is the layout of the streams, version 1 (`line_style` is at version 2, which a version 1 line style payload is skipped for by major version). The block
 framing, compression and negotiation around a stream set belong to phase 4.
 
@@ -68,6 +68,8 @@ Each is consumed exactly. Strings are a u32 byte length and UTF-8 bytes, at most
 | 24 | `stroke_paint` | colour count (1 to 65,536), assignment count (at most 2^24), the RGBA words, then pairs of an entity and a colour index, entities strictly ascending. `docs/PAINT.md` section 2.3 |
 | 25 | `fill_paint` | three counts (gradients at most 4,096, tilings at most 1,024, assignments at most 2^20), the gradients, the tilings, then 12 byte assignments per hatch record: rule, paint (own, gradient, tiling) and an index. `docs/PAINT.md` section 2.4 |
 | 26 | `clip` | clip count (at most 65,536), run count (at most 2^20), the clips (rule, three reserved bytes, parent or `0xFFFFFFFF`, boundary kind 1, boundary count 1 to 4,096, the entity ids), then 16 byte runs: kind, first, count, clip. `docs/PAINT.md` section 2.5 |
+| 27 | `background_fill` | hatch record count (at most 2^20), then the hatch record indices as u32, strictly ascending (COMP-28), each naming a solid hatch record (COMP-22). The record's own RGBA stays the fallback. Issue 324 |
+| 28 | `entity_link` | link count (at most 2^20), then per link: entity (u32), URI length (u16, 1 to 2,048) and its UTF-8 bytes, description length (u16, at most 1,024) and its UTF-8 bytes. Entities strictly ascending, so one link an entity. The scheme is http, https or mailto, any case, with no control character or space (COMP-29). Issue 324 |
 
 The layer flags say what the layer table said and nothing about drawing: whether an off or frozen layer is
 drawn is the consumer's policy. A set bit above bit 2 is refused on write and on read, so the byte cannot
@@ -139,7 +141,8 @@ query by class.
 | COMP-25 | a clip whose parent is not an earlier clip |
 | COMP-26 | a chain of clips deeper than eight |
 | COMP-27 | a tiling with more than 8,192 points in all its primitives |
-| COMP-28 | keys that are not strictly ascending: the entities of a stroke paint stream, the hatch records of a fill paint stream |
+| COMP-28 | keys that are not strictly ascending: the entities of a stroke paint stream, the hatch records of a fill paint stream and of a background fill stream, the entities of an entity link stream |
+| COMP-29 | a link target whose scheme is not http, https or mailto, or that holds a control character or a space |
 
 ## What this does not decide
 
