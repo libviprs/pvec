@@ -1,12 +1,54 @@
+background.rs: pub const MAX_BACKGROUND_FILLS: usize
+background.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct BackgroundFillStream
+background.rs: BackgroundFillStream.hatches: Vec<u32>
+background.rs: BackgroundFillStream::const CAPABILITY: CapabilityId
+background.rs: BackgroundFillStream::is_background(&self, hatch: u32) -> bool
+background.rs: BackgroundFillStream::encode(&self) -> Res<Vec<u8>>
+background.rs: BackgroundFillStream::decode(bytes: &[u8]) -> Res<BackgroundFillStream>
+background.rs: BackgroundFillStream::validate(&self, hatches: u32, solid: impl Fn(u32) -> bool) -> Res<()>
+background.rs: BackgroundFillStream::into_stream(&self, registry: &Registry) -> Res<Stream>
 calibration.rs: pub const CALIBRATION_CAPABILITY: CapabilityId
 calibration.rs: pub const CALIBRATION_KIND: u16
 calibration.rs: pub const MAX_CALIBRATION_BYTES: u32
 calibration.rs: pub const MAX_CALIBRATION_POINTS: usize
+calibration.rs: pub const MAX_CALIBRATION_EXT_POINTS: usize
 calibration.rs: #[derive(Clone, Debug, PartialEq)] pub struct Calibration
 calibration.rs: Calibration.scale: Option<ScaleClaim>
 calibration.rs: Calibration.georeference: Option<Georeference>
 calibration.rs: Calibration.external_id: String
+calibration.rs: Calibration.ext: Option<CalibrationExt>
 calibration.rs: Calibration::records(&self) -> u32
+calibration.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum ValueSource
+calibration.rs: ValueSource::User
+calibration.rs: ValueSource::Host
+calibration.rs: ValueSource::File
+calibration.rs: #[derive(Clone, Debug, PartialEq)] pub struct Sourced<T>
+calibration.rs: Sourced.value: T
+calibration.rs: Sourced.source: ValueSource
+calibration.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum TransformKind
+calibration.rs: TransformKind::Similarity
+calibration.rs: TransformKind::Affine
+calibration.rs: TransformKind::Projective
+calibration.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum WorldFrame
+calibration.rs: WorldFrame::LonLat
+calibration.rs: WorldFrame::Utm { zone: u8, north: bool }
+calibration.rs: WorldFrame::Mtm { zone: u8 }
+calibration.rs: #[derive(Clone, Copy, Debug, PartialEq)] pub struct TypedPoint
+calibration.rs: TypedPoint.source: [f64; 2]
+calibration.rs: TypedPoint.world: [f64; 2]
+calibration.rs: TypedPoint.frame: WorldFrame
+calibration.rs: TypedPoint.elevation: Option<f64>
+calibration.rs: TypedPoint.origin: ValueSource
+calibration.rs: #[derive(Clone, Debug, PartialEq)] pub struct CalibrationExt
+calibration.rs: CalibrationExt.revision: u64
+calibration.rs: CalibrationExt.transform: Option<Sourced<TransformKind>>
+calibration.rs: CalibrationExt.plan_level_metres: Option<Sourced<f64>>
+calibration.rs: CalibrationExt.horizontal_datum: Option<Sourced<String>>
+calibration.rs: CalibrationExt.vertical_datum: Option<Sourced<String>>
+calibration.rs: CalibrationExt.points: Vec<TypedPoint>
+calibration.rs: #[derive(Clone, Debug, PartialEq)] pub enum CalibrationRead
+calibration.rs: CalibrationRead::Current(Calibration)
+calibration.rs: CalibrationRead::Newer { version: u16, metres_per_source_unit: Option<f64> }
 calibration.rs: #[derive(Clone, Debug, PartialEq)] pub struct ScaleClaim
 calibration.rs: ScaleClaim.metres_per_source_unit: f64
 calibration.rs: ScaleClaim.provenance: Provenance
@@ -59,12 +101,14 @@ calibration.rs: CalibrationError::Empty
 calibration.rs: CalibrationError::BadEvidence
 calibration.rs: CalibrationError::ResidualMismatch { stored: f64, recomputed: f64 }
 calibration.rs: CalibrationError::Directory
+calibration.rs: CalibrationError::UnknownVersion { version: u16 }
 calibration.rs: CalibrationError::rule(&self) -> &'static str
 calibration.rs: impl fmt::Display for CalibrationError
 calibration.rs: impl std::error::Error for CalibrationError {}
 calibration.rs: pub const CALIBRATION_ERRORS: &[(&str, &str, &str)]
 calibration.rs: pub fn encode_calibration(c: &Calibration) -> Result<Vec<u8>, CalibrationError>
 calibration.rs: pub fn decode_calibration(bytes: &[u8]) -> Result<Calibration, CalibrationError>
+calibration.rs: pub fn read_calibration(bytes: &[u8]) -> Result<CalibrationRead, CalibrationError>
 calibration.rs: pub fn check_residual(g: &Georeference) -> Result<f64, CalibrationError>
 clip.rs: pub const MAX_CLIPS: usize
 clip.rs: pub const MAX_CLIP_RUNS: usize
@@ -128,6 +172,7 @@ error.rs: ComponentError::TilingTooLarge
 error.rs: ComponentError::ClipCycle
 error.rs: ComponentError::ClipTooDeep
 error.rs: ComponentError::NotAscending
+error.rs: ComponentError::BadUri
 error.rs: ComponentError::rule(&self) -> &'static str
 error.rs: impl fmt::Display for ComponentError
 error.rs: impl std::error::Error for ComponentError {}
@@ -199,15 +244,32 @@ frame.rs: Opened.streams: Vec<Stream>
 frame.rs: Opened.skipped: Vec<Skipped>
 frame.rs: pub fn encode_streams(streams: &[Stream]) -> Result<Vec<u8>, StreamError>
 frame.rs: pub fn read_streams(bytes: &[u8], registry: &Registry, reader: &Reader) -> Result<Opened, StreamError>
-lib.rs: pub use calibration::{ CALIBRATION_CAPABILITY, CALIBRATION_ERRORS, CALIBRATION_KIND, Calibration, CalibrationError, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, MAX_CALIBRATION_BYTES, MAX_CALIBRATION_POINTS, Provenance, ScaleClaim, check_residual, decode_calibration, encode_calibration, }
+lib.rs: pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS}
+lib.rs: pub use calibration::{ CALIBRATION_CAPABILITY, CALIBRATION_ERRORS, CALIBRATION_KIND, Calibration, CalibrationError, CalibrationExt, CalibrationRead, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, MAX_CALIBRATION_BYTES, MAX_CALIBRATION_EXT_POINTS, MAX_CALIBRATION_POINTS, Provenance, ScaleClaim, Sourced, TransformKind, TypedPoint, ValueSource, WorldFrame, check_residual, decode_calibration, encode_calibration, read_calibration, }
 lib.rs: pub use clip::{ ClipRecord, ClipRun, ClipStream, MAX_CLIP_BOUNDARY, MAX_CLIP_DEPTH, MAX_CLIP_RUNS, MAX_CLIPS, }
 lib.rs: pub use error::{ComponentError, StreamError}
 lib.rs: pub use fill_paint::{ FillAssignment, FillPaintStream, FillRule, FillSource, Gradient, GradientCoords, MAX_FILL_ASSIGNMENTS, MAX_GRADIENTS, MAX_PRIMITIVE_POINTS, MAX_STOPS, MAX_TILING_POINTS, MAX_TILING_PRIMITIVES, MAX_TILINGS, Stop, Tiling, TilingPrimitive, }
 lib.rs: pub use frame::{MAX_STREAMS, Opened, SkipReason, Skipped, Stream, encode_streams, read_streams}
+lib.rs: pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI}
 lib.rs: pub use paint::{ ItemKind, MAX_PAINT_ITEMS, MAX_PAINT_RUNS, MAX_STROKE_ASSIGNMENTS, MAX_STROKE_COLOURS, PaintOrderStream, PaintRun, StrokePaintStream, }
 lib.rs: pub use payloads::{ Fill, HatchRecord, HatchStream, LAYER_FROZEN, LAYER_LOCKED, LAYER_OFF, LayerStream, LineStyleDef, LineStyleStream, MAX_BOUNDARY, MAX_DASHES, MAX_HANDLE, MAX_NAME, MAX_RECORDS, MAX_TABLE, MAX_TEXT, ProvenanceRecord, ProvenanceStream, ReservedStream, StrokeWidth, TextRecord, TextStream, }
 lib.rs: pub use raster::{ Band, MAX_RASTERS, PixelFormat, Placement, RASTER_CAPABILITY, RASTER_ERRORS, RasterError, RasterId, RasterRead, RasterSkip, TileCodec, decode_rasters, encode_rasters, read_rasters, }
 lib.rs: pub use semantic::{ ElementClass, ElementEntry, EntityGeometry, MAX_HOLES, Origin, RegionError, RegionKind, RegionRecord, SemanticClassStream, SemanticRead, SourceTag, }
+link.rs: pub const MAX_LINKS: usize
+link.rs: pub const MAX_URI: usize
+link.rs: pub const MAX_LINK_DESCRIPTION: usize
+link.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct EntityLink
+link.rs: EntityLink.entity: EntityId
+link.rs: EntityLink.uri: String
+link.rs: EntityLink.description: String
+link.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct EntityLinkStream
+link.rs: EntityLinkStream.links: Vec<EntityLink>
+link.rs: EntityLinkStream::const CAPABILITY: CapabilityId
+link.rs: EntityLinkStream::link_of(&self, entity: EntityId) -> Option<&EntityLink>
+link.rs: EntityLinkStream::encode(&self) -> Res<Vec<u8>>
+link.rs: EntityLinkStream::decode(bytes: &[u8]) -> Res<EntityLinkStream>
+link.rs: EntityLinkStream::validate(&self, exists: impl Fn(EntityId) -> bool) -> Res<()>
+link.rs: EntityLinkStream::into_stream(&self, registry: &Registry) -> Res<Stream>
 paint.rs: pub const MAX_PAINT_RUNS: usize
 paint.rs: pub const MAX_PAINT_ITEMS: u64
 paint.rs: pub const MAX_STROKE_COLOURS: usize

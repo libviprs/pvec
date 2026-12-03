@@ -126,6 +126,8 @@ pub enum ComponentError {
     ClipTooDeep,
     /// Keys that are not strictly ascending where the layout requires it.
     NotAscending,
+    /// A link target whose scheme is not http, https or mailto, or that holds a control character or a space.
+    BadUri,
 }
 
 impl ComponentError {
@@ -156,6 +158,7 @@ impl ComponentError {
             ComponentError::ClipTooDeep => "COMP-26",
             ComponentError::TilingTooLarge => "COMP-27",
             ComponentError::NotAscending => "COMP-28",
+            ComponentError::BadUri => "COMP-29",
         }
     }
 }

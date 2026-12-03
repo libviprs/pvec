@@ -48,6 +48,10 @@ impl<'a> R<'a> {
     pub(crate) fn u8(&mut self) -> Res<u8> {
         Ok(self.take(1)?[0])
     }
+    pub(crate) fn u16(&mut self) -> Res<u16> {
+        let s = self.take(2)?;
+        Ok(u16::from_le_bytes([s[0], s[1]]))
+    }
     pub(crate) fn u32(&mut self) -> Res<u32> {
         let s = self.take(4)?;
         Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
@@ -89,6 +93,9 @@ pub(crate) struct W(pub(crate) Vec<u8>);
 impl W {
     pub(crate) fn u8(&mut self, v: u8) {
         self.0.push(v);
+    }
+    pub(crate) fn u16(&mut self, v: u16) {
+        self.0.extend_from_slice(&v.to_le_bytes());
     }
     pub(crate) fn u32(&mut self, v: u32) {
         self.0.extend_from_slice(&v.to_le_bytes());

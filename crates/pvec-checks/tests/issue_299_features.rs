@@ -25,8 +25,15 @@ fn streams_of(golden: &str) -> Vec<Stream> {
         .unwrap_or_else(|| panic!("{golden}: no component block"));
     let set = reader.read_block(BlockId(at as u32)).unwrap().as_bytes().to_vec();
     let current = Reader {
-        version: Version::new(1, 3, 0),
-        implemented: vec![ids::PAINT_ORDER, ids::STROKE_PAINT, ids::FILL_PAINT, ids::CLIP],
+        version: Version::new(1, 4, 0),
+        implemented: vec![
+            ids::PAINT_ORDER,
+            ids::STROKE_PAINT,
+            ids::FILL_PAINT,
+            ids::CLIP,
+            ids::BACKGROUND_FILL,
+            ids::ENTITY_LINK,
+        ],
     };
     read_streams(&set, &Registry::v1(), &current).unwrap().streams
 }
@@ -149,7 +156,10 @@ fn issue_316_planviewer_consumes_text_and_raster_items() {
         assert!(pvec_scene::CONSUMED.contains(&key), "{key} must be in CONSUMED");
     }
     let raster = t.iter().find(|f| f.key == "23.raster_item").unwrap();
-    assert!(raster.regions.iter().any(|r| r == "fid-raster-mix/white-over-raster"), "white-over-raster stays listed");
+    assert!(
+        raster.regions.iter().any(|r| r == "fid-raster-mix/white-over-raster"),
+        "white-over-raster stays listed"
+    );
 }
 
 #[test]

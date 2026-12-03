@@ -24,6 +24,7 @@ mod payloads;
 mod raster;
 mod semantic;
 
+pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS};
 pub use calibration::{
     CALIBRATION_CAPABILITY, CALIBRATION_ERRORS, CALIBRATION_KIND, Calibration, CalibrationError,
     CalibrationExt, CalibrationRead, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod,
@@ -31,8 +32,6 @@ pub use calibration::{
     ScaleClaim, Sourced, TransformKind, TypedPoint, ValueSource, WorldFrame, check_residual,
     decode_calibration, encode_calibration, read_calibration,
 };
-pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS};
-pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI};
 pub use clip::{
     ClipRecord, ClipRun, ClipStream, MAX_CLIP_BOUNDARY, MAX_CLIP_DEPTH, MAX_CLIP_RUNS, MAX_CLIPS,
 };
@@ -43,6 +42,7 @@ pub use fill_paint::{
     Stop, Tiling, TilingPrimitive,
 };
 pub use frame::{MAX_STREAMS, Opened, SkipReason, Skipped, Stream, encode_streams, read_streams};
+pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI};
 pub use paint::{
     ItemKind, MAX_PAINT_ITEMS, MAX_PAINT_RUNS, MAX_STROKE_ASSIGNMENTS, MAX_STROKE_COLOURS, PaintOrderStream,
     PaintRun, StrokePaintStream,

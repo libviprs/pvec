@@ -21,6 +21,8 @@ A capability says a stream exists. A feature says which part of it is written (p
 | `25.tiling.uncoloured` | Tiling pattern painted in the colour of the hatch record. | yes | yes | yes | `tests/compat/blueprint-mix-25-fill-paint.pvec` |
 | `26.clip` | A clip region of entity rings with a rule, applied to named items. | yes | yes | yes | `tests/compat/blueprint-mix-26-clip.pvec` |
 | `26.nested` | A clip intersected with its parent. | yes | yes | yes | `tests/compat/blueprint-mix-26-clip.pvec` |
+| `27.background` | A solid hatch record painted as the background the viewer shows behind the drawing, with its own white as the fallback. | yes | no | no | `tests/compat/blueprint-mix-27-background-fill.pvec` |
+| `28.link` | A URI (http, https or mailto) and a description on an entity. | yes | no | no | `tests/compat/blueprint-mix-28-entity-link.pvec` |
 | `none.blend_mode` | Blend modes other than normal. Refused: alpha is straight and there is no blend operator in the format. | no | no | no | none |
 | `none.shading.mesh` | Mesh shadings (PDF types 4 to 7). Refused: a mesh is not a gradient and the format holds no PDF function. | no | no | no | none |
 | `none.soft_mask` | A soft mask as a paint property. A raster carries its mask as alpha instead. Refused: a mask would need an offscreen pass the format does not describe. | no | no | no | none |

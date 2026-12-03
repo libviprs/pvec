@@ -31,6 +31,8 @@ Four new capabilities, then, and no change to any stream that exists. That is de
 
 Each is a component stream: optional, never required, framed like the others, skipped by length by a reader that does not know it. Registry class `component`, version 1.0.0, min reader 1.0.0, so a 1.0.0 reader still opens the file. The format version goes from 1.2.0 to 1.3.0 because the registry grew.
 
+Issue 324 adds two more component streams the same way, and the format version goes to 1.4.0: 27 `background_fill`, a list of solid hatch record indices whose paint is "the background" (whatever the viewer paints behind the drawing, so a wipeout stays a mask on a dark theme), and 28 `entity_link`, a URI and a description per entity. A producer writes the hatch record of a background fill in the paper colour, white, so a reader that skips 27 falls back to the hatch record's own colour and draws what it drew before. It is a separate stream and not a fourth paint kind in 25 on purpose: a 1.3.0 reader refuses an unknown paint value (COMP-11) and would lose every gradient in the file with it.
+
 | id | name | what it holds |
 |---|---|---|
 | 23 | `paint_order` | the order the items of the page were painted in |

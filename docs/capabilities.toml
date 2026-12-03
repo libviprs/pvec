@@ -1,7 +1,7 @@
 # The capability registry snapshot. Generated from crates/pvec-capabilities; I do not edit it by hand.
 # Regenerate with: PVEC_BLESS_CAPABILITIES=1 cargo test -p pvec-checks --test compatibility_doc
 # The rules it is linted against are in docs/COMPATIBILITY.md.
-format_version = "1.3.0"
+format_version = "1.4.0"
 
 [[capability]]
 id = 1
@@ -256,6 +256,26 @@ status_since = "1.0.0"
 [[capability]]
 id = 26
 name = "clip"
+class = "component"
+version = "1.0.0"
+requirement = "optional"
+min_reader = "1.0.0"
+status = "active"
+status_since = "1.0.0"
+
+[[capability]]
+id = 27
+name = "background_fill"
+class = "component"
+version = "1.0.0"
+requirement = "optional"
+min_reader = "1.0.0"
+status = "active"
+status_since = "1.0.0"
+
+[[capability]]
+id = 28
+name = "entity_link"
 class = "component"
 version = "1.0.0"
 requirement = "optional"

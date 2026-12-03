@@ -373,6 +373,8 @@ pub const MAPPING: &[MappingRow] = &[
     row!("stroke_paint", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("fill_paint", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("clip", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
+    row!("background_fill", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
+    row!("entity_link", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!(
         "raster",
         Component,

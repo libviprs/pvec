@@ -676,7 +676,7 @@ impl Registry {
     }
 
     /// The v1 registry: the thirteen capabilities of the semantic profile, the seven component streams, the raster
-    /// capability (1.1.0), the calibration capability (1.2.0) and the paint streams 23 to 26 (1.3.0).
+    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) and the background fill and link streams 27 and 28 (1.4.0).
     pub fn v1() -> Registry {
         let g = |id: CapabilityId,
                  name: &'static str,
@@ -892,6 +892,16 @@ impl Registry {
                 ids::CLIP,
                 "clip",
                 "clip regions as rings of entities with a rule and a parent, and the paint items each applies to; embeds no curve; see ADR 0021",
+            ),
+            c(
+                ids::BACKGROUND_FILL,
+                "background_fill",
+                "hatch records painted as the background the viewer shows behind the drawing, the record's own colour staying as the fallback; embeds no curve; see issue 324",
+            ),
+            c(
+                ids::ENTITY_LINK,
+                "entity_link",
+                "a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324",
             ),
         ];
         let mut entries = entries;

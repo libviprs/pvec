@@ -187,7 +187,7 @@ fn the_step_from_1_0_0_to_1_1_0_that_adds_the_raster_entry_is_a_legal_non_breaki
     let old = Snapshot::parse(
         &Snapshot::from_registry(&Registry::v1())
             .render()
-            .replace("format_version = \"1.3.0\"", "format_version = \"1.0.0\""),
+            .replace("format_version = \"1.4.0\"", "format_version = \"1.0.0\""),
     )
     .unwrap();
     let mut old = old;
@@ -234,7 +234,11 @@ fn the_step_from_1_3_0_to_1_4_0_that_adds_background_fill_and_entity_link_is_a_l
     let mut old = new.clone();
     old.format_version = Version::new(1, 3, 0);
     old.entries.retain(|e| e.id < 27);
-    assert_eq!(lint_transition(&old, &new), vec![], "27 and 28 are optional components at 1.0.0, min reader 1.0.0");
+    assert_eq!(
+        lint_transition(&old, &new),
+        vec![],
+        "27 and 28 are optional components at 1.0.0, min reader 1.0.0"
+    );
     let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 27).map(|e| e.name.as_str()).collect();
     assert_eq!(added, vec!["background_fill", "entity_link"]);
 }

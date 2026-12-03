@@ -2,8 +2,8 @@
 
 use pvec_capabilities::CapabilityId;
 use pvec_components::{
-    Band, ClipStream, FillPaintStream, FillRule, Gradient, GradientCoords, ItemKind, PaintOrderStream,
-    PaintRun, Stream, StrokePaintStream, Tiling, TilingPrimitive,
+    BackgroundFillStream, Band, ClipStream, EntityLinkStream, FillPaintStream, FillRule, Gradient,
+    GradientCoords, ItemKind, PaintOrderStream, PaintRun, Stream, StrokePaintStream, Tiling, TilingPrimitive,
 };
 use pvec_entity::EntityId;
 use std::collections::HashMap;
@@ -58,6 +58,9 @@ pub fn features_used(streams: &[Stream]) -> Vec<&'static str> {
     let strokes = payload(StrokePaintStream::CAPABILITY).and_then(|p| StrokePaintStream::decode(p).ok());
     let fills = payload(FillPaintStream::CAPABILITY).and_then(|p| FillPaintStream::decode(p).ok());
     let clips = payload(ClipStream::CAPABILITY).and_then(|p| ClipStream::decode(p).ok());
+    let background =
+        payload(BackgroundFillStream::CAPABILITY).and_then(|p| BackgroundFillStream::decode(p).ok());
+    let links = payload(EntityLinkStream::CAPABILITY).and_then(|p| EntityLinkStream::decode(p).ok());
     let kind = |k: ItemKind| order.as_ref().is_some_and(|o| o.runs.iter().any(|r| r.kind == k));
     let rule = |r: FillRule| fills.as_ref().is_some_and(|f| f.assignments.iter().any(|a| a.rule == r));
     let axial = |a: bool| {
@@ -86,6 +89,8 @@ pub fn features_used(streams: &[Stream]) -> Vec<&'static str> {
         ("25.tiling.uncoloured", tiling(false)),
         ("26.clip", clips.as_ref().is_some_and(|c| !c.clips.is_empty() && !c.runs.is_empty())),
         ("26.nested", clips.as_ref().is_some_and(|c| c.clips.iter().any(|r| r.parent.is_some()))),
+        ("27.background", background.as_ref().is_some_and(|b| !b.hatches.is_empty())),
+        ("28.link", links.as_ref().is_some_and(|l| !l.links.is_empty())),
     ];
     table.into_iter().filter(|(_, used)| *used).map(|(key, _)| key).collect()
 }

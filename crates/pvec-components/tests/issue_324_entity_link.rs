@@ -29,7 +29,9 @@ fn rule_of(s: EntityLinkStream) -> &'static str {
 }
 
 /// One record by hand: entity, URI length (u16), URI, description length (u16), description.
-fn raw(count: u32, recs: &[(u32, u16, &[u8], u16, &[u8])]) -> Vec<u8> {
+type Rec<'a> = (u32, u16, &'a [u8], u16, &'a [u8]);
+
+fn raw(count: u32, recs: &[Rec]) -> Vec<u8> {
     let mut b = count.to_le_bytes().to_vec();
     for (e, ul, u, dl, d) in recs {
         b.extend(e.to_le_bytes());
@@ -67,15 +69,32 @@ fn the_layout_uses_u16_lengths() {
 
 #[test]
 fn comp_28_one_link_an_entity_in_ascending_order() {
-    assert_eq!(rule_of(EntityLinkStream { links: vec![link(4, "http://a", ""), link(4, "http://b", "")] }), "COMP-28");
-    assert_eq!(rule_of(EntityLinkStream { links: vec![link(5, "http://a", ""), link(4, "http://b", "")] }), "COMP-28");
+    assert_eq!(
+        rule_of(EntityLinkStream { links: vec![link(4, "http://a", ""), link(4, "http://b", "")] }),
+        "COMP-28"
+    );
+    assert_eq!(
+        rule_of(EntityLinkStream { links: vec![link(5, "http://a", ""), link(4, "http://b", "")] }),
+        "COMP-28"
+    );
     let b = raw(2, &[(5, 8, b"http://a", 0, b""), (3, 8, b"http://b", 0, b"")]);
     assert_eq!(EntityLinkStream::decode(&b).unwrap_err().rule(), "COMP-28");
 }
 
 #[test]
 fn uri_scheme_outside_allow_list_refused() {
-    for bad in ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x", "ftp://h/f", "//host/x", "relative/path", "httpx://h", "http", "ht tp://h", ":x"] {
+    for bad in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "data:text/html,x",
+        "ftp://h/f",
+        "//host/x",
+        "relative/path",
+        "httpx://h",
+        "http",
+        "ht tp://h",
+        ":x",
+    ] {
         assert_eq!(rule_of(EntityLinkStream { links: vec![link(1, bad, "")] }), "COMP-29", "{bad}");
         let b = raw(1, &[(1, bad.len() as u16, bad.as_bytes(), 0, b"")]);
         assert_eq!(EntityLinkStream::decode(&b).unwrap_err().rule(), "COMP-29", "{bad}");
@@ -128,8 +147,14 @@ fn comp_01_02_03_07_08_on_hostile_bytes() {
     b.push(0);
     assert_eq!(EntityLinkStream::decode(&b).unwrap_err().rule(), "COMP-02");
     // invalid UTF-8 in the URI and in the description
-    assert_eq!(EntityLinkStream::decode(&raw(1, &[(1, 8, b"http://\xff", 0, b"")])).unwrap_err().rule(), "COMP-07");
-    assert_eq!(EntityLinkStream::decode(&raw(1, &[(1, 8, b"http://h", 1, b"\xff")])).unwrap_err().rule(), "COMP-07");
+    assert_eq!(
+        EntityLinkStream::decode(&raw(1, &[(1, 8, b"http://\xff", 0, b"")])).unwrap_err().rule(),
+        "COMP-07"
+    );
+    assert_eq!(
+        EntityLinkStream::decode(&raw(1, &[(1, 8, b"http://h", 1, b"\xff")])).unwrap_err().rule(),
+        "COMP-07"
+    );
     // an entity id at or above the limit
     let b = raw(1, &[(u32::MAX, 8, b"http://h", 0, b"")]);
     assert_eq!(EntityLinkStream::decode(&b).unwrap_err().rule(), "COMP-08");

@@ -132,7 +132,7 @@ fn the_committed_snapshot_has_entry_21_raster_optional_at_1_1_0() {
 fn the_committed_snapshot_has_entry_22_calibration_optional_at_1_2_0() {
     let text = fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap();
     let s = Snapshot::parse(&text).unwrap();
-    assert_eq!(s.format_version.to_string(), "1.3.0");
+    assert_eq!(s.format_version.to_string(), "1.4.0");
     let e = s.entries.iter().find(|e| e.id == 22).expect("entry 22");
     assert_eq!(
         (e.name.as_str(), e.class.as_str(), e.requirement.as_str()),
