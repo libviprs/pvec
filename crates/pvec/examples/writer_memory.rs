@@ -2,7 +2,7 @@
 //! that the peak resident set is its own.
 //!
 //! ```text
-//! cargo run --release -p pvec --features unstable-stream --example writer_memory -- <memory|spill> <plain|indexed> <entities> [budget MiB] [spill root]
+//! cargo run --release -p pvec-facade --features unstable-stream --example writer_memory -- <memory|spill> <plain|indexed> <entities> [budget MiB] [spill root]
 //! ```
 //!
 //! `memory` is `PvecWriter::finish`, which keeps the pushes and returns the artifact. `spill` is
