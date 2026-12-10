@@ -1,16 +1,17 @@
 [package]
 name = "pvec-geometry"
-version = "0.0.0"
+version = "0.1.0"
 description = "The source-neutral PVec curve model: validated curves, exact evaluation, bounds and affine transforms"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+publish = true
 
 # The only dependency is the numeric policy. A serialization, file or network crate here is a bug,
 # and crates/pvec-checks fails the gate if one appears.
 [dependencies]
-pvec-numeric = { path = "../pvec-numeric" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.1.0" }
 
 [lints]
 workspace = true

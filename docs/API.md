@@ -101,6 +101,7 @@ markers: the reader works over bytes in memory.
 
 ## Consuming it from libviprs
 
-libviprs imports the crate renamed, `pvec_facade = { package = "pvec", ... }`, and lists `pvec_facade`
+libviprs imports the crate renamed, `pvec-facade = { package = "pvec-facade", ... }` (the package is `pvec-facade` and its
+library `pvec`, #326, so the explicit `package` key is what keeps the name `pvec_facade`), and lists `pvec_facade`
 in its allowed roots, so a bare `pvec::` stays its own module. Only `src/pvec/writer.rs` names
 `PvecWriter`.

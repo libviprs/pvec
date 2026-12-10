@@ -66,23 +66,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pvec"
-version = "0.0.0"
-dependencies = [
- "pvec-capabilities",
- "pvec-checks",
- "pvec-codec",
- "pvec-components",
- "pvec-container",
- "pvec-corpus",
- "pvec-entity",
- "pvec-geometry",
- "pvec-numeric",
- "pvec-stream",
- "pvec-testkit",
-]
-
-[[package]]
 name = "pvec-bench"
 version = "0.0.0"
 dependencies = [
@@ -101,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-capabilities"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "pvec-checks"
@@ -116,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-codec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-entity",
@@ -126,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-components"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-codec",
@@ -139,12 +122,12 @@ dependencies = [
 name = "pvec-conformance"
 version = "0.0.0"
 dependencies = [
- "pvec",
  "pvec-capabilities",
  "pvec-components",
  "pvec-container",
  "pvec-corpus",
  "pvec-entity",
+ "pvec-facade",
  "pvec-geometry",
  "pvec-interchange",
  "pvec-numeric",
@@ -153,7 +136,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-container"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "lz4_flex",
  "miniz_oxide",
@@ -175,10 +158,27 @@ dependencies = [
 
 [[package]]
 name = "pvec-entity"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-geometry",
  "pvec-numeric",
+]
+
+[[package]]
+name = "pvec-facade"
+version = "0.1.0"
+dependencies = [
+ "pvec-capabilities",
+ "pvec-checks",
+ "pvec-codec",
+ "pvec-components",
+ "pvec-container",
+ "pvec-corpus",
+ "pvec-entity",
+ "pvec-geometry",
+ "pvec-numeric",
+ "pvec-stream",
+ "pvec-testkit",
 ]
 
 [[package]]
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-geometry"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-numeric",
 ]
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-numeric"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "pvec-scene"
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-stream"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-components",
  "pvec-container",
@@ -306,11 +306,11 @@ name = "pvec-wasm"
 version = "0.0.0"
 dependencies = [
  "miniz_oxide",
- "pvec",
  "pvec-checks",
  "pvec-components",
  "pvec-container",
  "pvec-entity",
+ "pvec-facade",
  "pvec-geometry",
  "pvec-stream",
  "pvec-testkit",

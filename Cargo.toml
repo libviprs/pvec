@@ -32,6 +32,9 @@ exclude = ["spikes", "fuzz"]
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
+repository = "https://github.com/libviprs/pvec"
+# Everything stays off crates.io except the nine crates libviprs depends on (#326), which say
+# `publish = true` themselves.
 publish = false
 
 [workspace.lints.rust]
