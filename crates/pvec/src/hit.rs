@@ -222,7 +222,7 @@ pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64> {
 }
 
 /// Whether `curve` meets the box `min..max` (touching counts). Segments are clipped exactly. An arc or a smooth
-/// piece is refined by the same speed-bound proof as [`nearest`]: an interval whose midpoint is `g` from the box
+/// piece is refined by the same speed-bound proof as [`curve_distance`]: an interval whose midpoint is `g` from the box
 /// cannot reach it when `g` exceeds the speed bound times the half width, and one that narrows below the policy
 /// tolerance with the box still in reach counts as touching. A piece that spends the whole budget counts as touching
 /// too, so a pick errs towards finding the entity.
