@@ -26,7 +26,7 @@ pvec-geometry = { path = "../pvec-geometry" }
 pvec-interchange = { path = "../pvec-interchange" }
 
 [dev-dependencies]
-pvec = { path = "../pvec" }
+pvec = { package = "pvec-facade", path = "../pvec" }
 pvec-testkit = { path = "../pvec-testkit" }
 pvec-corpus = { path = "../pvec-corpus" }
 pvec-numeric = { path = "../pvec-numeric" }

@@ -11,5 +11,5 @@ name = "pvec_ffi_d"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
-pvec = { path = "../../../crates/pvec" }
+pvec = { package = "pvec-facade", path = "../../../crates/pvec" }
 pvec-wasm = { path = "../../../crates/pvec-wasm" }

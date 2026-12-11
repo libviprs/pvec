@@ -11,7 +11,7 @@ name = "pvec_ffi"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
-pvec = { path = "../../../crates/pvec" }
+pvec = { package = "pvec-facade", path = "../../../crates/pvec" }
 
 [build-dependencies]
 cbindgen = { version = "0.29", default-features = false }

@@ -5,4 +5,4 @@ cd "$(dirname "$0")/.."
 cargo test -q -p pvec-checks
 cargo test -q -p pvec-container --test issue_67_walkthrough --test container_doc
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --lib --no-deps --exclude pvec-bench -q
-cargo test --doc -q -p pvec
+cargo test --doc -q -p pvec-facade

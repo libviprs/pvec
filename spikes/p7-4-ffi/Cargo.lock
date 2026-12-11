@@ -154,7 +154,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "p74-consumer-c"
 version = "0.0.0"
 dependencies = [
- "pvec",
+ "pvec-facade",
 ]
 
 [[package]]
@@ -162,14 +162,14 @@ name = "p74-ffi-ab"
 version = "0.0.0"
 dependencies = [
  "cbindgen",
- "pvec",
+ "pvec-facade",
 ]
 
 [[package]]
 name = "p74-ffi-d"
 version = "0.0.0"
 dependencies = [
- "pvec",
+ "pvec-facade",
  "pvec-wasm",
 ]
 
@@ -191,25 +191,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "pvec"
-version = "0.0.0"
-dependencies = [
- "pvec-capabilities",
- "pvec-codec",
- "pvec-components",
- "pvec-container",
- "pvec-entity",
- "pvec-geometry",
- "pvec-numeric",
-]
-
-[[package]]
 name = "pvec-capabilities"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "pvec-codec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-entity",
@@ -219,15 +206,16 @@ dependencies = [
 
 [[package]]
 name = "pvec-components"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-entity",
+ "pvec-numeric",
 ]
 
 [[package]]
 name = "pvec-container"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "lz4_flex",
  "miniz_oxide",
@@ -249,22 +237,47 @@ dependencies = [
 
 [[package]]
 name = "pvec-entity"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-geometry",
  "pvec-numeric",
 ]
 
 [[package]]
+name = "pvec-facade"
+version = "0.1.0"
+dependencies = [
+ "pvec-capabilities",
+ "pvec-codec",
+ "pvec-components",
+ "pvec-container",
+ "pvec-entity",
+ "pvec-geometry",
+ "pvec-numeric",
+ "pvec-stream",
+]
+
+[[package]]
 name = "pvec-geometry"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-numeric",
 ]
 
 [[package]]
 name = "pvec-numeric"
-version = "0.0.0"
+version = "0.1.0"
+
+[[package]]
+name = "pvec-stream"
+version = "0.1.0"
+dependencies = [
+ "pvec-components",
+ "pvec-container",
+ "pvec-entity",
+ "pvec-geometry",
+ "pvec-numeric",
+]
 
 [[package]]
 name = "pvec-testkit"
@@ -283,7 +296,7 @@ dependencies = [
 name = "pvec-wasm"
 version = "0.0.0"
 dependencies = [
- "pvec",
+ "pvec-facade",
  "pvec-geometry",
  "wasm-bindgen",
 ]
