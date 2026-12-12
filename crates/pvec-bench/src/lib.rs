@@ -248,6 +248,24 @@ pub fn build_with(name: &str, options: WriterOptions) -> Result<Vec<u8>, String>
         .map_err(|r| r.to_string())
 }
 
+/// What a writer-only run produced: the SHA-256 of the artifact and its length.
+pub struct Written {
+    /// Lowercase hex digest of the whole artifact.
+    pub sha256: String,
+    /// Length in bytes.
+    pub bytes: u64,
+}
+
+/// Writes a writer-only entry through the spill writer. Not there yet.
+pub fn writer_only(name: &str, _scratch: &std::path::Path, _tee: Option<&std::path::Path>) -> Result<Written, String> {
+    Err(format!("{name}: not a writer-only entry"))
+}
+
+/// Every revision of a multi-revision entry, oldest first. Not there yet.
+pub fn build_revisions(name: &str) -> Result<Vec<Vec<u8>>, String> {
+    Err(format!("{name}: not a multi-revision entry"))
+}
+
 /// Entity counts by capability name, read back from the artifact through the reference reader.
 pub fn counts(artifact: &[u8]) -> Result<BTreeMap<String, u64>, String> {
     let opened = read(artifact).map_err(|e| e.to_string())?;
