@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 16] = [
+pub const TARGETS: [(&str, Target); 17] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -45,6 +45,7 @@ pub const TARGETS: [(&str, Target); 16] = [
     ("fuzz_scene_plan", fuzz_scene_plan),
     ("fuzz_vector_plan", fuzz_vector_plan),
     ("fuzz_source_revision", fuzz_source_revision),
+    ("fuzz_budget_walk", crate::budget::fuzz_budget_walk),
 ];
 
 /// The input as the target sees it: with the `no-checksum-gate` feature, resealed when it still lays out as
