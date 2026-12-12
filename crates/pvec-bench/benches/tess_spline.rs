@@ -35,7 +35,7 @@ fn median_ms(mut f: impl FnMut()) -> f64 {
                 f();
                 reps += 1;
             }
-            start.elapsed().as_secs_f64() * 1e3 / f64::from(reps)
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(reps)
         })
         .collect();
     runs.sort_by(f64::total_cmp);
