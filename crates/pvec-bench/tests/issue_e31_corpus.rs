@@ -91,7 +91,9 @@ fn true_bounds(m: &Manifest, curves: &[&Curve]) -> Bounds2 {
 /// A producer's loop: ask first, give dense ids to the curves that pass, and check the identity for three budgets.
 /// Returns how many curves passed.
 fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
+    eprintln!("{name}: the artifact is built, {} bytes", artifact.len());
     let (m, curves) = curves_of(artifact);
+    eprintln!("{name}: {} curves read back", curves.len());
     let tmp = root(name);
     let writer = |budget: u64| {
         PvecWriter::new_streaming(manifest(wrong()), CELL_CAPACITY, Some(MAX_ERROR), &tmp, budget).unwrap()
@@ -100,12 +102,17 @@ fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
         let w = writer(1 << 30);
         curves
             .iter()
-            .filter(|c| {
+            .enumerate()
+            .filter(|(i, c)| {
+                if i % 10_000 == 0 {
+                    eprintln!("{name}: accepts at curve {i}");
+                }
                 let said = w.accepts(c).is_ok();
                 // a composite is refused by push as it is by accepts, and the corpus holds no other refusal
                 assert_eq!(said, !matches!(c, Curve::Composite(_)), "{name}: accepts on {c:?}");
                 said
             })
+            .map(|(_, c)| c)
             .collect()
     };
     assert!(!kept.is_empty(), "{name}: nothing kept");
