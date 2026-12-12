@@ -273,7 +273,9 @@ version = "0.0.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-container",
+ "pvec-corpus",
  "pvec-entity",
+ "pvec-testkit",
 ]
 
 [[package]]
