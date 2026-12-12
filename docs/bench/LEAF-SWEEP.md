@@ -748,5 +748,3 @@ point is listed even when it is beaten, with how many arms beat it.
 |  | 32768 | 0 | zstd9 | 64 | 16 | paged | 4298039343 | 708 | 15524487 | 154254346 | 5.1678 | 34.3578 |
 |  | 32768 | 0 | zstd9 | 256 | 16 | paged | 4298039343 | 708 | 15524487 | 154254346 | 5.1678 | 34.3578 |
 | shipped (2 arms dominate it) | 32768 | 0 | deflate6 | 64 | 16 | whole | 4543491579 | 509 | 15525975 | 154254346 | 5.1683 | 36.0632 |
-
-
