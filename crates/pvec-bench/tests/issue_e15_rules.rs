@@ -93,7 +93,12 @@ fn the_adopt_table_comes_first_so_a_regenerated_spread_table_cannot_replace_it()
 /// Runs `tools/rules-keep.sh OLD NEW`, the step `tools/aa-rules.sh` ends with, and returns the file it prints.
 fn keep(old: &Path, new: &Path) -> String {
     let script = bench_dir().join("../../tools/rules-keep.sh");
-    let out = Command::new("bash").arg(&script).arg(old).arg(new).output().unwrap_or_else(|e| panic!("{}: {e}", script.display()));
+    let out = Command::new("bash")
+        .arg(&script)
+        .arg(old)
+        .arg(new)
+        .output()
+        .unwrap_or_else(|e| panic!("{}: {e}", script.display()));
     assert!(out.status.success(), "rules-keep.sh failed: {}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8(out.stdout).expect("utf8")
 }
@@ -119,6 +124,10 @@ fn regenerating_the_rules_keeps_adopt_and_does_not_stack_the_marker() {
     }
     assert_eq!(keep(&old, &new), last, "a regeneration of a regenerated file is the same file");
     fs::remove_file(&old).expect("remove old");
-    assert_eq!(keep(&old, &new), fs::read_to_string(&new).expect("generated"), "no rules.toml yet: the generated text alone");
+    assert_eq!(
+        keep(&old, &new),
+        fs::read_to_string(&new).expect("generated"),
+        "no rules.toml yet: the generated text alone"
+    );
     fs::remove_dir_all(&dir).expect("remove scratch");
 }
