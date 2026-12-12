@@ -165,3 +165,31 @@ fn a_record_the_rules_refuse_is_an_error_at_the_call_with_its_rule() {
     let e = w.source_revision(&SourceRevision { label: "x".repeat(256), ..source(1) }).unwrap_err();
     assert!(e.to_string().contains("SRC-03"), "{e}");
 }
+
+/// The two revisions of the corpus entry (pvec#332), each stamped with its own source record: the same drawing
+/// compiled twice. The descriptors differ in `source` and in `artifact_digest`, and what did not change is still
+/// the same stored block in both.
+#[test]
+fn the_two_revisions_corpus_entry_gives_two_descriptors_that_differ_in_source_and_digest() {
+    let stamped: Vec<PvecReader> = pvec_bench::build_revisions("two-revisions")
+        .unwrap()
+        .into_iter()
+        .enumerate()
+        .map(|(i, artifact)| {
+            let plain = PvecReader::open(artifact).unwrap();
+            let mut w = PvecWriter::new(plain.manifest().clone()).unwrap();
+            for (id, curve) in plain.entities().unwrap() {
+                w.push(id, &curve).unwrap();
+            }
+            w.source_revision(&source(i as u8 + 1)).unwrap();
+            PvecReader::open(w.finish().unwrap()).unwrap()
+        })
+        .collect();
+    assert_eq!(stamped.len(), 2);
+    let (a, b) = (stamped[0].descriptor().unwrap(), stamped[1].descriptor().unwrap());
+    assert_eq!(a.source, Some(source(1)));
+    assert_eq!(b.source, Some(source(2)));
+    assert_ne!(a.artifact_digest, b.artifact_digest);
+    let (ca, cb) = (checksums(&stamped[0]), checksums(&stamped[1]));
+    assert!(ca.iter().any(|c| cb.contains(c)), "a block the two share byte for byte has one checksum");
+}
