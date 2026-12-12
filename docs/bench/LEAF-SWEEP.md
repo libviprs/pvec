@@ -30,11 +30,12 @@ in every table. Deflate stands for the hot blocks, which is what `CodecPolicy::h
   The tier0 and refine seconds use the three links of #334 (5 Mbit/s at 100 ms, 25 at 50, 100 at 20), six requests in flight, 3 round trips to open a whole
   directory and 1 plus the depth for a paged one. Full refinement is the whole file sequentially. They are arithmetic on bytes, not timings.
 * The four 1e3 entries and the 1e5 entries below the leaf size have one leaf, so their leaf rows repeat each other.
-* **Decode time is not measured here.** It is the `decode_s` column, empty on purpose. Codec timing, pure Rust decoders for zstd, and the
-  slow profile belong to the bench queue (job `pvec-e344-sweep`, MERCURY only), so a codec is not judged on bytes alone: zstd is only adopted
-  if it wins by the rule's margin on bytes without losing decode time.
+* **Decode time** is the `decode_s` column, taken in the bench queue job `pvec-e344-sweep` on MERCURY (linux-aarch64, one thread, best of 3 per
+  block): pure-Rust decoders (lz4_flex, miniz_oxide, ruzstd), every block a viewport touches, mean seconds over the 200 viewports. A codec is not
+  judged on bytes alone: zstd is only adopted if it wins by the rule's margin on bytes without losing decode time. On the shipped arm of
+  architectural-1e6 the column reads lz4 0.013 s, deflate 0.074 s, zstd3 0.156 s, zstd9 0.138 s (ruzstd is the slow one here). The slow profile is still open.
 * The corpus is today's (`corpus.lock.json`, before #332). The sweep reruns on the refreshed corpus after #332 lands, and on the
-  bench queue for time. The host was the NAS, x86_64, rustc 1.99.1, and nothing in the table depends on the host.
+  bench queue for time. The bytes and ranges are host independent (an earlier NAS x86_64 run gave the same numbers); rustc 1.99.1.
 
 ## Result: total bytes of the 200 viewports
 
