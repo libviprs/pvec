@@ -16,9 +16,10 @@
 //! the coordinates, so it grows with the unit in the last place at 1e9 and not with a literal of mine.
 #![allow(missing_docs)]
 
-use pvec::{Curve, CurveEval, Point2, Side, curve_distance};
+use pvec::{Curve, Point2, Side, curve_distance};
 use pvec_geometry::{
-    BSpline, Bezier, Circle, Composite, Ellipse, Line, Placement2, Polyline, RationalBSpline, Trimmed, Vector2,
+    BSpline, Bezier, Circle, Composite, Curve2d, Ellipse, Line, Placement2, Polyline, RationalBSpline, Trimmed,
+    Vector2,
 };
 use pvec_numeric::Policy;
 
@@ -165,10 +166,10 @@ fn issue_340_distance_matches_brute_force_at_the_origin() {
 
 #[test]
 fn issue_340_distance_matches_brute_force_at_1e7() {
-    run(1e7);
+    run(10_000_000.0);
 }
 
 #[test]
 fn issue_340_distance_matches_brute_force_at_1e9() {
-    run(1e9);
+    run(1_000_000_000.0);
 }

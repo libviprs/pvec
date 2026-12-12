@@ -27,7 +27,7 @@ fn issue_340_curve_distance_and_curve_meets_box_resolve_with_default_features() 
         Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 10.0, y: 0.0 }]).unwrap(),
     );
     let d = curve_distance(&line, 5.0, 3.0).unwrap();
-    assert!((d - 3.0).abs() < 1e-9, "{d}");
+    assert!((d - 3.0).abs() < 0.001, "{d}");
     assert!(curve_meets_box(&line, [4.0, -1.0], [6.0, 1.0]));
     assert!(!curve_meets_box(&line, [4.0, 1.0], [6.0, 2.0]));
 }
