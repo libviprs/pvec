@@ -586,7 +586,8 @@ limits.rs: LimitKind::TileBytes
 limits.rs: LimitKind::PlanDecodedBytes
 limits.rs: LimitKind::CalibrationBytes
 limits.rs: LimitKind::HostBudget
-limits.rs: LimitKind::const ALL: [LimitKind; 18]
+limits.rs: LimitKind::SourceRevisionBytes
+limits.rs: LimitKind::const ALL: [LimitKind; 19]
 limits.rs: LimitKind::rule(self) -> &'static str
 limits.rs: LimitKind::field(self) -> &'static str
 limits.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct LimitExceeded
@@ -619,6 +620,7 @@ limits.rs: Limits.max_raster_tiles: u32
 limits.rs: Limits.max_tile_bytes: u32
 limits.rs: Limits.max_plan_decoded_bytes: u64
 limits.rs: Limits.max_calibration_bytes: u32
+limits.rs: Limits.max_source_revision_bytes: u32
 limits.rs: Limits::const DEFAULT: Limits
 limits.rs: Limits::const BROWSER: Limits
 limits.rs: Limits::get(&self, kind: LimitKind) -> u64
@@ -712,7 +714,7 @@ negotiate.rs: Refusal::UndeclaredBlockCapability { block: BlockId, capability: u
 negotiate.rs: Refusal::OwnedKindMismatch { block: BlockId, kind: u16, capability: u16 }
 negotiate.rs: Refusal::rule(&self) -> &'static str
 negotiate.rs: pub const NEGOTIATE_RULES: &[(&str, &str)]
-negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 3]
+negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 4]
 negotiate.rs: impl fmt::Display for Refusal
 negotiate.rs: impl std::error::Error for Refusal {}
 negotiate.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SkipReason
@@ -792,6 +794,7 @@ reader.rs: ReadError::Raster(IndexError)
 reader.rs: ReadError::Tile(TileRefusal)
 reader.rs: ReadError::Placement(RasterError)
 reader.rs: ReadError::Calibration(CalibrationError)
+reader.rs: ReadError::SourceRevision(SourceRevisionError)
 reader.rs: ReadError::Skipped { id: u32 }
 reader.rs: ReadError::NoSuchBlock { id: u32, blocks: usize }
 reader.rs: ReadError::rule(&self) -> String
@@ -843,6 +846,8 @@ reader.rs: ContainerReader<S>::verify_artifact_digest(&self) -> Result<DigestSta
 reader.rs: ContainerReader<S>::read_stored(&self, id: BlockId) -> Result<Bytes, ReadError>
 reader.rs: ContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>, ReadError>
+reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
+reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
 reader.rs: ContainerReader<S>::raster_placement(&self, raster: u32) -> Result<Placement, ReadError>
@@ -1052,6 +1057,7 @@ spill_writer.rs: #[derive(Debug)] pub struct SpillWriter
 spill_writer.rs: SpillWriter::new(config: WriterConfig, store: Store, budget: usize) -> SpillResult<SpillWriter>
 spill_writer.rs: SpillWriter::with_options(config: WriterConfig, options: WriterOptions, store: Store, budget: usize) -> SpillResult<SpillWriter>
 spill_writer.rs: SpillWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), FinishError>
+spill_writer.rs: SpillWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::store(&self) -> Store
 spill_writer.rs: SpillWriter::budget(&self) -> usize
 spill_writer.rs: SpillWriter::hot_count(&self) -> u64
@@ -1126,6 +1132,7 @@ writer.rs: WriteError::Raster(IndexError)
 writer.rs: WriteError::Placement(RasterError)
 writer.rs: WriteError::Tile { raster: u32, level: u32, col: u32, row: u32, refusal: TileRefusal }
 writer.rs: WriteError::Calibration { rule: &'static str }
+writer.rs: WriteError::SourceRevision { rule: &'static str }
 writer.rs: WriteError::rule(&self) -> &'static str
 writer.rs: pub const WRITE_RULES: &[(&str, &str)]
 writer.rs: impl fmt::Display for WriteError
@@ -1166,9 +1173,11 @@ writer.rs: ContainerWriter::raster_inline_bytes(&mut self, bytes: u64)
 writer.rs: ContainerWriter::skip_tile_checks(&mut self)
 writer.rs: ContainerWriter::push_raster_tiles(&mut self, raster: RasterId, tiles: Vec<TileIn>) -> Result<(), WriteError>
 writer.rs: ContainerWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError>
+writer.rs: ContainerWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError>
 writer.rs: ContainerWriter::finish(mut self) -> Result<Vec<u8>, WriteError>
 writer.rs: impl<E> From<WriteError> for RasterFail<E>
 writer.rs: pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteError>
+writer.rs: pub fn source_revision_block(revision: &SourceRevision) -> Result<RawBlock, WriteError>
 writer.rs: #[derive(Clone, Debug, PartialEq)] #[non_exhaustive] pub enum RecalibrateError
 writer.rs: RecalibrateError::Read(crate::reader::ReadError)
 writer.rs: RecalibrateError::Write(WriteError)

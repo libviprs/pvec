@@ -38,7 +38,8 @@ use crate::{ContainerError, Header, Manifest};
 use pvec_capabilities::{Reader, Registry};
 use pvec_components::{
     CALIBRATION_KIND, Calibration, CalibrationError, Placement, RasterError, RasterRead, RasterSkip,
-    StreamError, decode_calibration, read_rasters, read_streams,
+    SOURCE_REVISION_KIND, SourceRevision, SourceRevisionError, StreamError, decode_calibration,
+    decode_source_revision, read_rasters, read_streams,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -138,6 +139,8 @@ pub enum ReadError {
     Placement(RasterError),
     /// The calibration is refused (`CAL-nn`, `docs/CALIBRATION.md`). The calibration is, the file is not.
     Calibration(CalibrationError),
+    /// The source revision record is refused (`SRC-nn`, `LIMIT-19`). The record is, the file is not.
+    SourceRevision(SourceRevisionError),
     /// The block was skipped when the file was opened, so its payload is not read.
     Skipped {
         /// The block.
@@ -174,6 +177,7 @@ impl ReadError {
             ReadError::Tile(e) => e.rule().to_string(),
             ReadError::Placement(e) => e.rule().to_string(),
             ReadError::Calibration(e) => e.rule().to_string(),
+            ReadError::SourceRevision(e) => e.rule().to_string(),
             ReadError::Skipped { .. } => "SKIPPED".to_string(),
         }
     }
@@ -207,6 +211,7 @@ impl fmt::Display for ReadError {
             ReadError::Tile(e) => write!(f, "{e}"),
             ReadError::Placement(e) => write!(f, "{e}"),
             ReadError::Calibration(e) => write!(f, "{e}"),
+            ReadError::SourceRevision(e) => write!(f, "{e}"),
             ReadError::Skipped { id } => write!(f, "block {id} was skipped when the file was opened"),
         }
     }
@@ -1163,6 +1168,42 @@ impl<S: BlockSource> ContainerReader<S> {
         limits.check(LimitKind::CalibrationBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
         let block = self.read_block(id)?;
         decode_calibration(block.as_bytes()).map(Some).map_err(ReadError::Calibration)
+    }
+
+    /// The source revision record of the file (kind 12, capability 29, issue 346): `None` when the file has none or
+    /// this reader skipped it at open. The directory is checked first (`SRC-06`) and the entry's lengths are held to
+    /// LIMIT-19 before the block is fetched. A refusal is an error for the record only: the file stays open.
+    pub fn source_revision(&self) -> Result<Option<SourceRevision>, ReadError> {
+        let entries = self.entries();
+        let mut kind_12 = entries.iter().enumerate().filter(|(_, e)| e.kind == SOURCE_REVISION_KIND);
+        let Some((i, e)) = kind_12.next() else {
+            return Ok(None);
+        };
+        if kind_12.next().is_some() || e.cell != 0 || e.subtype != 0 || e.flags != 0 {
+            return Err(ReadError::SourceRevision(SourceRevisionError::Directory));
+        }
+        let id = BlockId(i as u32);
+        if self.partial_open().is_some_and(|p| p.blocks.iter().any(|b| b.block == id)) {
+            return Ok(None);
+        }
+        let limits = &self.shared.config.limits;
+        limits
+            .check(LimitKind::SourceRevisionBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
+        let block = self.read_block(id)?;
+        decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
+    }
+
+    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
+    /// through the counted request path so [`ReadStats`] sees it. `None` when the file has no table, has no such
+    /// block, or the range cannot be read. Each call is one request: a host should ask once per block it caches.
+    pub fn block_checksum(&self, block: u32) -> Option<u64> {
+        let table = self.manifest().block_checksums?;
+        let at = u64::from(block).checked_mul(8)?;
+        if at.checked_add(8)? > table.length {
+            return None;
+        }
+        let bytes = self.fetch(table.offset.checked_add(at)?, 8).ok()?;
+        Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
     }
 
     /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
