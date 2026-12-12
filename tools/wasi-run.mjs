@@ -15,3 +15,6 @@ const wasi = new WASI({
 });
 const { instance } = await WebAssembly.instantiate(await readFile(file), wasi.getImportObject());
 process.exitCode = wasi.start(instance);
+// the linear memory the run ended with, in 64 KiB pages, for the memory rows of the baseline (E1.4); never summed
+// with the accountant peak or the cgroup peak
+if (process.env.PVEC_WASM_PAGES) console.error(`wasm_pages=${instance.exports.memory.buffer.byteLength / 65536}`);
