@@ -21,6 +21,9 @@ fn bytes(f: impl FnOnce()) -> usize {
 
 #[test]
 fn issue_e31_an_accepts_call_makes_a_small_fixed_number_of_allocations() {
+    // measured on the first run and set above it, so a change that adds a pass over the records shows
+    const BOUND: usize = 16 * 1024;
+    const COPIES: usize = 40;
     let dir = std::env::temp_dir().join(format!("pvec-e31-allocs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = Manifest {
@@ -53,7 +56,3 @@ fn issue_e31_an_accepts_call_makes_a_small_fixed_number_of_allocations() {
     assert!(n_long <= n_short + 2000 * 16 * COPIES, "{n_short} against {n_long}");
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-/// Measured on the first run and set above it, so a change that adds a pass over the file's records shows.
-const BOUND: usize = 16 * 1024;
-const COPIES: usize = 40;
