@@ -13,7 +13,9 @@ use pvec_container::Bounds;
 use pvec_container::source::MemorySource;
 use pvec_container::spill::{ExternalSorter, SpillError};
 use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, SpillWriter};
-use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
+use pvec_container::compress::CodecPolicy;
+use pvec_container::integrity::Integrity;
+use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig, WriterOptions};
 use pvec_stream::{
     DirectoryBuilder, DirectoryError, EntityBox, Tier0Builder, Tier0Error, Tier0Outcome, Tier0Params,
     build_directory, entity_key, tier0_blocks, tier0_outcome,
@@ -191,12 +193,15 @@ impl PvecWriter {
     /// refuses it. The answer is a function of the curve and the writer's Tier 0 bound, and does not depend on the
     /// id the curve would get or on anything already pushed. What it cannot say is what needs the whole file: ids
     /// used twice or with a gap under a Tier 0 bound, the entity count and the ceilings of a block, which still
-    /// fail at the seal with nothing published. It builds the block of one entity and drops it, so it costs about
-    /// what pushing the curve to a writer in memory does. A composite is not a curve here: it is refused, as it is by
+    /// fail at the seal with nothing published. It builds the block of one entity in a writer with no codec and no
+    /// checksum or digest and drops it: the rules of the curve fire where the block is built, before the codec and
+    /// the integrity records, and a block of one entity is far under every ceiling a codec could change, so the
+    /// answer is the same and the cost is the block build alone. A composite is not a curve here: it is refused, as it is by
     /// [`PvecWriter::push`].
     pub fn accepts(&self, curve: &Curve) -> Result<(), PvecError> {
         let first = EntityId::new(0).map_err(|_| write_error("WRT-07"))?;
-        let mut lone = ContainerWriter::new(WriterConfig { bounds: None, ..self.config.clone() });
+        let options = WriterOptions { integrity: Integrity::None, codecs: CodecPolicy::NONE };
+        let mut lone = ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
         lone.push_curve(first, 0, 0, curve).map_err(refused)?;
         if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
             tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;

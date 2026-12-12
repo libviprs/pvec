@@ -61,8 +61,8 @@ fn main() {
         "indexed" => PvecWriter::new_indexed(manifest, CELL_CAPACITY, Some(0.05)).unwrap(),
         "streaming" => {
             assert_eq!(mode, "spill", "the streaming writer is always spilled");
-            PvecWriter::new_streaming(manifest, CELL_CAPACITY, Some(0.05), std::path::Path::new(&root), budget_mib << 20)
-                .unwrap()
+            let root = std::path::Path::new(&root);
+            PvecWriter::new_streaming(manifest, CELL_CAPACITY, Some(0.05), root, budget_mib << 20).unwrap()
         }
         _ => PvecWriter::new(manifest).unwrap(),
     };
