@@ -21,22 +21,22 @@ pub mod step_bench;
 
 use e12::{Blocks, PROTOTYPE_SHAPES, Revision, revision_chain, two_revisions};
 use models::Model;
+use pvec_container::Metadata;
 use pvec_container::integrity::Sha256;
 use pvec_container::source::BlockSource;
 use pvec_container::spill::{SpillError, Store};
 use pvec_container::spill_writer::{ByteSink, SpillWriter};
 use pvec_container::writer::WriterConfig;
-use pvec_container::Metadata;
-use pvec_stream::CELL_CAPACITY;
-use std::sync::Arc;
 use pvec_container::writer::WriterOptions;
 use pvec_container::{Bounds, ContainerReader, LengthUnit, ReadError};
 use pvec_corpus::sha256::hex_digest;
 use pvec_corpus::{Bundle, CorpusError};
+use pvec_stream::CELL_CAPACITY;
 use pvec_testkit::generate::{generate_all, generate_all_with};
 use pvec_testkit::reference::{ReadEntity, read};
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// The generator's version. Change it when a model changes, so a stale lock cannot match.
 pub const GENERATOR: &str = "pvec-bench-corpus/1";
@@ -264,14 +264,18 @@ impl Spec {
         if matches!(self.model, Model::RepeatedBlocks | Model::TwoRevisions | Model::RevisionChain) {
             return shape::summarise(&self.shapes());
         }
-        let (mut counts, mut all) = (BTreeMap::new(), [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
-        models::for_each_shape(self.model, self.entities, self.seed, &mut |s| shape::accumulate(&mut counts, &mut all, &s));
+        let (mut counts, mut all) =
+            (BTreeMap::new(), [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
+        models::for_each_shape(self.model, self.entities, self.seed, &mut |s| {
+            shape::accumulate(&mut counts, &mut all, &s)
+        });
         (counts, all)
     }
 
     /// The prototype and the placements of a repeated-blocks entry: one block per 40 entities.
     pub fn blocks(&self) -> Option<Blocks> {
-        (self.model == Model::RepeatedBlocks).then(|| Blocks::new(self.entities / PROTOTYPE_SHAPES, self.seed))
+        (self.model == Model::RepeatedBlocks)
+            .then(|| Blocks::new(self.entities / PROTOTYPE_SHAPES, self.seed))
     }
 
     /// Every revision of a two-revisions or revision-chain entry, oldest first.
@@ -284,7 +288,12 @@ impl Spec {
     }
 
     /// The artifact of one revision's shapes, its producer string naming the revision.
-    pub fn revision_artifact(&self, i: usize, r: &Revision, options: WriterOptions) -> Result<Vec<u8>, String> {
+    pub fn revision_artifact(
+        &self,
+        i: usize,
+        r: &Revision,
+        options: WriterOptions,
+    ) -> Result<Vec<u8>, String> {
         let producer = format!("{GENERATOR}/{}/{:#x}/r{i}", self.name, self.seed);
         shape::artifact(&r.shapes, self.unit(), &producer, options, None)
     }
@@ -396,13 +405,23 @@ impl ByteSink for HashSink {
 /// Writes a writer-only entry through the spill writer, one shape at a time: nothing but the writer's own
 /// bounded state is held, whatever the entry's size. The spill files go in a fresh directory under `scratch` and are
 /// removed when the writer is dropped. With `tee` the artifact is also written to that file.
-pub fn writer_only(name: &str, scratch: &std::path::Path, tee: Option<&std::path::Path>) -> Result<Written, String> {
-    let spec = Spec::named(name).filter(|s| s.writer_only()).ok_or_else(|| format!("{name}: not a writer-only entry"))?;
+pub fn writer_only(
+    name: &str,
+    scratch: &std::path::Path,
+    tee: Option<&std::path::Path>,
+) -> Result<Written, String> {
+    let spec = Spec::named(name)
+        .filter(|s| s.writer_only())
+        .ok_or_else(|| format!("{name}: not a writer-only entry"))?;
     write_streamed(spec, scratch, tee)
 }
 
 /// [`writer_only`] for any spec, so a test can write the same stream at a size it can afford.
-pub fn write_streamed(spec: &Spec, scratch: &std::path::Path, tee: Option<&std::path::Path>) -> Result<Written, String> {
+pub fn write_streamed(
+    spec: &Spec,
+    scratch: &std::path::Path,
+    tee: Option<&std::path::Path>,
+) -> Result<Written, String> {
     /// What the sorter and the block builder may hold, a quarter of it each.
     const SPILL_BUDGET: usize = 256 << 20;
     let store: Store = Arc::new(spill_fs::FsStore::create(scratch).map_err(|e| e.to_string())?);
@@ -420,7 +439,8 @@ pub fn write_streamed(spec: &Spec, scratch: &std::path::Path, tee: Option<&std::
     let (mut i, mut failed) = (0usize, None);
     models::for_each_shape(spec.model, spec.entities, spec.seed, &mut |s| {
         if failed.is_none() {
-            let cell = if matches!(s, shape::Shape::Spline(_)) { 0 } else { (i / CELL_CAPACITY as usize) as u32 };
+            let cell =
+                if matches!(s, shape::Shape::Spline(_)) { 0 } else { (i / CELL_CAPACITY as usize) as u32 };
             failed = shape::push_spill(&mut w, i, cell, &s).err();
         }
         i += 1;
@@ -437,14 +457,21 @@ pub fn write_streamed(spec: &Spec, scratch: &std::path::Path, tee: Option<&std::
     if let Some(f) = &mut sink.tee {
         std::io::Write::flush(f).map_err(|e| e.to_string())?;
     }
-    Ok(Written { sha256: sink.sha.finalize().iter().map(|b| format!("{b:02x}")).collect(), bytes: sink.bytes })
+    Ok(Written {
+        sha256: sink.sha.finalize().iter().map(|b| format!("{b:02x}")).collect(),
+        bytes: sink.bytes,
+    })
 }
 
 /// Every revision of a multi-revision entry, oldest first.
 pub fn build_revisions(name: &str) -> Result<Vec<Vec<u8>>, String> {
     let spec = Spec::named(name).ok_or_else(|| format!("{name}: not a corpus entry"))?;
     let revisions = spec.revisions().ok_or_else(|| format!("{name}: not a multi-revision entry"))?;
-    revisions.iter().enumerate().map(|(i, r)| spec.revision_artifact(i, r, WriterOptions::default())).collect()
+    revisions
+        .iter()
+        .enumerate()
+        .map(|(i, r)| spec.revision_artifact(i, r, WriterOptions::default()))
+        .collect()
 }
 
 /// Entity counts by capability name, read back from the artifact through the reference reader.

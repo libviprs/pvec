@@ -92,7 +92,15 @@ pub(crate) fn arc(cx: f64, cy: f64, r: f64, start_deg: u64, sweep_deg: u64) -> S
     }
 }
 
-pub(crate) fn ellipse(cx: f64, cy: f64, a: f64, b: f64, rot_deg: u64, start_deg: u64, sweep_deg: u64) -> Shape {
+pub(crate) fn ellipse(
+    cx: f64,
+    cy: f64,
+    a: f64,
+    b: f64,
+    rot_deg: u64,
+    start_deg: u64,
+    sweep_deg: u64,
+) -> Shape {
     let sweep = if sweep_deg == 360 { TAU } else { sweep_deg as f64 * DEG };
     Shape::Ellipse {
         centre: [r3(cx), r3(cy)],

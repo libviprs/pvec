@@ -35,7 +35,15 @@ impl Blocks {
                 1 => route(&mut rng, x, y, (1, 4), 600.0),
                 2 => circle(x, y, rng.between(30.0, 200.0)),
                 3 => arc(x, y, rng.between(100.0, 500.0), 90 * rng.below(4), 90),
-                4 => ellipse(x, y, rng.between(100.0, 400.0), rng.between(50.0, 200.0), 15 * rng.below(12), 0, 360),
+                4 => ellipse(
+                    x,
+                    y,
+                    rng.between(100.0, 400.0),
+                    rng.between(50.0, 200.0),
+                    15 * rng.below(12),
+                    0,
+                    360,
+                ),
                 _ => spline(&mut rng, 3, (4, 3), x, y, 200.0, false),
             });
         }
@@ -87,10 +95,14 @@ fn place(shape: &Shape, m: [f64; 6]) -> Shape {
             angles: [angles[0] + turn, angles[1], angles[2]],
         },
         Shape::Spline(s) => {
-            let (x, y): (Vec<f64>, Vec<f64>) = s.x.iter().zip(&s.y).map(|(x, y)| {
-                let p = at([*x, *y]);
-                (p[0], p[1])
-            }).unzip();
+            let (x, y): (Vec<f64>, Vec<f64>) =
+                s.x.iter()
+                    .zip(&s.y)
+                    .map(|(x, y)| {
+                        let p = at([*x, *y]);
+                        (p[0], p[1])
+                    })
+                    .unzip();
             Shape::Spline(Box::new(SplineData { x, y, ..(**s).clone() }))
         }
     }
@@ -124,8 +136,11 @@ pub fn two_revisions(n: usize, seed: u64) -> [Revision; 2] {
     let first = shapes(Model::Architectural, n, seed);
     let other = shapes(Model::Architectural, n, seed ^ 0x5eed);
     let mut pick = Rng(seed.wrapping_add(7));
-    let second: Vec<Shape> =
-        first.iter().zip(&other).map(|(a, b)| if pick.below(10) < 9 { a.clone() } else { b.clone() }).collect();
+    let second: Vec<Shape> = first
+        .iter()
+        .zip(&other)
+        .map(|(a, b)| if pick.below(10) < 9 { a.clone() } else { b.clone() })
+        .collect();
     let keys: Vec<u64> = (0..n as u64).collect();
     let changed = first.iter().zip(&second).filter(|(a, b)| a != b).count() as u64;
     let rev = |shapes: Vec<Shape>, edited| Revision {
@@ -194,11 +209,8 @@ pub fn revision_chain(sources: usize, seed: u64) -> [Revision; 3] {
     };
     let (s1, k1, c1) = draw(&|id| id < s, &|_| 0, &|_| 0);
     let (s2, k2, c2) = draw(&|id| !erased.contains(&id), &|id| u64::from(edited.contains(&id)), &|_| 0);
-    let (s3, k3, c3) = draw(
-        &|_| true,
-        &|id| u64::from(edited.contains(&id)),
-        &|id| u64::from(reparted.contains(&id)),
-    );
+    let (s3, k3, c3) =
+        draw(&|_| true, &|id| u64::from(edited.contains(&id)), &|id| u64::from(reparted.contains(&id)));
     [
         Revision { shapes: s1, keys: k1, sources: c1, ..Revision::default() },
         Revision {

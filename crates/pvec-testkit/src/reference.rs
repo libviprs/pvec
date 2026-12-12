@@ -498,9 +498,11 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
                 streams = opened.streams;
             }
             // the raster blocks of capability 21 hold no geometry: the reference reader reads the vector half of a
-            // file that carries them (the corpus's raster-mix entry, pvec#332)
-            None if e.kind == pvec_container::blocks::raster::KIND_INDEX
-                || e.kind == pvec_container::blocks::raster::KIND_TILES => {}
+            // file whose manifest declares that capability (the corpus's raster-mix entry, pvec#332), and refuses
+            // the same blocks in a file that does not
+            None if (e.kind == pvec_container::blocks::raster::KIND_INDEX
+                || e.kind == pvec_container::blocks::raster::KIND_TILES)
+                && manifest.capabilities.iter().any(|c| c.id == pvec_components::RASTER_CAPABILITY) => {}
             None => {
                 return refuse(
                     Stage::Directory,

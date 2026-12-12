@@ -282,7 +282,7 @@ fn extra_members(spec: &Spec) -> Result<String, String> {
         );
     }
     if let Some(revisions) = spec.revisions() {
-                let mut items = Vec::new();
+        let mut items = Vec::new();
         for (i, r) in revisions.iter().enumerate() {
             let bytes = spec.revision_artifact(i, r, Default::default())?;
             let mut key_bits = Vec::with_capacity(r.keys.len() * 8);

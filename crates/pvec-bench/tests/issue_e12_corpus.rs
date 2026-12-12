@@ -47,7 +47,11 @@ fn s<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 fn revisions(name: &str) -> Vec<Value> {
-    entry(name).get("revisions").and_then(Value::as_arr).unwrap_or_else(|| panic!("{name}: no revisions")).to_vec()
+    entry(name)
+        .get("revisions")
+        .and_then(Value::as_arr)
+        .unwrap_or_else(|| panic!("{name}: no revisions"))
+        .to_vec()
 }
 
 #[test]
@@ -81,9 +85,13 @@ fn hatch_and_text_are_dense_streams_next_to_geometry() {
     let e = entry("hatch-text-1e5");
     assert_eq!(n(&e, "entities"), 100_000);
     let c = e.get("counts").and_then(Value::as_obj).expect("counts");
-    let of = |k: &str| c.iter().find(|(name, _)| name.as_str() == k).and_then(|(_, v)| v.as_int()).unwrap_or(0);
+    let of =
+        |k: &str| c.iter().find(|(name, _)| name.as_str() == k).and_then(|(_, v)| v.as_int()).unwrap_or(0);
     assert!(of("line") * 100 >= 100_000 * 50, "hatch lines are at least half of the entities");
-    assert!(of("polyline") + of("trimmed_curve") + of("circle") >= 5_000, "glyph strokes and geometry are there");
+    assert!(
+        of("polyline") + of("trimmed_curve") + of("circle") >= 5_000,
+        "glyph strokes and geometry are there"
+    );
 }
 
 #[test]
@@ -91,7 +99,8 @@ fn raster_mix_carries_vector_over_raster_tiles() {
     let e = entry("raster-mix");
     assert!(n(e.get("rasters").expect("rasters"), "tiles") > 0);
     let bytes = build("raster-mix").expect("builds");
-    let r = ContainerReader::open(MemorySource::new(bytes.as_slice()), ReaderConfig::default()).expect("opens");
+    let r =
+        ContainerReader::open(MemorySource::new(bytes.as_slice()), ReaderConfig::default()).expect("opens");
     assert!(r.entries().iter().any(|b| b.kind == KIND_TILES), "the file holds raster tile blocks");
     assert!(n(&e, "entities") >= 100_000, "an architectural entry sits under the raster");
 }
@@ -161,7 +170,11 @@ fn every_revision_digest_in_the_lock_matches_the_rebuilt_artifact() {
         for (b, l) in built.iter().zip(&locked) {
             assert_eq!(hex_digest(b), s(l, "sha256"), "{name}: {}", s(l, "label"));
         }
-        assert_eq!(hex_digest(built.last().expect("a revision")), s(&entry(name), "sha256"), "{name}: the entry is its last revision");
+        assert_eq!(
+            hex_digest(built.last().expect("a revision")),
+            s(&entry(name), "sha256"),
+            "{name}: the entry is its last revision"
+        );
     }
 }
 
@@ -178,14 +191,15 @@ fn architectural_1e7_is_recorded_with_a_digest_counts_and_on_demand() {
 #[ignore = "writes the 10^8 entry through the spill writer; run it by hand (release, tens of GB of scratch)"]
 fn synthetic_1e8_is_recorded_writer_only_and_refused_under_the_browser_limits() {
     use pvec_bench::writer_only;
-    use pvec_container::{Limits, ReadError};
     use pvec_container::limits::LimitKind;
+    use pvec_container::{Limits, ReadError};
     let e = entry("synthetic-1e8");
     assert_eq!(n(&e, "entities"), 100_000_000);
     assert_eq!(e.get("writer_only").and_then(Value::as_bool), Some(true));
     let scratch = std::env::var("PVEC_E12_SCRATCH").expect("PVEC_E12_SCRATCH names a scratch directory");
     let out = PathBuf::from(&scratch).join("synthetic-1e8.pvec");
-    let written = writer_only("synthetic-1e8", &PathBuf::from(&scratch), Some(&out)).unwrap_or_else(|why| panic!("{why}"));
+    let written = writer_only("synthetic-1e8", &PathBuf::from(&scratch), Some(&out))
+        .unwrap_or_else(|why| panic!("{why}"));
     assert_eq!(written.sha256, s(&e, "sha256"));
     assert_eq!(written.bytes as i64, n(&e, "bytes"));
     let source = pvec_sources::FileSource::open(&out).expect("the file");

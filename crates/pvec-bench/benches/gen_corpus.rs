@@ -47,7 +47,8 @@ fn main() {
             let start = Instant::now();
             let (sha256, bytes) = match args.get(2) {
                 Some(scratch) => {
-                    let w = writer_only(name, std::path::Path::new(scratch), None).unwrap_or_else(|e| panic!("{e}"));
+                    let w = writer_only(name, std::path::Path::new(scratch), None)
+                        .unwrap_or_else(|e| panic!("{e}"));
                     (w.sha256, w.bytes as usize)
                 }
                 None => {
@@ -65,7 +66,8 @@ fn main() {
             );
         }
         Some("digest") => {
-            let (name, scratch) = (args.get(1).expect("an entry name"), args.get(2).expect("a scratch directory"));
+            let (name, scratch) =
+                (args.get(1).expect("an entry name"), args.get(2).expect("a scratch directory"));
             let w = writer_only(name, std::path::Path::new(scratch), None).unwrap_or_else(|e| panic!("{e}"));
             println!(
                 "{name},{}-{},{},0,0,{},{}",
