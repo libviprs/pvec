@@ -189,11 +189,11 @@ struct Span {
     b: f64,
     pa: [f64; 2],
     pb: [f64; 2],
-    /// The exact points at `a + (b - a) * j / 8` for `j` in 1 to 7 that are already known: bit `j - 1` of
-    /// `known_mask` says that `known[j - 1]` holds one. A half of a split span shares three of these with its
-    /// parent, and the parent's middle is the split point itself.
-    known: [[f64; 2]; 7],
-    known_mask: u8,
+    /// The exact points at `a + (b - a) * j / 8` for `j` = 2, 4 and 6 (samples 1, 3 and 5), when the span is a half of
+    /// a split sampled span and so shares them with its parent (`has_known`); the split point itself is the parent's
+    /// middle sample.
+    known: [[f64; 2]; 3],
+    has_known: bool,
     /// For a spline, the slot of `TessScratch::ctrl` that holds the Bezier control points (homogeneous:
     /// `[w x, w y, w]`) of the curve over `a` to `b`, which lie inside one knot interval. The curve is inside
     /// their hull, so a flat hull is a flat span, with no evaluation.
@@ -371,8 +371,8 @@ fn run(
         }
         let mut samples = [[0.0f64; 2]; 7];
         for (i, slot) in samples.iter_mut().enumerate() {
-            *slot = if (s.known_mask >> i) & 1 == 1 {
-                s.known[i]
+            *slot = if s.has_known && i % 2 == 1 {
+                s.known[i / 2]
             } else {
                 at(s.a + (s.b - s.a) * ((i + 1) as f64 / 8.0))?
             };
@@ -408,8 +408,8 @@ fn run(
             b,
             pa: points[k],
             pb: points[k + 1],
-            known: [[0.0; 2]; 7],
-            known_mask: 0,
+            known: [[0.0; 2]; 3],
+            has_known: false,
             ctrl: None,
             interval: interval(a, b),
         });
@@ -429,8 +429,8 @@ fn run(
                     b,
                     pa: at(a)?,
                     pb: at(b)?,
-                    known: [[0.0; 2]; 7],
-                    known_mask: 0,
+                    known: [[0.0; 2]; 3],
+                    has_known: false,
                     ctrl: None,
                     interval: None,
                 })
@@ -490,35 +490,27 @@ fn run(
         let (pm, known_l, known_r, ctrl_l, ctrl_r) = match (span.ctrl, samples) {
             (Some(slot), _) => {
                 // de Casteljau at one half: the left and right edges of the triangle are the control points of the
-                // halves. The left half takes the parent's slot, the right half a new one.
+                // halves. The left half keeps the parent's slot and the right half takes a new one. The rows of the
+                // triangle shrink in place inside the parent's slot (row k lives in `lb + k..`), so the left edge is
+                // already where it belongs and nothing is copied out and back.
                 let right = take_slot(ctrl, free, stride);
-                row.clear();
-                row.extend_from_slice(&ctrl[slot * stride..(slot + 1) * stride]);
                 let (lb, rb) = (slot * stride, right * stride);
-                ctrl[lb] = row[0];
-                ctrl[rb + stride - 1] = row[stride - 1];
-                let mut len = stride;
-                for k in 1..stride {
-                    for i in 0..len - 1 {
-                        row[i] = [0, 1, 2].map(|m| 0.5 * (row[i][m] + row[i + 1][m]));
+                for k in 0..stride {
+                    ctrl[rb + stride - 1 - k] = ctrl[lb + stride - 1];
+                    for i in (0..stride - 1 - k).rev() {
+                        let (p, q) = (ctrl[lb + k + i], ctrl[lb + k + i + 1]);
+                        ctrl[lb + k + 1 + i] = [0, 1, 2].map(|m| 0.5 * (p[m] + q[m]));
                     }
-                    len -= 1;
-                    ctrl[lb + k] = row[0];
-                    ctrl[rb + stride - 1 - k] = row[len - 1];
                 }
-                row.clear();
-                (at(mid)?, ([[0.0; 2]; 7], 0u8), ([[0.0; 2]; 7], 0u8), Some(slot), Some(right))
+                (at(mid)?, None, None, Some(slot), Some(right))
             }
-            (None, Some(samples)) => {
-                let half = |from: usize| {
-                    let mut known = [[0.0; 2]; 7];
-                    for k in 0..3 {
-                        known[2 * k + 1] = samples[from + k];
-                    }
-                    (known, 0b0101010u8)
-                };
-                (samples[3], half(0), half(4), None, None)
-            }
+            (None, Some(samples)) => (
+                samples[3],
+                Some([samples[0], samples[1], samples[2]]),
+                Some([samples[4], samples[5], samples[6]]),
+                None,
+                None,
+            ),
             (None, None) => unreachable!("a span measured by sampling returns its samples"),
         };
         stack.push(Span {
@@ -526,8 +518,8 @@ fn run(
             b: span.b,
             pa: pm,
             pb: span.pb,
-            known: known_r.0,
-            known_mask: known_r.1,
+            known: known_r.unwrap_or_default(),
+            has_known: known_r.is_some(),
             ctrl: ctrl_r,
             interval: span.interval,
         });
@@ -536,8 +528,8 @@ fn run(
             b: mid,
             pa: span.pa,
             pb: pm,
-            known: known_l.0,
-            known_mask: known_l.1,
+            known: known_l.unwrap_or_default(),
+            has_known: known_l.is_some(),
             ctrl: ctrl_l,
             interval: span.interval,
         });
