@@ -18,6 +18,20 @@ fn issue_52_the_frozen_core_resolves_under_this_feature_combination() {
     assert_eq!(std::mem::size_of::<EntityId>(), 4);
 }
 
+/// Issue #340 (E2.5): the two exact queries need no feature, because neither touches the stream crate.
+#[test]
+fn issue_340_curve_distance_and_curve_meets_box_resolve_with_default_features() {
+    use pvec::{Point2, curve_distance, curve_meets_box};
+    use pvec_geometry::Polyline;
+    let line = Curve::Polyline(
+        Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 10.0, y: 0.0 }]).unwrap(),
+    );
+    let d = curve_distance(&line, 5.0, 3.0).unwrap();
+    assert!((d - 3.0).abs() < 1e-9, "{d}");
+    assert!(curve_meets_box(&line, [4.0, -1.0], [6.0, 1.0]));
+    assert!(!curve_meets_box(&line, [4.0, 1.0], [6.0, 2.0]));
+}
+
 #[cfg(feature = "unstable-stream")]
 #[test]
 fn issue_52_the_unstable_stream_types_resolve_with_the_feature() {
