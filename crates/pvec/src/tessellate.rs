@@ -44,12 +44,84 @@ pub struct Tessellation {
     pub conformance: Conformance,
 }
 
+/// What one tessellation claims, without the vertices: the count it appended and the two errors it found.
+/// Grouping: the four values vary together per call, and [`Tessellation`] is this plus the vector.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TessellationReport {
+    /// The number of vertices this call appended to the caller's buffer.
+    pub vertices: usize,
+    /// The largest deviation found on screen, in device pixels.
+    pub achieved_screen_error_px: f64,
+    /// The largest deviation found in map units.
+    pub achieved_world_error: f64,
+    /// Always [`Conformance::DisplayFidelity`].
+    pub conformance: Conformance,
+}
+
+/// Working memory of the tessellator: break parameters, the spans still to measure and the Bezier control
+/// points of spline spans. A call clears it on the way in and on the way out, whatever the outcome, and never
+/// gives its capacity back, so one scratch serves any number of curves and the second pass allocates nothing.
+/// Invariant: it is empty between calls.
+#[derive(Default, Debug)]
+pub struct TessScratch {
+    cuts: Vec<f64>,
+    points: Vec<[f64; 2]>,
+    stack: Vec<Span>,
+    /// The Bezier control points of the spans that have them, `degree + 1` to a slot.
+    ctrl: Vec<[f64; 3]>,
+    /// Slots of `ctrl` that no span holds any more.
+    free: Vec<usize>,
+    row: Vec<[f64; 3]>,
+}
+
+impl TessScratch {
+    /// Whether nothing is held: true before the first call and after every call.
+    pub fn is_empty(&self) -> bool {
+        self.cuts.is_empty()
+            && self.points.is_empty()
+            && self.stack.is_empty()
+            && self.ctrl.is_empty()
+            && self.free.is_empty()
+            && self.row.is_empty()
+    }
+
+    fn clear(&mut self) {
+        self.cuts.clear();
+        self.points.clear();
+        self.stack.clear();
+        self.ctrl.clear();
+        self.free.clear();
+        self.row.clear();
+    }
+}
+
 /// Adaptive tessellation of a curve under an explicit error budget.
 pub trait Tessellate {
     /// Splits the curve into segments until the deviation is inside the budget of `ctx`, at the knots
     /// and continuity breaks first. A budget that `ctx.max_segments` cannot reach is refused with
     /// [`PvecError::ErrorBudgetUnmet`], never quietly exceeded.
     fn tessellate(&self, ctx: &TessellationContext) -> Result<Tessellation, PvecError>;
+
+    /// As [`Tessellate::tessellate`], appending the vertices to `out` (in source space) and working in
+    /// `scratch`, so a caller that keeps both allocates nothing after the first calls. On an error `out` is cut
+    /// back to the length it had at entry and `scratch` is empty. The default body calls `tessellate` and
+    /// copies, so an implementation that only knows the old method keeps compiling.
+    fn tessellate_into(
+        &self,
+        ctx: &TessellationContext,
+        scratch: &mut TessScratch,
+        out: &mut Vec<[f64; 2]>,
+    ) -> Result<TessellationReport, PvecError> {
+        let _ = scratch;
+        let t = self.tessellate(ctx)?;
+        out.extend_from_slice(&t.vertices);
+        Ok(TessellationReport {
+            vertices: t.vertices.len(),
+            achieved_screen_error_px: t.achieved_screen_error_px,
+            achieved_world_error: t.achieved_world_error,
+            conformance: t.conformance,
+        })
+    }
 }
 
 /// The sampling margin: the deviation of a segment is found at seven interior points, and the claimed
@@ -58,52 +130,87 @@ const MARGIN: f64 = 1.05;
 
 /// Where a curve is not smooth, as parameters strictly inside its domain: the interior knots of a
 /// spline, the vertices of a polyline, the joints of a composite and whichever of those a trim keeps.
-fn breaks(curve: &Curve) -> Vec<f64> {
-    let mut out: Vec<f64> = match curve {
-        Curve::Polyline(p) => (1..p.vertices().len() - 1).map(|i| i as f64).collect(),
-        Curve::BSpline(b) => b.knots().to_vec(),
-        Curve::RationalBSpline(b) => b.knots().to_vec(),
-        Curve::Composite(c) => c
-            .segments()
-            .iter()
-            .enumerate()
-            .flat_map(|(k, seg)| {
+/// Appended to `out` in ascending order without duplicates (what was in `out` before is left alone).
+fn breaks_into(curve: &Curve, out: &mut Vec<f64>) {
+    let base = out.len();
+    match curve {
+        Curve::Polyline(p) => out.extend((1..p.vertices().len() - 1).map(|i| i as f64)),
+        Curve::BSpline(b) => out.extend_from_slice(b.knots()),
+        Curve::RationalBSpline(b) => out.extend_from_slice(b.knots()),
+        Curve::Composite(c) => {
+            for (k, seg) in c.segments().iter().enumerate() {
                 let d = Curve2d::domain(seg);
-                let own = breaks(seg).into_iter().map(move |u| k as f64 + (u - d.lo()) / d.width());
-                (k > 0).then_some(k as f64).into_iter().chain(own)
-            })
-            .collect(),
+                if k > 0 {
+                    out.push(k as f64);
+                }
+                let from = out.len();
+                breaks_into(seg, out);
+                for u in &mut out[from..] {
+                    *u = k as f64 + (*u - d.lo()) / d.width();
+                }
+            }
+        }
         Curve::Trimmed(t) => {
             let trim = t.trim();
-            breaks(t.basis())
-                .into_iter()
-                .map(|b| if trim.reversed { trim.start + trim.span - b } else { b - trim.start })
-                .collect()
+            let from = out.len();
+            breaks_into(t.basis(), out);
+            for b in &mut out[from..] {
+                *b = if trim.reversed { trim.start + trim.span - *b } else { *b - trim.start };
+            }
         }
-        _ => Vec::new(),
-    };
+        _ => {}
+    }
     let d = Curve2d::domain(curve);
-    out.retain(|t| *t > d.lo() && *t < d.hi());
-    out.sort_by(f64::total_cmp);
-    out.dedup();
-    out
+    let mut w = base;
+    for r in base..out.len() {
+        let t = out[r];
+        if t > d.lo() && t < d.hi() {
+            out[w] = t;
+            w += 1;
+        }
+    }
+    out.truncate(w);
+    // equal under `total_cmp` means the same bits, so the unstable sort gives the stable one's result
+    out[base..].sort_unstable_by(f64::total_cmp);
+    let mut w = base;
+    for r in base..out.len() {
+        if w == base || out[r] != out[w - 1] {
+            out[w] = out[r];
+            w += 1;
+        }
+    }
+    out.truncate(w);
 }
 
 /// One stretch of the curve between two parameters, with the exact points at its ends.
+#[derive(Clone, Copy, Debug)]
 struct Span {
     a: f64,
     b: f64,
     pa: [f64; 2],
     pb: [f64; 2],
-    /// The exact points at `a + (b - a) * j / 8` for `j` in 1 to 7 that are already known. A half of a split
-    /// span shares three of these with its parent, and the parent's middle is the split point itself.
-    known: Option<Box<[Option<[f64; 2]>; 7]>>,
-    /// For a spline, the Bezier control points (homogeneous: `[w x, w y, w]`) of the curve over `a` to `b`, which lie
-    /// inside one knot interval. The curve is inside their hull, so a flat hull is a flat span, with no evaluation.
-    ctrl: Option<Vec<[f64; 3]>>,
+    /// The exact points at `a + (b - a) * j / 8` for `j` in 1 to 7 that are already known: bit `j - 1` of
+    /// `known_mask` says that `known[j - 1]` holds one. A half of a split span shares three of these with its
+    /// parent, and the parent's middle is the split point itself.
+    known: [[f64; 2]; 7],
+    known_mask: u8,
+    /// For a spline, the slot of `TessScratch::ctrl` that holds the Bezier control points (homogeneous:
+    /// `[w x, w y, w]`) of the curve over `a` to `b`, which lie inside one knot interval. The curve is inside
+    /// their hull, so a flat hull is a flat span, with no evaluation.
+    ctrl: Option<usize>,
     /// For a spline, the knot interval the span lies in, whose `degree + 1` control points enclose the curve over it
     /// (a coarse test that costs nothing, made before the Bezier points are worked out).
     interval: Option<usize>,
+}
+
+/// A free slot of `ctrl`, `stride` points wide: a returned one if there is one, else a new one at the end.
+/// Two callers (the first Bezier form of a span, and the right half of a split).
+fn take_slot(ctrl: &mut Vec<[f64; 3]>, free: &mut Vec<usize>, stride: usize) -> usize {
+    free.pop().unwrap_or_else(|| {
+        let slot = ctrl.len() / stride;
+        ctrl.resize(ctrl.len() + stride, [0.0; 3]);
+        slot
+    })
 }
 
 pub(crate) fn tessellate_with(
@@ -112,6 +219,52 @@ pub(crate) fn tessellate_with(
     split_at_breaks: bool,
     evals: &std::cell::Cell<usize>,
 ) -> Result<Tessellation, PvecError> {
+    let mut vertices = Vec::new();
+    let r = tessellate_into_with(curve, ctx, split_at_breaks, evals, &mut TessScratch::default(), &mut vertices)?;
+    Ok(Tessellation {
+        vertices,
+        achieved_screen_error_px: r.achieved_screen_error_px,
+        achieved_world_error: r.achieved_world_error,
+        conformance: r.conformance,
+    })
+}
+
+/// The one algorithm: `tessellate` is this with a fresh scratch and vector, `tessellate_into` with the caller's.
+pub(crate) fn tessellate_into_with(
+    curve: &Curve,
+    ctx: &TessellationContext,
+    split_at_breaks: bool,
+    evals: &std::cell::Cell<usize>,
+    scratch: &mut TessScratch,
+    out: &mut Vec<[f64; 2]>,
+) -> Result<TessellationReport, PvecError> {
+    scratch.clear();
+    let entry = out.len();
+    let r = run(curve, ctx, split_at_breaks, evals, scratch, out);
+    scratch.clear();
+    match r {
+        Ok(worst) => Ok(TessellationReport {
+            vertices: out.len() - entry,
+            achieved_screen_error_px: worst.0,
+            achieved_world_error: worst.1,
+            conformance: Conformance::DisplayFidelity,
+        }),
+        Err(e) => {
+            out.truncate(entry);
+            Err(e)
+        }
+    }
+}
+
+/// The worst deviation found, on screen in device pixels and in map units.
+fn run(
+    curve: &Curve,
+    ctx: &TessellationContext,
+    split_at_breaks: bool,
+    evals: &std::cell::Cell<usize>,
+    scratch: &mut TessScratch,
+    out: &mut Vec<[f64; 2]>,
+) -> Result<(f64, f64), PvecError> {
     let bad = |reason: &str| Err(PvecError::BadContext { reason: reason.to_string() });
     if ctx.max_screen_error_px.is_nan() || ctx.max_screen_error_px <= 0.0 {
         return bad("max_screen_error_px must be positive");
@@ -128,6 +281,8 @@ pub(crate) fn tessellate_with(
     if matches!(curve, Curve::Line(_)) {
         return Err(crate::error::geometry(GeometryError::Unbounded));
     }
+    let TessScratch { cuts, points, stack, ctrl, free, row } = scratch;
+    let entry = out.len();
     let at = |t: f64| {
         evals.set(evals.get() + 1);
         curve.point_at(t)
@@ -158,34 +313,35 @@ pub(crate) fn tessellate_with(
         }
         _ => None,
     };
+    // Control points of a spline span are `stride` to a slot.
+    let stride = spline.map_or(1, |(d, ..)| d + 1);
     let interval = |a: f64, b: f64| -> Option<usize> {
         let (d, cps, knots, _) = spline?;
         let i = knots.partition_point(|&k| k <= a).checked_sub(1)?;
         (i >= d && i < cps.len() && b <= knots[i + 1]).then_some(i)
     };
-    let bezier = |i: usize, a: f64, b: f64| -> Option<Vec<[f64; 3]>> {
+    // The Bezier control points over `a` to `b` in a slot of their own, and its number.
+    let bezier = |ctrl: &mut Vec<[f64; 3]>, free: &mut Vec<usize>, row: &mut Vec<[f64; 3]>, i: usize, a: f64, b: f64| {
         let (d, cps, knots, ws) = spline?;
-        let mut c: Vec<[f64; 3]> = Vec::with_capacity(d + 1);
-        Some(
-            (0..=d)
-                .map(|j| {
-                    c.clear();
-                    c.extend((i - d..=i).map(|k| {
-                        let w = ws.map_or(1.0, |w| w[k]);
-                        [w * cps[k].x, w * cps[k].y, w]
-                    }));
-                    for r in 1..=d {
-                        let x = if r <= d - j { a } else { b };
-                        for k in (i - d + r..=i).rev() {
-                            let t = (x - knots[k]) / (knots[k + d + 1 - r] - knots[k]);
-                            let (p, q) = (c[k - 1 - (i - d)], c[k - (i - d)]);
-                            c[k - (i - d)] = [0, 1, 2].map(|m| (1.0 - t) * p[m] + t * q[m]);
-                        }
-                    }
-                    c[d]
-                })
-                .collect(),
-        )
+        let slot = take_slot(ctrl, free, stride);
+        for j in 0..=d {
+            row.clear();
+            row.extend((i - d..=i).map(|k| {
+                let w = ws.map_or(1.0, |w| w[k]);
+                [w * cps[k].x, w * cps[k].y, w]
+            }));
+            for r in 1..=d {
+                let x = if r <= d - j { a } else { b };
+                for k in (i - d + r..=i).rev() {
+                    let t = (x - knots[k]) / (knots[k + d + 1 - r] - knots[k]);
+                    let (p, q) = (row[k - 1 - (i - d)], row[k - (i - d)]);
+                    row[k - (i - d)] = [0, 1, 2].map(|m| (1.0 - t) * p[m] + t * q[m]);
+                }
+            }
+            ctrl[slot * stride + j] = row[d];
+        }
+        row.clear();
+        Some(slot)
     };
     // The farthest a set of points that enclose the curve over a span is from its chord, on screen in device pixels and
     // in map units. The curve is inside their hull and the distance to the chord is convex, so it is a bound.
@@ -203,19 +359,20 @@ pub(crate) fn tessellate_with(
     // instead (a bound, and nothing is evaluated), and a sampled span also returns its seven sample points,
     // so a split can hand them on instead of evaluating them again.
     type Measured = (f64, f64, Option<[[f64; 2]; 7]>);
-    let measure = |s: &Span| -> Result<Measured, PvecError> {
+    let measure = |s: &Span, held: Option<&[[f64; 3]]>| -> Result<Measured, PvecError> {
         let (wa, wb) = (to_world(s.pa), to_world(s.pb));
         let (da, db) = (to_device(wa), to_device(wb));
         let (mut px, mut world) = (0.0f64, 0.0f64);
-        if let Some(ctrl) = &s.ctrl {
-            let (px, world) = spread(s, &mut ctrl.iter().map(|c| [c[0] / c[2], c[1] / c[2]]));
+        if let Some(held) = held {
+            let (px, world) = spread(s, &mut held.iter().map(|c| [c[0] / c[2], c[1] / c[2]]));
             return Ok((px, world, None));
         }
         let mut samples = [[0.0f64; 2]; 7];
         for (i, slot) in samples.iter_mut().enumerate() {
-            *slot = match s.known.as_ref().and_then(|k| k[i]) {
-                Some(p) => p,
-                None => at(s.a + (s.b - s.a) * ((i + 1) as f64 / 8.0))?,
+            *slot = if (s.known_mask >> i) & 1 == 1 {
+                s.known[i]
+            } else {
+                at(s.a + (s.b - s.a) * ((i + 1) as f64 / 8.0))?
             };
             let q = to_world(*slot);
             world = world.max(chord2([q.x, q.y], [wa.x, wa.y], [wb.x, wb.y]));
@@ -233,29 +390,31 @@ pub(crate) fn tessellate_with(
     };
 
     let d = Curve2d::domain(curve);
-    let mut cuts = vec![d.lo()];
+    cuts.push(d.lo());
     if split_at_breaks {
-        cuts.extend(breaks(curve));
+        breaks_into(curve, cuts);
     }
     cuts.push(d.hi());
-    let points = cuts.iter().map(|t| at(*t)).collect::<Result<Vec<_>, _>>()?;
+    for t in cuts.iter() {
+        points.push(at(*t)?);
+    }
     // The first span is last, so the stack pops them in curve order.
-    let spans: Vec<Span> = cuts
-        .windows(2)
-        .zip(points.windows(2))
-        .rev()
-        .map(|(t, p)| Span {
-            a: t[0],
-            b: t[1],
-            pa: p[0],
-            pb: p[1],
-            known: None,
+    for k in (0..cuts.len() - 1).rev() {
+        let (a, b) = (cuts[k], cuts[k + 1]);
+        stack.push(Span {
+            a,
+            b,
+            pa: points[k],
+            pb: points[k + 1],
+            known: [[0.0; 2]; 7],
+            known_mask: 0,
             ctrl: None,
-            interval: interval(t[0], t[1]),
-        })
-        .collect();
-    if spans.len() > ctx.max_segments {
+            interval: interval(a, b),
+        });
+    }
+    if stack.len() > ctx.max_segments {
         // Not even the breaks fit. What the same limit gives with the spans spread evenly says how far off.
+        // (An error path: it may allocate.)
         let n = ctx.max_segments;
         let even = (0..n)
             .map(|i| {
@@ -263,24 +422,33 @@ pub(crate) fn tessellate_with(
                     d.lo() + d.width() * i as f64 / n as f64,
                     d.lo() + d.width() * (i + 1) as f64 / n as f64,
                 );
-                Ok(Span { a, b, pa: at(a)?, pb: at(b)?, known: None, ctrl: None, interval: None })
+                Ok(Span {
+                    a,
+                    b,
+                    pa: at(a)?,
+                    pb: at(b)?,
+                    known: [[0.0; 2]; 7],
+                    known_mask: 0,
+                    ctrl: None,
+                    interval: None,
+                })
             })
             .collect::<Result<Vec<_>, PvecError>>()?;
         let mut worst = (0.0f64, 0.0f64);
         for s in &even {
-            let m = measure(s).map(|r| (r.0, r.1))?;
+            let m = measure(s, None).map(|r| (r.0, r.1))?;
             worst = (worst.0.max(m.0), worst.1.max(m.1));
         }
         return Err(unmet(worst));
     }
 
-    let mut vertices = Vec::with_capacity(spans.len() + 1);
-    vertices.push(points[0]);
+    // The room is checked above, before the vector grows (the capacity overflow of issue 236).
+    out.reserve(stack.len() + 1);
+    out.push(points[0]);
     let mut worst = (0.0f64, 0.0f64);
-    let mut stack = spans;
     while let Some(mut span) = stack.pop() {
         // A spline span whose enclosing control points are flat already is accepted without working out its Bezier points.
-        let coarse = match (spline, span.interval, &span.ctrl) {
+        let coarse = match (spline, span.interval, span.ctrl) {
             (Some((d, cps, _, _)), Some(i), None) => {
                 let (px, world) = spread(&span, &mut cps[i - d..=i].iter().map(|c| [c.x, c.y]));
                 within((px, world)).then_some((px, world, None))
@@ -290,48 +458,61 @@ pub(crate) fn tessellate_with(
         let (px, world, samples) = match coarse {
             Some(m) => m,
             None => {
-                if let (None, Some(i)) = (&span.ctrl, span.interval) {
-                    span.ctrl = bezier(i, span.a, span.b);
+                if let (None, Some(i)) = (span.ctrl, span.interval) {
+                    span.ctrl = bezier(ctrl, free, row, i, span.a, span.b);
                 }
-                measure(&span)?
+                measure(&span, span.ctrl.map(|s| &ctrl[s * stride..(s + 1) * stride]))?
             }
         };
         let m = (px, world);
         if within(m) {
-            vertices.push(span.pb);
+            out.push(span.pb);
             worst = (worst.0.max(m.0), worst.1.max(m.1));
+            if let Some(slot) = span.ctrl {
+                free.push(slot);
+            }
             continue;
         }
         let mid = span.a + (span.b - span.a) * 0.5;
-        let room = vertices.len() - 1 + stack.len() + 2 <= ctx.max_segments;
+        let room = out.len() - entry - 1 + stack.len() + 2 <= ctx.max_segments;
         if !room || !(mid > span.a && mid < span.b) {
             // Nothing more can be split: the answer is the worst of what is left.
             let mut left = m;
-            for s in &stack {
-                let o = measure(s).map(|r| (r.0, r.1))?;
+            for s in stack.iter() {
+                let o = measure(s, s.ctrl.map(|c| &ctrl[c * stride..(c + 1) * stride])).map(|r| (r.0, r.1))?;
                 left = (left.0.max(o.0), left.1.max(o.1));
             }
             return Err(unmet(left));
         }
-        let (pm, known_l, known_r, ctrl_l, ctrl_r) = match (&span.ctrl, samples) {
-            (Some(c), _) => {
-                // de Casteljau at one half: the left and right edges of the triangle are the control points of the halves.
-                let (mut row, mut l, mut r) = (c.clone(), vec![c[0]], vec![c[c.len() - 1]]);
-                for _ in 1..c.len() {
-                    row = row.windows(2).map(|w| [0, 1, 2].map(|m| 0.5 * (w[0][m] + w[1][m]))).collect();
-                    l.push(row[0]);
-                    r.push(row[row.len() - 1]);
+        let (pm, known_l, known_r, ctrl_l, ctrl_r) = match (span.ctrl, samples) {
+            (Some(slot), _) => {
+                // de Casteljau at one half: the left and right edges of the triangle are the control points of the
+                // halves. The left half takes the parent's slot, the right half a new one.
+                let right = take_slot(ctrl, free, stride);
+                row.clear();
+                row.extend_from_slice(&ctrl[slot * stride..(slot + 1) * stride]);
+                let (lb, rb) = (slot * stride, right * stride);
+                ctrl[lb] = row[0];
+                ctrl[rb + stride - 1] = row[stride - 1];
+                let mut len = stride;
+                for k in 1..stride {
+                    for i in 0..len - 1 {
+                        row[i] = [0, 1, 2].map(|m| 0.5 * (row[i][m] + row[i + 1][m]));
+                    }
+                    len -= 1;
+                    ctrl[lb + k] = row[0];
+                    ctrl[rb + stride - 1 - k] = row[len - 1];
                 }
-                r.reverse();
-                (at(mid)?, None, None, Some(l), Some(r))
+                row.clear();
+                (at(mid)?, ([[0.0; 2]; 7], 0u8), ([[0.0; 2]; 7], 0u8), Some(slot), Some(right))
             }
             (None, Some(samples)) => {
                 let half = |from: usize| {
-                    let mut known = [None; 7];
+                    let mut known = [[0.0; 2]; 7];
                     for k in 0..3 {
-                        known[2 * k + 1] = Some(samples[from + k]);
+                        known[2 * k + 1] = samples[from + k];
                     }
-                    Some(Box::new(known))
+                    (known, 0b0101010u8)
                 };
                 (samples[3], half(0), half(4), None, None)
             }
@@ -342,7 +523,8 @@ pub(crate) fn tessellate_with(
             b: span.b,
             pa: pm,
             pb: span.pb,
-            known: known_r,
+            known: known_r.0,
+            known_mask: known_r.1,
             ctrl: ctrl_r,
             interval: span.interval,
         });
@@ -351,22 +533,27 @@ pub(crate) fn tessellate_with(
             b: mid,
             pa: span.pa,
             pb: pm,
-            known: known_l,
+            known: known_l.0,
+            known_mask: known_l.1,
             ctrl: ctrl_l,
             interval: span.interval,
         });
     }
-    Ok(Tessellation {
-        vertices,
-        achieved_screen_error_px: worst.0,
-        achieved_world_error: worst.1,
-        conformance: Conformance::DisplayFidelity,
-    })
+    Ok(worst)
 }
 
 impl Tessellate for Curve {
     fn tessellate(&self, ctx: &TessellationContext) -> Result<Tessellation, PvecError> {
         tessellate_with(self, ctx, true, &std::cell::Cell::new(0))
+    }
+
+    fn tessellate_into(
+        &self,
+        ctx: &TessellationContext,
+        scratch: &mut TessScratch,
+        out: &mut Vec<[f64; 2]>,
+    ) -> Result<TessellationReport, PvecError> {
+        tessellate_into_with(self, ctx, true, &std::cell::Cell::new(0), scratch, out)
     }
 }
 

@@ -92,8 +92,15 @@ fn kinds() -> Vec<(&'static str, Vec<Curve>)> {
         ("composite", variants(&|k| {
             Curve::Composite(
                 Composite::new(vec![
-                    Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, k as f64)]).unwrap()),
-                    spline(20, 3, false, k),
+                    Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, 0.0)]).unwrap()),
+                    {
+                        let pts: Vec<Point2> = [(300.0, 0.0), (400.0 + k as f64, -300.0), (600.0, -200.0), (800.0, 100.0), (900.0, 0.0)]
+                            .iter()
+                            .map(|&(x, y)| p(x, y))
+                            .collect();
+                        let knots = vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0];
+                        Curve::BSpline(BSpline::new(3, pts, knots).unwrap())
+                    },
                     Curve::Polyline(Polyline::new(vec![p(900.0, 0.0), p(950.0, 50.0), p(1000.0, 0.0)]).unwrap()),
                 ])
                 .unwrap(),
