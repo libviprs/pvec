@@ -22,6 +22,10 @@ pvec-stream = { path = "../pvec-stream" }
 pvec-testkit = { path = "../pvec-testkit" }
 miniz_oxide = "0.9"
 
+[dev-dependencies]
+pvec-sources = { path = "../pvec-sources" }
+pvec = { package = "pvec-facade", path = "../pvec" }
+
 [[bench]]
 name = "gen_corpus"
 harness = false
