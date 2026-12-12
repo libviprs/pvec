@@ -537,7 +537,7 @@ fn every_raster_limit_has_a_row_in_the_table_and_a_marked_proposed_value() {
 
 #[test]
 fn limit_17_is_the_calibration_block_ceiling_a_field_at_64_kib_in_both_presets() {
-    assert_eq!(LimitKind::ALL.len(), 18);
+    assert_eq!(LimitKind::ALL.len(), 19);
     let k = LimitKind::ALL[16];
     assert_eq!((k, k.rule(), k.field()), (LimitKind::CalibrationBytes, "LIMIT-17", "max_calibration_bytes"));
     let (d, b) = (Limits::DEFAULT, Limits::BROWSER);

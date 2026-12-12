@@ -60,13 +60,16 @@ pub enum LimitKind {
     PlanDecodedBytes,
     /// The calibration block (kind 11) is stored as, or decodes to, more bytes than the ceiling (ADR 0019).
     CalibrationBytes,
+    /// The host that owns the machine's memory refused the bytes (a [`HostBudget`]). The file is not at
+    /// fault: the machine is busy.
+    HostBudget,
     /// The source revision block (kind 12) is stored as, or decodes to, more bytes than the ceiling (issue 346).
     SourceRevisionBytes,
 }
 
 impl LimitKind {
     /// Every limit, in rule order.
-    pub const ALL: [LimitKind; 18] = [
+    pub const ALL: [LimitKind; 19] = [
         LimitKind::ExpansionRatio,
         LimitKind::BlockBytes,
         LimitKind::AllocationBudget,
@@ -84,6 +87,7 @@ impl LimitKind {
         LimitKind::TileBytes,
         LimitKind::PlanDecodedBytes,
         LimitKind::CalibrationBytes,
+        LimitKind::HostBudget,
         LimitKind::SourceRevisionBytes,
     ];
 
@@ -107,7 +111,8 @@ impl LimitKind {
             LimitKind::TileBytes => "LIMIT-15",
             LimitKind::PlanDecodedBytes => "LIMIT-16",
             LimitKind::CalibrationBytes => "LIMIT-17",
-            LimitKind::SourceRevisionBytes => "LIMIT-18",
+            LimitKind::HostBudget => "LIMIT-18",
+            LimitKind::SourceRevisionBytes => "LIMIT-19",
         }
     }
 
@@ -131,6 +136,7 @@ impl LimitKind {
             LimitKind::TileBytes => "max_tile_bytes",
             LimitKind::PlanDecodedBytes => "max_plan_decoded_bytes",
             LimitKind::CalibrationBytes => "max_calibration_bytes",
+            LimitKind::HostBudget => "the host budget",
             LimitKind::SourceRevisionBytes => "max_source_revision_bytes",
         }
     }
@@ -307,6 +313,7 @@ impl Limits {
             LimitKind::TileBytes => u64::from(self.max_tile_bytes),
             LimitKind::PlanDecodedBytes => self.max_plan_decoded_bytes,
             LimitKind::CalibrationBytes => u64::from(self.max_calibration_bytes),
+            LimitKind::HostBudget => u64::MAX,
             LimitKind::SourceRevisionBytes => u64::from(self.max_source_revision_bytes),
         }
     }
@@ -441,14 +448,39 @@ pub const LIMIT_TABLE: &[LimitRow] = &[
         enforced: "the reader, from the kind 11 directory entry's stored and decoded lengths, before the block is fetched; `decode_calibration` holds its input to the constant too",
     },
     LimitRow {
+        kind: LimitKind::HostBudget,
+        rationale: "A host that keeps the books of the whole machine (a viewer with several readers and a GPU) can refuse bytes the file's own ceilings allow. It is a different error from the others on purpose: the file is not too big, the machine is busy, and a retry after the host frees space can succeed. There is no field, since the host owns the number.",
+        enforced: "the allocation accountant, after the local ceiling and before the buffer is made, only when the reader was opened with a host; unreferenced cache entries are evicted first",
+    },
+    LimitRow {
         kind: LimitKind::SourceRevisionBytes,
         rationale: "Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it.",
         enforced: "the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too",
     },
 ];
 
+/// What a reservation holds, so a host can keep its books per class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ByteClass {
+    /// The bytes a source returned, while a decode is in flight.
+    Encoded,
+    /// A decoded block, held by the cache or by a caller.
+    Decoded,
+    /// A sink buffer of a caller's. The reader never reserves this itself.
+    Output,
+}
+
+/// Books kept outside this reader, for a host that shares one budget between several readers.
+pub trait HostBudget: Send + Sync + fmt::Debug {
+    /// True means the bytes are held until [`HostBudget::release`]. False means refused, nothing held.
+    fn try_reserve(&self, class: ByteClass, bytes: u64) -> bool;
+    /// Gives back bytes a successful `try_reserve` of the same class held.
+    fn release(&self, class: ByteClass, bytes: u64);
+}
+
 /// Counts the bytes of live buffers against an allocation budget and the decode work against a work
-/// budget. Clones share the counters.
+/// budget. Clones share the counters, and the host when there is one.
 #[derive(Clone, Debug)]
 pub struct Accountant {
     inner: Arc<Counters>,
@@ -456,6 +488,7 @@ pub struct Accountant {
 
 #[derive(Debug)]
 struct Counters {
+    host: Option<Arc<dyn HostBudget>>,
     live: AtomicU64,
     peak: AtomicU64,
     work: AtomicU64,
@@ -467,6 +500,7 @@ struct Counters {
 #[derive(Debug)]
 pub struct Reservation {
     counters: Arc<Counters>,
+    class: ByteClass,
     bytes: u64,
 }
 
@@ -480,14 +514,27 @@ impl Reservation {
 impl Drop for Reservation {
     fn drop(&mut self) {
         self.counters.live.fetch_sub(self.bytes, Ordering::AcqRel);
+        if let (Some(host), true) = (&self.counters.host, self.bytes > 0) {
+            host.release(self.class, self.bytes);
+        }
     }
 }
 
 impl Accountant {
     /// An accountant for the budgets of `limits`.
     pub fn new(limits: &Limits) -> Accountant {
+        Accountant::build(limits, None)
+    }
+
+    /// As [`Accountant::new`], and every reservation is also asked of `host`. Clones share both.
+    pub fn with_host(limits: &Limits, host: Arc<dyn HostBudget>) -> Accountant {
+        Accountant::build(limits, Some(host))
+    }
+
+    fn build(limits: &Limits, host: Option<Arc<dyn HostBudget>>) -> Accountant {
         Accountant {
             inner: Arc::new(Counters {
+                host,
                 live: AtomicU64::new(0),
                 peak: AtomicU64::new(0),
                 work: AtomicU64::new(0),
@@ -497,9 +544,32 @@ impl Accountant {
         }
     }
 
+    /// Whether this accountant enforces the allocation and work budgets of `limits`. A reader opened
+    /// with an accountant refuses a configuration it disagrees with, since the accountant's budgets
+    /// are the ones that govern allocation and work.
+    pub fn check_budgets(&self, limits: &Limits) -> Result<(), LimitExceeded> {
+        let c = &self.inner;
+        for (limit, held, wanted) in [
+            (LimitKind::AllocationBudget, c.max_alloc, limits.max_alloc_bytes),
+            (LimitKind::DecodeWork, c.max_work, limits.max_decode_work),
+        ] {
+            if held != wanted {
+                return Err(LimitExceeded { limit, declared: held, ceiling: wanted });
+            }
+        }
+        Ok(())
+    }
+
     /// Reserves `bytes` before a buffer of that size is made. Refused, with nothing reserved, when the
     /// live total would pass the budget.
     pub fn reserve(&self, bytes: u64) -> Result<Reservation, LimitExceeded> {
+        self.reserve_as(ByteClass::Decoded, bytes)
+    }
+
+    /// As [`Accountant::reserve`], booked as `class`. The local ceiling is asked first (it is the hard
+    /// limit and costs an atomic), then the host, whose refusal is [`LimitKind::HostBudget`]. The host
+    /// is called with no lock held, and a refusal gives the local bytes back.
+    pub fn reserve_as(&self, class: ByteClass, bytes: u64) -> Result<Reservation, LimitExceeded> {
         let c = &self.inner;
         let mut live = c.live.load(Ordering::Acquire);
         loop {
@@ -513,8 +583,15 @@ impl Accountant {
             }
             match c.live.compare_exchange_weak(live, total, Ordering::AcqRel, Ordering::Acquire) {
                 Ok(_) => {
+                    if let (Some(host), true) = (&c.host, bytes > 0) {
+                        if !host.try_reserve(class, bytes) {
+                            c.live.fetch_sub(bytes, Ordering::AcqRel);
+                            let limit = LimitKind::HostBudget;
+                            return Err(LimitExceeded { limit, declared: bytes, ceiling: 0 });
+                        }
+                    }
                     c.peak.fetch_max(total, Ordering::AcqRel);
-                    return Ok(Reservation { counters: Arc::clone(&self.inner), bytes });
+                    return Ok(Reservation { counters: Arc::clone(&self.inner), class, bytes });
                 }
                 Err(now) => live = now,
             }

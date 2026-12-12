@@ -15,6 +15,8 @@ only page that defines one.
 * [CONTAINER.md](CONTAINER.md): header, manifest, blocks, writer, negotiation, and an annotated hex dump of a real file (chapter 6).
 * [GEOMETRY_ENCODING.md](GEOMETRY_ENCODING.md): how geometry is encoded in blocks.
 * [RASTER.md](RASTER.md): rasters inside an artifact, the placement and the index and tile blocks (ADR 0018).
+* [READ_MAP.md](READ_MAP.md): what exists on the path from a source drawing to a caller's buffer, at pinned commits, with the gap each row has in EPIC E.
+* [adr/0022-read-contract.md](adr/0022-read-contract.md): ADR 0022, who owns which half of each READ interface between PVec, libviprs and a viewer.
 * [PAINT.md](PAINT.md): the paint model, designed in ADR 0021 and not built yet: paint order, stroke colour, fill rule, gradient and tiling fills and clips as capabilities 23 to 26.
 * [CALIBRATION.md](CALIBRATION.md): the scale and the georeference of an artifact, the kind 11 block and its CAL rules (ADR 0019).
 * [SOURCE_REVISION.md](SOURCE_REVISION.md): what an artifact was compiled from, the kind 12 block and its SRC rules (issue 346).

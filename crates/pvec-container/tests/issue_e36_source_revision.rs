@@ -1,5 +1,5 @@
 //! Issue #346 (E3.6, EPIC E): a source revision record in the artifact. Kind 12 is owned by capability 29, one block
-//! read at open and held to LIMIT-18 (1 KiB) before it is fetched. A reader without 29 skips it and keeps the
+//! read at open and held to LIMIT-19 (1 KiB) before it is fetched. A reader without 29 skips it and keeps the
 //! geometry, a hostile record is refused by rule and never a panic, and a file without one is what it was.
 
 mod support;
@@ -190,7 +190,7 @@ fn a_hostile_payload_is_refused_by_rule_and_never_panics() {
     let n = bad_utf8.len();
     bad_utf8[n - 1] = 0xff;
     assert_eq!(rule(&bad_utf8), "SRC-04");
-    assert_eq!(rule(&vec![0u8; MAX_SOURCE_REVISION_BYTES as usize + 1]), "LIMIT-18");
+    assert_eq!(rule(&vec![0u8; MAX_SOURCE_REVISION_BYTES as usize + 1]), "LIMIT-19");
     // every prefix and every single-byte change of a good record: a value or an error, never a panic
     for n in 0..good.len() {
         let _ = decode_source_revision(&good[..n]);
@@ -211,21 +211,21 @@ fn the_writer_refuses_a_label_a_reader_would_refuse() {
 
 #[test]
 fn limit_18_is_held_from_the_directory_before_the_block_is_fetched() {
-    assert_eq!(LimitKind::SourceRevisionBytes.rule(), "LIMIT-18");
+    assert_eq!(LimitKind::SourceRevisionBytes.rule(), "LIMIT-19");
     assert_eq!(LimitKind::SourceRevisionBytes.field(), "max_source_revision_bytes");
     assert_eq!(Limits::DEFAULT.max_source_revision_bytes, 1024);
     assert_eq!(Limits::BROWSER.max_source_revision_bytes, 1024);
-    assert_eq!(LimitKind::ALL.len(), 18);
+    assert_eq!(LimitKind::ALL.len(), 19);
     let file = with_block(Requirement::Optional, 29, vec![0u8; 2048]);
     let r = open(file.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     let e = r.source_revision().unwrap_err();
-    assert_eq!(e.rule(), "LIMIT-18");
+    assert_eq!(e.rule(), "LIMIT-19");
     // the record is refused, the file is not: the geometry still reads
     assert!(r.entries().iter().any(|e| e.kind < 9));
     let lowered = Limits { max_source_revision_bytes: 64, ..Limits::DEFAULT };
     let good = writer(&revision(1)).finish().unwrap();
     let r = open(good, ReaderCapabilities::v1(), lowered);
-    assert_eq!(r.source_revision().unwrap_err().rule(), "LIMIT-18");
+    assert_eq!(r.source_revision().unwrap_err().rule(), "LIMIT-19");
 }
 
 #[test]

@@ -27,7 +27,8 @@ The geometric ceilings cite NP-18 in `docs/NUMERIC_POLICY.md` and take their def
 | LIMIT-15 | TileBytes | `max_tile_bytes` | 65536 | 65536 |
 | LIMIT-16 | PlanDecodedBytes | `max_plan_decoded_bytes` | 268435456 | 268435456 |
 | LIMIT-17 | CalibrationBytes | `max_calibration_bytes` | 65536 | 65536 |
-| LIMIT-18 | SourceRevisionBytes | `max_source_revision_bytes` | 1024 | 1024 |
+| LIMIT-18 | HostBudget | `the host budget` | 18446744073709551615 | 18446744073709551615 |
+| LIMIT-19 | SourceRevisionBytes | `max_source_revision_bytes` | 1024 | 1024 |
 
 ## Rationale and where each is enforced
 
@@ -50,7 +51,8 @@ The geometric ceilings cite NP-18 in `docs/NUMERIC_POLICY.md` and take their def
 | LIMIT-15 | Proposed (ADR 0018): one tile is stored as at most `2 * 4 * tile_edge^2` plus this field's allowance of 65,536 bytes (589,824 at an edge of 256, 2,162,688 at 512, 8,454,144 at 1024). An uncompressed RGBA PNG of the tile is `4 * edge^2` plus framing, so twice that admits every honest encoding and refuses a progressive JPEG whose only purpose is decode time. Proposed still: it needs the stored tile sizes of real scans and a browser decoder, which issue 220 does not have. | the tile read (issue 219), from the length in the raster index, before the range is requested |
 | LIMIT-16 | Proposed (ADR 0018): the decoded bytes a plan may hand the host at once, 256 MiB (the browser LIMIT-03): 256 tiles of 512 px, 1,024 of 256, 64 of 1024. The host decoder is outside the accountant, so the plan is where the bound lives. The plan enforces it (issue 220, `plan_raster`, tested at 256 tiles of 512 px, and a coarser level is chosen until it fits); proposed still as a number, because what the decoder and the textures cost in a browser is libviprs/maplibre-pvec#102's measurement. | the raster plan (issue 220), before the first range of the plan is requested |
 | LIMIT-17 | ADR 0019: the calibration block is read at open, so it gets a ceiling far below LIMIT-02. 64 KiB is above the 49,894 bytes of the largest block the CAL rules allow (1,024 control points, a 16 KiB definition and the longest strings), so it never refuses a valid block; it is a field so a host can lower it. | the reader, from the kind 11 directory entry's stored and decoded lengths, before the block is fetched; `decode_calibration` holds its input to the constant too |
-| LIMIT-18 | Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it. | the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too |
+| LIMIT-18 | A host that keeps the books of the whole machine (a viewer with several readers and a GPU) can refuse bytes the file's own ceilings allow. It is a different error from the others on purpose: the file is not too big, the machine is busy, and a retry after the host frees space can succeed. There is no field, since the host owns the number. | the allocation accountant, after the local ceiling and before the buffer is made, only when the reader was opened with a host; unreferenced cache entries are evicted first |
+| LIMIT-19 | Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it. | the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too |
 
 ## Component stream ceilings (the paint model)
 

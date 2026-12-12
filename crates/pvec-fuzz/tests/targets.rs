@@ -249,7 +249,7 @@ fn the_source_revision_target_reaches_its_parser_and_each_rule_it_is_for() {
     assert!(inputs.len() >= 20, "only {} seeds", inputs.len());
     let words: std::collections::BTreeSet<String> =
         inputs.iter().map(|i| pvec_fuzz::fuzz_source_revision(i)).collect();
-    for want in ["ok", "SRC-01", "SRC-02", "SRC-03", "SRC-04", "SRC-05", "LIMIT-18"] {
+    for want in ["ok", "SRC-01", "SRC-02", "SRC-03", "SRC-04", "SRC-05", "LIMIT-19"] {
         assert!(words.contains(want), "no seed reaches {want}: {words:?}");
     }
     let ok = inputs.iter().filter(|i| pvec_fuzz::fuzz_source_revision(i) == "ok").count();

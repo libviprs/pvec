@@ -6,7 +6,7 @@
 //! it: a reader that does not know capability 29 skips the block and reads the same geometry. The byte layout is
 //! `docs/SOURCE_REVISION.md`.
 //!
-//! The rules refuse the record and never the file: [`SourceRevisionError`] carries the `SRC-NN` rule or LIMIT-18.
+//! The rules refuse the record and never the file: [`SourceRevisionError`] carries the `SRC-NN` rule or LIMIT-19.
 
 use pvec_capabilities::CapabilityId;
 use std::fmt;
@@ -17,7 +17,7 @@ pub const SOURCE_REVISION_CAPABILITY: CapabilityId = CapabilityId::new(29);
 /// The block kind capability 29 owns (`docs/CONTAINER.md` chapter 4).
 pub const SOURCE_REVISION_KIND: u16 = 12;
 
-/// LIMIT-18: the most bytes the block may be stored as or decode to. `Limits::max_source_revision_bytes` of
+/// LIMIT-19: the most bytes the block may be stored as or decode to. `Limits::max_source_revision_bytes` of
 /// `pvec-container` takes its default from this; the largest record the rules allow is 333 bytes.
 pub const MAX_SOURCE_REVISION_BYTES: u32 = 1_024;
 
@@ -48,7 +48,7 @@ pub struct SourceRevision {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SourceRevisionError {
-    /// LIMIT-18: the block is larger than the ceiling.
+    /// LIMIT-19: the block is larger than the ceiling.
     TooLarge {
         /// The block's length.
         declared: u64,
@@ -74,7 +74,7 @@ impl SourceRevisionError {
     /// The rule identifier.
     pub fn rule(&self) -> &'static str {
         match self {
-            SourceRevisionError::TooLarge { .. } => "LIMIT-18",
+            SourceRevisionError::TooLarge { .. } => "LIMIT-19",
             SourceRevisionError::Truncated => "SRC-01",
             SourceRevisionError::UnknownVersion { .. } => "SRC-02",
             SourceRevisionError::LabelTooLong => "SRC-03",
@@ -129,7 +129,7 @@ pub fn encode_source_revision(r: &SourceRevision) -> Result<Vec<u8>, SourceRevis
     Ok(out)
 }
 
-/// Parses a record. The size is held to LIMIT-18 before anything is read, the version to 1, and every length
+/// Parses a record. The size is held to LIMIT-19 before anything is read, the version to 1, and every length
 /// against the bytes that are there, so no input can make this panic or allocate more than 255 bytes.
 pub fn decode_source_revision(bytes: &[u8]) -> Result<SourceRevision, SourceRevisionError> {
     use SourceRevisionError as E;

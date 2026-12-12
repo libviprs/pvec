@@ -45,7 +45,7 @@ pub(crate) enum Op {
     Composite { id: EntityId, segments: Vec<EntityId>, bounds: Bounds2, closed: bool },
     Components(crate::components::Stream),
     Raster(RasterId, Vec<TileIn>),
-    Calibration(Calibration),
+    Calibration(Box<Calibration>),
     SourceRevision(SourceRevision),
 }
 
@@ -695,7 +695,7 @@ impl PvecWriter {
             return spill.calibration(calibration);
         }
         if let Some(index) = &mut self.index {
-            index.log.push(Op::Calibration(calibration.clone()));
+            index.log.push(Op::Calibration(Box::new(calibration.clone())));
         }
         self.inner.calibration(calibration).map_err(refused)
     }
@@ -727,7 +727,7 @@ pub struct ArtifactDescriptor {
 }
 
 impl PvecReader {
-    /// The descriptor of the file. A source revision record the rules refuse (`SRC-NN` or `LIMIT-18`) is an error
+    /// The descriptor of the file. A source revision record the rules refuse (`SRC-NN` or `LIMIT-19`) is an error
     /// with its rule, as a refused calibration is for `calibration`; the geometry does not depend on it.
     pub fn descriptor(&self) -> Result<ArtifactDescriptor, PvecError> {
         let header = self.inner.header();

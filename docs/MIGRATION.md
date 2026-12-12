@@ -25,7 +25,7 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 
 ## Breaks that come with 0.2.0 (issue 346)
 
-* `pvec_container::limits::Limits` gains the public field `max_source_revision_bytes` (LIMIT-18). `Limits` is not `non_exhaustive`, so a struct literal that names every field stops compiling: add the field, or build from `Limits::DEFAULT` with `..`.
+* `pvec_container::limits::Limits` gains the public field `max_source_revision_bytes` (LIMIT-19). `Limits` is not `non_exhaustive`, so a struct literal that names every field stops compiling: add the field, or build from `Limits::DEFAULT` with `..`.
 * `LimitKind` gains the variant `SourceRevisionBytes`, so an exhaustive `match` needs an arm and `LimitKind::ALL` is 18 long, not 17.
 * `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
 

@@ -20,7 +20,7 @@ All numbers are little-endian.
 | 76 | 2 | `label_len`, at most 255 |
 | 78 | `label_len` | `label`: UTF-8, display only (a file name or a document id, the producer's choice, empty for none) |
 
-The longest record is 333 bytes. The block is held to LIMIT-18 (`max_source_revision_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched, and `decode_source_revision` holds its input to the same constant.
+The longest record is 333 bytes. The block is held to LIMIT-19 (`max_source_revision_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched, and `decode_source_revision` holds its input to the same constant.
 
 ## 2. Determinism
 
@@ -32,7 +32,7 @@ The rules refuse the record and never the file: a reader that meets one drops th
 
 | rule | error | meaning |
 |---|---|---|
-| LIMIT-18 | `TooLarge` | the block is stored as, or decodes to, more than `max_source_revision_bytes` (1,024), refused from the directory entry before a byte is fetched |
+| LIMIT-19 | `TooLarge` | the block is stored as, or decodes to, more than `max_source_revision_bytes` (1,024), refused from the directory entry before a byte is fetched |
 | SRC-01 | `Truncated` | the bytes end before the fixed part or the label does |
 | SRC-02 | `UnknownVersion` | a version other than 1; nothing may rewrite the block |
 | SRC-03 | `LabelTooLong` | a label over 255 bytes |
