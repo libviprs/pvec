@@ -19,8 +19,8 @@ ARGS=""
 for p in "${PAIRS[@]}"; do ARGS="$ARGS /work/aa/${p#/}"; done
 rust "cargo build --release -q -p pvec-bench --benches 2>&1 | tail -3
       cargo bench -q -p pvec-bench --bench harness -- aa-rules $ARGS > /work/out/rules.toml"
-# [adopt] is hand-written (#335): keep everything above [spread], replace the rest
+# [adopt] is hand-written (#335): rules-keep.sh keeps everything above the generated marker, replaces the rest
 RULES="$ROOT/docs/bench/rules.toml"
-KEEP=$(sed '/^\[spread\]/,$d' "$RULES" 2>/dev/null || true)
-{ [ -z "$KEEP" ] || printf '%s\n' "$KEEP"; fetch out/rules.toml; } > "$RULES.new" && mv "$RULES.new" "$RULES"
+fetch out/rules.toml > "$RULES.gen"
+bash "$ROOT/tools/rules-keep.sh" "$RULES" "$RULES.gen" > "$RULES.new" && mv "$RULES.new" "$RULES" && rm "$RULES.gen"
 echo "wrote $RULES: $(sed -n '/^\[spread\]/,$p' "$RULES" | grep -c ' = ') spread metrics"
