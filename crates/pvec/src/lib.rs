@@ -34,5 +34,7 @@ pub use pvec_capabilities::CapabilityId;
 pub use pvec_entity::EntityId;
 pub use pvec_geometry::{Curve, Domain, Point2, Side, Transform2};
 pub use reader::PvecReader;
-pub use tessellate::{Conformance, Tessellate, Tessellation, TessellationContext};
+pub use tessellate::{
+    Conformance, TessScratch, Tessellate, Tessellation, TessellationContext, TessellationReport,
+};
 pub use writer::PvecWriter;

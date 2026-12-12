@@ -92,15 +92,15 @@ fn profile() -> Vec<(&'static str, Curve)> {
 
 /// Allocation calls of one tessellation of each kind, as measured on this commit.
 const TODAY: [(&str, usize); 9] = [
-    ("line", 5),
-    ("polyline", 6),
-    ("circle", 268),
-    ("ellipse", 163),
-    ("trimmed", 139),
-    ("composite", 105),
-    ("bezier", 108),
-    ("bspline", 515),
-    ("rational", 330),
+    ("line", 4),
+    ("polyline", 4),
+    ("circle", 11),
+    ("ellipse", 10),
+    ("trimmed", 10),
+    ("composite", 10),
+    ("bezier", 9),
+    ("bspline", 18),
+    ("rational", 17),
 ];
 
 #[test]
