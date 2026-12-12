@@ -191,11 +191,21 @@ fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_a
 }
 
 #[test]
-#[ignore = "up to a million entities: run in release"]
-fn issue_e31_the_hundred_thousand_entries_stream_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    for name in ["architectural-1e5", "spline-heavy-1e5", "mep-1e5"] {
-        check(name, &pvec_bench::build(name).unwrap(), &BIG_BUDGETS);
-    }
+#[ignore = "a hundred thousand entities: run in release"]
+fn issue_e31_architectural_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
+    check("architectural-1e5", &pvec_bench::build("architectural-1e5").unwrap(), &BIG_BUDGETS);
+}
+
+#[test]
+#[ignore = "a hundred thousand entities: run in release"]
+fn issue_e31_spline_heavy_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
+    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS);
+}
+
+#[test]
+#[ignore = "a hundred thousand entities: run in release"]
+fn issue_e31_mep_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
+    check("mep-1e5", &pvec_bench::build("mep-1e5").unwrap(), &BIG_BUDGETS);
 }
 
 #[test]
