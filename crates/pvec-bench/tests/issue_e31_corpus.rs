@@ -204,7 +204,13 @@ fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_a
 #[test]
 #[ignore = "a hundred thousand entities: run in release"]
 fn issue_e31_architectural_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("architectural-1e5", &pvec_bench::build("architectural-1e5").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), usize::MAX);
+    check(
+        "architectural-1e5",
+        &pvec_bench::build("architectural-1e5").unwrap(),
+        &BIG_BUDGETS,
+        Some(MAX_ERROR),
+        usize::MAX,
+    );
 }
 
 /// Tier 0 builds a preview of every spline, about 50 ms each, and the identity run does it five times a curve (the
@@ -213,13 +219,25 @@ fn issue_e31_architectural_1e5_streams_to_the_bytes_new_indexed_gives_for_three_
 #[test]
 #[ignore = "a hundred thousand entities: run in release"]
 fn issue_e31_spline_heavy_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS, None, usize::MAX);
+    check(
+        "spline-heavy-1e5",
+        &pvec_bench::build("spline-heavy-1e5").unwrap(),
+        &BIG_BUDGETS,
+        None,
+        usize::MAX,
+    );
 }
 
 #[test]
 #[ignore = "splines under a Tier 0 bound: run in release"]
 fn issue_e31_spline_heavy_1e5_prefix_streams_under_a_tier0_bound_for_three_budgets() {
-    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), 1500);
+    check(
+        "spline-heavy-1e5",
+        &pvec_bench::build("spline-heavy-1e5").unwrap(),
+        &BIG_BUDGETS,
+        Some(MAX_ERROR),
+        1500,
+    );
 }
 
 #[test]
