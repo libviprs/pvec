@@ -545,7 +545,12 @@ thread_local! {
     static CLASSIFICATIONS: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
 }
 
-/// How many times [`tier0_outcome`] has run on this thread. Behind `count-classifications`, for tests.
+/// How many times [`tier0_outcome`] has run on this thread.
+///
+/// This is a named test seam (contract): it exists only so integration tests in another crate
+/// (`issue_376_accepts_classifies_once`) can pin how often a writer classifies, which a
+/// `#[cfg(test)]` item in this crate cannot reach. It sits behind `count-classifications`,
+/// which only that crate's dev setup turns on, so production builds carry no counter.
 #[cfg(feature = "count-classifications")]
 pub fn classifications() -> u64 {
     CLASSIFICATIONS.with(core::cell::Cell::get)
