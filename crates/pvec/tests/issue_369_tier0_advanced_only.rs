@@ -7,18 +7,7 @@
 
 use pvec::{Bounds2, Curve, CurveRef, EntityId, Manifest, PvecError, PvecReader, PvecWriter};
 use pvec_geometry::{BSpline, Point2, Polyline};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-
-fn manifest() -> Manifest {
-    Manifest {
-        metres_per_unit: 1.0,
-        bounds: Bounds2 { min: [0.0, 0.0], max: [1000.0, 1000.0] },
-        capabilities: Vec::new(),
-        producer_id: "issue-369".into(),
-        producer_version: "1".into(),
-    }
-}
 
 fn id(i: u32) -> EntityId {
     EntityId::new(i).unwrap()
@@ -36,21 +25,6 @@ fn spline(x: f64) -> Curve {
     )
 }
 
-fn polyline() -> Curve {
-    Curve::Polyline(Polyline::new(vec![Point2 { x: 1.0, y: 1.0 }, Point2 { x: 5.0, y: 4.0 }]).unwrap())
-}
-
-fn root() -> PathBuf {
-    static COUNTER: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "pvec-369-{}-{}",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 /// One drawing: the curve at each id, a composite after them when asked.
 struct Drawing {
     curves: Vec<(u32, Curve)>,
@@ -65,8 +39,21 @@ enum Keeps {
 
 /// The file the writer gives for the drawing under a Tier 0 bound, or the rule it refuses with.
 fn write(keeps: Keeps, bound: Option<f64>, d: &Drawing) -> Result<Vec<u8>, String> {
-    let dir = root();
-    let mut w = PvecWriter::new_indexed(manifest(), 16, bound).unwrap();
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "pvec-369-{}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let manifest = Manifest {
+        metres_per_unit: 1.0,
+        bounds: Bounds2 { min: [0.0, 0.0], max: [1000.0, 1000.0] },
+        capabilities: Vec::new(),
+        producer_id: "issue-369".into(),
+        producer_version: "1".into(),
+    };
+    let mut w = PvecWriter::new_indexed(manifest, 16, bound).unwrap();
     if let Keeps::Files = keeps {
         w = w.with_spill(&dir, 4096).unwrap();
     }
@@ -79,16 +66,12 @@ fn write(keeps: Keeps, bound: Option<f64>, d: &Drawing) -> Result<Vec<u8>, Strin
             .map_err(|e| format!("push: {e:?}"))?;
     }
     let mut out = Vec::new();
-    let r = w.finish_to(&mut out).map(|_| out).map_err(|e| rule(&e));
+    let r = w.finish_to(&mut out).map(|_| out).map_err(|e| match e {
+        PvecError::Write { rule } => rule,
+        other => format!("{other:?}"),
+    });
     let _ = std::fs::remove_dir_all(&dir);
     r
-}
-
-fn rule(e: &PvecError) -> String {
-    match e {
-        PvecError::Write { rule } => rule.clone(),
-        other => format!("{other:?}"),
-    }
 }
 
 fn splines(ids: &[u32]) -> Drawing {
@@ -98,7 +81,8 @@ fn splines(ids: &[u32]) -> Drawing {
 /// The same mistake in a drawing whose first entity is a polyline, which is the case that always had its checks.
 fn with_polyline(ids: &[u32]) -> Drawing {
     let mut d = splines(ids);
-    d.curves[0].1 = polyline();
+    let line = Polyline::new(vec![Point2 { x: 1.0, y: 1.0 }, Point2 { x: 5.0, y: 4.0 }]).unwrap();
+    d.curves[0].1 = Curve::Polyline(line);
     d
 }
 
@@ -153,5 +137,21 @@ fn issue_369_both_writers_refuse_alike() {
         let b = write(Keeps::Files, Some(bound), &splines(ids));
         assert!(a.is_err() && b.is_err(), "ids {ids:?} bound {bound}: {a:?} {b:?}");
         assert_eq!(a, b, "ids {ids:?} bound {bound}");
+    }
+}
+
+#[test]
+fn issue_369_a_spline_that_cannot_meet_a_tiny_bound_is_treated_as_it_is_in_a_drawing_with_leaves() {
+    // a bound no preview meets: the curve is declared infeasible for Tier 0 and stays exact, which is not a refusal,
+    // so the answer must be the same with and without a polyline beside it
+    for keeps in BOTH {
+        for tiny in [1e-12, 1e-300] {
+            let a = write(keeps, Some(tiny), &splines(&[0, 1]));
+            let b = write(keeps, Some(tiny), &with_polyline(&[0, 1]));
+            assert_eq!(a.is_ok(), b.is_ok(), "{keeps:?} bound {tiny}: {a:?} {b:?}");
+            if let (Err(a), Err(b)) = (&a, &b) {
+                assert_eq!(a, b, "{keeps:?} bound {tiny}");
+            }
+        }
     }
 }
