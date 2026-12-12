@@ -79,7 +79,8 @@ impl Indexing {
             })
             .max()
             .unwrap_or(0);
-        let mut plan = Tier0Builder::new(count, Tier0Params { max_error }).map_err(|e| write_error(e.rule()))?;
+        let mut plan =
+            Tier0Builder::new(count, Tier0Params { max_error }).map_err(|e| write_error(e.rule()))?;
         for op in &self.log {
             match op {
                 Op::Curve(id, curve) => plan.add_curve(*id, curve),

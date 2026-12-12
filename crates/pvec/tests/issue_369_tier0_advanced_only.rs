@@ -27,8 +27,12 @@ fn id(i: u32) -> EntityId {
 fn spline(x: f64) -> Curve {
     let p = |x, y| Point2 { x, y };
     Curve::BSpline(
-        BSpline::new(2, vec![p(x, 10.0), p(x + 30.0, 50.0), p(x + 60.0, 10.0)], vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
-            .unwrap(),
+        BSpline::new(
+            2,
+            vec![p(x, 10.0), p(x + 30.0, 50.0), p(x + 60.0, 10.0)],
+            vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+        )
+        .unwrap(),
     )
 }
 
