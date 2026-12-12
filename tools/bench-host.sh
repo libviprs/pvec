@@ -59,8 +59,10 @@ slot_release() { [ -z "$BH_SLOT" ] || bh_ssh "rmdir ~/.pvslot$BH_SLOT" 2>/dev/nu
 
 bh_ssh() { ssh -o BatchMode=yes -o LogLevel=ERROR mercury "$@"; }
 
-bh_run() { # bh_run 'cmd'
-  bh_ssh "$D run --rm --platform $PLATFORM -v ${MOUNT}/work -w /work -e CARGO_TARGET_DIR=/work/.target -e CARGO_HOME=/work/.cargo $RUST_IMAGE sh -c $(printf '%q' "$PIN_ENV timeout $BH_TIMEOUT sh -c $(printf '%q' "$1")")"
+bh_run() { # bh_run 'cmd': the script goes over as base64, so newlines and quotes survive ssh, zsh and sh
+  local b
+  b=$(printf '%s\n%s\n' "$PIN_ENV" "$1" | base64 | tr -d '\n')
+  bh_ssh "$D run --rm --platform $PLATFORM -v ${MOUNT}/work -w /work -e CARGO_TARGET_DIR=/work/.target -e CARGO_HOME=/work/.cargo $RUST_IMAGE sh -c 'echo $b | base64 -d > /tmp/bh.sh; timeout $BH_TIMEOUT sh /tmp/bh.sh'"
 }
 
 rust() { slot_take || return 1; local rc=0; bh_run "$1" || rc=$?; slot_release; return $rc; }
