@@ -90,7 +90,9 @@ impl Indexing {
                     .iter()
                     .filter_map(|op| match op {
                         Op::Curve(id, _) | Op::Composite { id, .. } => Some(id.index() + 1),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => None,
+                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => {
+                            None
+                        }
                     })
                     .max()
                     .unwrap_or(0);
@@ -102,7 +104,9 @@ impl Indexing {
                         // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
                         // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
                         Op::Composite { id, .. } => plan.add_exact(*id),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => Ok(()),
+                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => {
+                            Ok(())
+                        }
                     }
                     .map_err(|e| write_error(e.rule()))?;
                 }

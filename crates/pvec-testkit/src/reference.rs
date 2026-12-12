@@ -502,12 +502,21 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
             }
             // kind 12 belongs to capability 29: read only when the manifest declares it, as for any owned kind
             None if e.kind == pvec_components::SOURCE_REVISION_KIND
-                && usize::from(e.capability) == pvec_components::SOURCE_REVISION_CAPABILITY.get() as usize
-                && manifest.capabilities.iter().any(|d| d.id == pvec_components::SOURCE_REVISION_CAPABILITY) =>
+                && usize::from(e.capability)
+                    == pvec_components::SOURCE_REVISION_CAPABILITY.get() as usize
+                && manifest
+                    .capabilities
+                    .iter()
+                    .any(|d| d.id == pvec_components::SOURCE_REVISION_CAPABILITY) =>
             {
-                source_revision = Some(pvec_components::decode_source_revision(aligned.as_bytes()).map_err(|x| {
-                    ReadError { stage: Stage::Directory, rule: x.rule().to_string(), detail: x.to_string() }
-                })?);
+                source_revision =
+                    Some(pvec_components::decode_source_revision(aligned.as_bytes()).map_err(|x| {
+                        ReadError {
+                            stage: Stage::Directory,
+                            rule: x.rule().to_string(),
+                            detail: x.to_string(),
+                        }
+                    })?);
             }
             None => {
                 return refuse(
@@ -575,7 +584,15 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
         }
     }
     entities.sort_by_key(ReadEntity::id);
-    Ok(Opened { header, manifest, entries, entities, stream_capabilities: stream_ids, streams, source_revision })
+    Ok(Opened {
+        header,
+        manifest,
+        entries,
+        entities,
+        stream_capabilities: stream_ids,
+        streams,
+        source_revision,
+    })
 }
 
 fn hot_entity(v: &HotBlockView<'_>, i: usize) -> Result<ReadEntity, ReadError> {

@@ -39,8 +39,8 @@ use crate::writer::{
 };
 use pvec_capabilities::{CapabilityId, Registry, Version};
 use pvec_components::{
-    CALIBRATION_CAPABILITY, Calibration, RASTER_CAPABILITY, RasterId, SOURCE_REVISION_CAPABILITY, SourceRevision,
-    Stream,
+    CALIBRATION_CAPABILITY, Calibration, RASTER_CAPABILITY, RasterId, SOURCE_REVISION_CAPABILITY,
+    SourceRevision, Stream,
 };
 use pvec_entity::EntityId;
 use pvec_geometry::Curve;

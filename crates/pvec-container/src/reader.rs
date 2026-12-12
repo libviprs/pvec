@@ -1021,7 +1021,8 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         }
         let limits = &self.shared.config.limits;
-        limits.check(LimitKind::SourceRevisionBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
+        limits
+            .check(LimitKind::SourceRevisionBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
         let block = self.read_block(id)?;
         decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
     }

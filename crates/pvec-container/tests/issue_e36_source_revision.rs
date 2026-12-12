@@ -136,7 +136,10 @@ fn a_zero_point_one_zero_capability_set_skips_it_reports_it_and_reads_the_same_g
     let r = open(bytes, ReaderCapabilities::v1().without(cap(29)), Limits::DEFAULT);
     assert_eq!(r.source_revision().unwrap(), None);
     let p = r.partial_open().expect("a degraded open");
-    assert_eq!(p.capabilities.iter().map(|c| (c.id.get(), c.effect)).collect::<Vec<_>>(), [(29, Effect::Uncomponented)]);
+    assert_eq!(
+        p.capabilities.iter().map(|c| (c.id.get(), c.effect)).collect::<Vec<_>>(),
+        [(29, Effect::Uncomponented)]
+    );
     let b = p.blocks.iter().find(|b| b.kind == 12).expect("the kind 12 entry is reported");
     assert_eq!((b.reason, b.capability), (SkipReason::UnknownBlockKind, Some(cap(29))));
     let other = open(plain, ReaderCapabilities::v1(), Limits::DEFAULT);

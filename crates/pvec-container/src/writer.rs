@@ -1672,7 +1672,8 @@ pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteErr
 /// capability 29, stored as `encode_source_revision` gives it. What a reader would refuse is `WRT-19` with the `SRC-NN`
 /// rule. Both writers build the block here, so a record has one byte form whichever path wrote it.
 pub fn source_revision_block(revision: &SourceRevision) -> Result<RawBlock, WriteError> {
-    let stored = encode_source_revision(revision).map_err(|e| WriteError::SourceRevision { rule: e.rule() })?;
+    let stored =
+        encode_source_revision(revision).map_err(|e| WriteError::SourceRevision { rule: e.rule() })?;
     Ok(RawBlock {
         kind: SOURCE_REVISION_KIND,
         subtype: 0,

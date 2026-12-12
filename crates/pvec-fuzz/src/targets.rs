@@ -717,7 +717,11 @@ pub fn fuzz_source_revision(data: &[u8]) -> String {
         Ok(r) => r,
         Err(e) => return e.rule().to_string(),
     };
-    assert_eq!(encode_source_revision(&r).as_deref(), Ok(data), "a record that parses is not the record that encodes");
+    assert_eq!(
+        encode_source_revision(&r).as_deref(),
+        Ok(data),
+        "a record that parses is not the record that encodes"
+    );
     assert!(r.label.len() <= MAX_SOURCE_LABEL);
     "ok".to_string()
 }

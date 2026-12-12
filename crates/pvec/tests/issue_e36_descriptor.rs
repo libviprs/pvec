@@ -5,8 +5,8 @@
 #![cfg(feature = "unstable-stream")]
 
 use pvec::unstable::{
-    ArtifactDescriptor, Calibration, Effect, ReaderCapabilities, ReaderConfig, ScaleClaim, SourceRevision,
-    Provenance,
+    ArtifactDescriptor, Calibration, Effect, Provenance, ReaderCapabilities, ReaderConfig, ScaleClaim,
+    SourceRevision,
 };
 use pvec::{Bounds2, CapabilityId, Curve, EntityId, Manifest, PvecReader, PvecWriter};
 use pvec_geometry::{Circle, Placement2, Point2, Polyline, Vector2};
@@ -146,7 +146,10 @@ fn a_reader_without_29_lists_it_as_skipped_and_everything_else_is_unchanged() {
     let d = old.descriptor().unwrap();
     assert_eq!(d.source, None);
     assert_eq!(d.skipped, [CapabilityId::new(29)]);
-    assert_eq!((d.artifact_digest, d.format, d.metres_per_unit), (full.artifact_digest, full.format, full.metres_per_unit));
+    assert_eq!(
+        (d.artifact_digest, d.format, d.metres_per_unit),
+        (full.artifact_digest, full.format, full.metres_per_unit)
+    );
     assert_eq!(old.entities().unwrap().len(), 7, "the geometry reads as before");
 }
 

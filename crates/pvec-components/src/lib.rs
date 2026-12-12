@@ -44,10 +44,6 @@ pub use fill_paint::{
     Stop, Tiling, TilingPrimitive,
 };
 pub use frame::{MAX_STREAMS, Opened, SkipReason, Skipped, Stream, encode_streams, read_streams};
-pub use source_revision::{
-    MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND, SourceRevision,
-    SourceRevisionError, decode_source_revision, encode_source_revision,
-};
 pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI};
 pub use paint::{
     ItemKind, MAX_PAINT_ITEMS, MAX_PAINT_RUNS, MAX_STROKE_ASSIGNMENTS, MAX_STROKE_COLOURS, PaintOrderStream,
@@ -65,4 +61,8 @@ pub use raster::{
 pub use semantic::{
     ElementClass, ElementEntry, EntityGeometry, MAX_HOLES, Origin, RegionError, RegionKind, RegionRecord,
     SemanticClassStream, SemanticRead, SourceTag,
+};
+pub use source_revision::{
+    MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND,
+    SourceRevision, SourceRevisionError, decode_source_revision, encode_source_revision,
 };
