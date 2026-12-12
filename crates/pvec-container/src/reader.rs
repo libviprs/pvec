@@ -1148,6 +1148,11 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         };
         let entries = self.entries();
+        // What the directory proves, before a page is read or a vector sized: the entity count held to LIMIT-07, and
+        // the table (id 8, changed_at 4, by_id 16 bytes an entity) reserved as decoded bytes while it is built.
+        let count = entity_count(entries);
+        self.shared.config.limits.check(LimitKind::EntitiesPerArtifact, count)?;
+        let _table_room = self.shared.reserve(count.saturating_mul(28))?;
         let mut pages = Vec::new();
         for (i, e) in entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_IDS_KIND) {
             if e.subtype != 0 || e.flags != 0 {
@@ -1156,9 +1161,7 @@ impl<S: BlockSource> ContainerReader<S> {
             pages.push((e.cell, e.count, self.read_block(BlockId(i as u32))?));
         }
         let views: Vec<(u32, u32, &[u8])> = pages.iter().map(|(c, n, b)| (*c, *n, b.as_bytes())).collect();
-        IdentityTable::from_pages(header, entity_count(entries), &views)
-            .map(Some)
-            .map_err(ReadError::Identity)
+        IdentityTable::from_pages(header, count, &views).map(Some).map_err(ReadError::Identity)
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued

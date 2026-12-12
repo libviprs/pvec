@@ -616,7 +616,11 @@ pub fn carry(
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
     entries
         .iter()
-        .filter(|e| (e.kind == 1 && e.cell < crate::directory::STRADDLER_CELL_FIRST) || e.kind == 2)
+        .filter(|e| {
+            (e.kind == crate::directory::BlockKind::Hot.id()
+                && e.cell < crate::directory::STRADDLER_CELL_FIRST)
+                || e.kind == crate::directory::BlockKind::Records.id()
+        })
         .map(|e| u64::from(e.count))
         .sum()
 }

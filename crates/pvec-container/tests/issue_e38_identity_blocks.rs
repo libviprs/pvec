@@ -15,7 +15,7 @@ use pvec_container::limits::{LimitKind, Limits};
 use pvec_container::negotiate::{
     CAPABILITY_OWNED_KINDS, Effect, Outcome, ReaderCapabilities, SkipReason, negotiate,
 };
-use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};
+use pvec_container::reader::{BlockId, ContainerReader, ReadError, ReaderConfig};
 use pvec_container::source::MemorySource;
 use pvec_container::writer::{ContainerWriter, RawBlock, WriteError};
 use pvec_entity::{EntityId, StableId};
@@ -443,4 +443,30 @@ fn limit_20_is_held_from_the_directory_before_the_block_is_fetched() {
 fn good_header_file() -> Vec<u8> {
     let ((t, _), _) = revisions(ENTITIES);
     written(&t)
+}
+
+#[test]
+fn the_table_is_charged_to_the_accountant_before_it_is_sized() {
+    // A first revision has no id page: the table is sized from the directory alone, at 28 bytes an entity.
+    const N: u32 = IDS_PER_PAGE * 2 + 5;
+    let ks = keys(N);
+    let ds = vec![0u64; N as usize];
+    let e: Vec<Keyed<'_>> = ks.iter().zip(&ds).map(|(k, d)| Keyed { key: k, digest: *d }).collect();
+    let (t, _) = carry(1, b"big", None, &e).unwrap();
+    let mut w = ContainerWriter::with_options(support::config(&[], None), SEALED);
+    for i in 0..N {
+        let f = f64::from(i % 1000);
+        w.push_line(art::unit_meta(i, 0), [f, 0.0], [f + 1.0, 2.0]).unwrap();
+    }
+    w.identity(&t).unwrap();
+    let bytes = w.finish().unwrap();
+    let limits = Limits { max_alloc_bytes: 1_500_000, ..Limits::DEFAULT };
+    let r = open(bytes.clone(), ReaderCapabilities::v1(), limits);
+    assert!(r.identity().unwrap().is_some(), "the header is small enough");
+    assert!(
+        matches!(r.identity_table(), Err(ReadError::Limit(_))),
+        "65,541 entities at 28 bytes are over a 1,500,000 byte budget"
+    );
+    let r = open(bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
+    assert_eq!(r.identity_table().unwrap().unwrap(), t);
 }
