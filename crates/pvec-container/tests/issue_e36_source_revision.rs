@@ -226,16 +226,18 @@ fn limit_18_is_held_from_the_directory_before_the_block_is_fetched() {
 }
 
 #[test]
-fn two_records_or_a_record_with_a_cell_are_a_directory_fault_for_the_record_only() {
+fn two_records_or_a_record_with_a_subtype_are_a_directory_fault_for_the_record_only() {
     let one = encode_source_revision(&revision(1)).unwrap();
     let base = with_block(Requirement::Optional, 29, one.clone());
     let twice = rebuild(&base, Integrity::Full, |_, blocks| {
-        let again = blocks.last().unwrap().clone();
+        // LAYOUT-04 makes the keys unique, so a second kind 12 block differs from the first in its subtype
+        let mut again = blocks.last().unwrap().clone();
+        again.subtype = 1;
         blocks.push(again);
     });
     let r = open(twice.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     assert_eq!(r.source_revision().unwrap_err().rule(), "SRC-06");
-    let celled = rebuild(&base, Integrity::Full, |_, blocks| blocks.last_mut().unwrap().cell = 3);
-    let r = open(celled.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
+    let misplaced = rebuild(&base, Integrity::Full, |_, blocks| blocks.last_mut().unwrap().subtype = 1);
+    let r = open(misplaced.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     assert_eq!(r.source_revision().unwrap_err().rule(), "SRC-06");
 }

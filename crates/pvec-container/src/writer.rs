@@ -34,7 +34,8 @@ use core::fmt;
 use pvec_capabilities::{CapabilityId, Declared, Registry, Requirement, Version};
 use pvec_components::{
     CALIBRATION_CAPABILITY, CALIBRATION_KIND, Calibration, Placement, RASTER_CAPABILITY, RasterError,
-    RasterId, Stream, StreamError, decode_rasters, encode_calibration, encode_streams,
+    RasterId, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND, SourceRevision, Stream, StreamError,
+    decode_rasters, encode_calibration, encode_source_revision, encode_streams,
 };
 use pvec_entity::EntityId;
 use pvec_geometry::{Curve, Curve2d, GeometryError, Point2};
@@ -360,6 +361,11 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
+    /// The source revision record is refused (`docs/SOURCE_REVISION.md`): `rule` is its `SRC-NN` rule.
+    SourceRevision {
+        /// The rule.
+        rule: &'static str,
+    },
 }
 
 impl WriteError {
@@ -384,6 +390,7 @@ impl WriteError {
             WriteError::Placement(_) => "WRT-16",
             WriteError::Tile { .. } => "WRT-17",
             WriteError::Calibration { .. } => "WRT-18",
+            WriteError::SourceRevision { .. } => "WRT-19",
         }
     }
 }
@@ -420,6 +427,10 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "WRT-18",
         "the calibration is one a reader would refuse (the error carries its CAL rule, `docs/CALIBRATION.md`)",
     ),
+    (
+        "WRT-19",
+        "the source revision record is one a reader would refuse (the error carries its SRC rule, `docs/SOURCE_REVISION.md`)",
+    ),
 ];
 
 impl fmt::Display for WriteError {
@@ -455,6 +466,9 @@ impl fmt::Display for WriteError {
                 write!(f, "{rule}: tile ({col}, {row}) of level {level} of raster {raster}: {refusal}")
             }
             WriteError::Calibration { rule: cal } => write!(f, "{rule}: the calibration is refused ({cal})"),
+            WriteError::SourceRevision { rule: src } => {
+                write!(f, "{rule}: the source revision is refused ({src})")
+            }
         }
     }
 }
@@ -592,6 +606,7 @@ pub struct ContainerWriter {
     raster_inline: u64,
     sniff_tiles: bool,
     calibration: Option<RawBlock>,
+    source_revision: Option<RawBlock>,
 }
 
 /// A stored number the caller did not hand over: the writer derived it, within `bound` of the exact
@@ -710,6 +725,7 @@ impl ContainerWriter {
             raster_inline: RASTER_INLINE_BYTES,
             sniff_tiles: true,
             calibration: None,
+            source_revision: None,
         }
     }
 
@@ -998,8 +1014,16 @@ impl ContainerWriter {
         Ok(())
     }
 
-    /// The capabilities to declare: the caller's, those of the streams and the calibration's, each once, in id
-    /// order.
+    /// Sets the source revision of the artifact (issue 346), replacing one set before: one kind 12 block, written
+    /// after the rasters and before the calibration, naming capability 29, which the manifest declares. A record a
+    /// reader would refuse is refused here as `WRT-19` with its `SRC-NN` rule.
+    pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError> {
+        self.source_revision = Some(source_revision_block(revision)?);
+        Ok(())
+    }
+
+    /// The capabilities to declare: the caller's, those of the streams, the calibration's and the source
+    /// revision's, each once, in id order.
     ///
     /// The minimum reader is the highest `min_reader` over the required capabilities only: an optional one is
     /// skippable by definition, and raising the version for it would make an older reader refuse the file at
@@ -1010,7 +1034,8 @@ impl ContainerWriter {
             self.streams
                 .iter()
                 .map(|(_, s)| s.capability)
-                .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY)),
+                .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
+                .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY)),
             self.sorts(SortKey::CapabilityId),
             registry,
         )
@@ -1215,7 +1240,9 @@ impl ContainerWriter {
         }
         // kinds 9 and 10 sort after every kind the format defines, so they close the directory in their own order
         raw.extend(self.raster_blocks()?);
-        // and kind 11 after them: the calibration is always the last block, so a re-calibration moves nothing else
+        // kind 12 after those, and kind 11 after it: the calibration is always the last block, so a re-calibration
+        // moves nothing else
+        raw.extend(self.source_revision.take());
         raw.extend(self.calibration.take());
         let manifest = Manifest {
             unit: self.config.unit,
@@ -1636,6 +1663,25 @@ pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteErr
         flags: 0,
         codec: 0,
         capability: CALIBRATION_CAPABILITY.get() as u16,
+        uncompressed_length: u32::try_from(stored.len()).map_err(|_| WriteError::TooLarge)?,
+        stored,
+    })
+}
+
+/// The kind 12 block of a source revision (issue 346): cell 0, subtype 0, one record, no flag, no bounds, codec 0 and
+/// capability 29, stored as `encode_source_revision` gives it. What a reader would refuse is `WRT-19` with the `SRC-NN`
+/// rule. Both writers build the block here, so a record has one byte form whichever path wrote it.
+pub fn source_revision_block(revision: &SourceRevision) -> Result<RawBlock, WriteError> {
+    let stored = encode_source_revision(revision).map_err(|e| WriteError::SourceRevision { rule: e.rule() })?;
+    Ok(RawBlock {
+        kind: SOURCE_REVISION_KIND,
+        subtype: 0,
+        cell: 0,
+        count: 1,
+        bounds: None,
+        flags: 0,
+        codec: 0,
+        capability: SOURCE_REVISION_CAPABILITY.get() as u16,
         uncompressed_length: u32::try_from(stored.len()).map_err(|_| WriteError::TooLarge)?,
         stored,
     })

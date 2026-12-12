@@ -250,6 +250,7 @@ lib.rs: pub use clip::{ ClipRecord, ClipRun, ClipStream, MAX_CLIP_BOUNDARY, MAX_
 lib.rs: pub use error::{ComponentError, StreamError}
 lib.rs: pub use fill_paint::{ FillAssignment, FillPaintStream, FillRule, FillSource, Gradient, GradientCoords, MAX_FILL_ASSIGNMENTS, MAX_GRADIENTS, MAX_PRIMITIVE_POINTS, MAX_STOPS, MAX_TILING_POINTS, MAX_TILING_PRIMITIVES, MAX_TILINGS, Stop, Tiling, TilingPrimitive, }
 lib.rs: pub use frame::{MAX_STREAMS, Opened, SkipReason, Skipped, Stream, encode_streams, read_streams}
+lib.rs: pub use source_revision::{ MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND, SourceRevision, SourceRevisionError, decode_source_revision, encode_source_revision, }
 lib.rs: pub use link::{EntityLink, EntityLinkStream, MAX_LINK_DESCRIPTION, MAX_LINKS, MAX_URI}
 lib.rs: pub use paint::{ ItemKind, MAX_PAINT_ITEMS, MAX_PAINT_RUNS, MAX_STROKE_ASSIGNMENTS, MAX_STROKE_COLOURS, PaintOrderStream, PaintRun, StrokePaintStream, }
 lib.rs: pub use payloads::{ Fill, HatchRecord, HatchStream, LAYER_FROZEN, LAYER_LOCKED, LAYER_OFF, LayerStream, LineStyleDef, LineStyleStream, MAX_BOUNDARY, MAX_DASHES, MAX_HANDLE, MAX_NAME, MAX_RECORDS, MAX_TABLE, MAX_TEXT, ProvenanceRecord, ProvenanceStream, ReservedStream, StrokeWidth, TextRecord, TextStream, }
@@ -487,3 +488,26 @@ semantic.rs: SemanticClassStream::into_stream(&self, registry: &Registry) -> Res
 semantic.rs: SemanticClassStream::entities_of(&self, class: ElementClass) -> Vec<EntityId>
 semantic.rs: SemanticClassStream::regions_of(&self, kind: RegionKind) -> Vec<&RegionRecord>
 semantic.rs: SemanticClassStream::validate(&self, geometry: &dyn EntityGeometry, tolerance: f64) -> Result<(), RegionError>
+source_revision.rs: pub const SOURCE_REVISION_CAPABILITY: CapabilityId
+source_revision.rs: pub const SOURCE_REVISION_KIND: u16
+source_revision.rs: pub const MAX_SOURCE_REVISION_BYTES: u32
+source_revision.rs: pub const MAX_SOURCE_LABEL: usize
+source_revision.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct SourceRevision
+source_revision.rs: SourceRevision.source_digest: [u8; 32]
+source_revision.rs: SourceRevision.source_length: u64
+source_revision.rs: SourceRevision.producer_params: [u8; 32]
+source_revision.rs: SourceRevision.source_kind: u16
+source_revision.rs: SourceRevision.label: String
+source_revision.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum SourceRevisionError
+source_revision.rs: SourceRevisionError::TooLarge { declared: u64 }
+source_revision.rs: SourceRevisionError::Truncated
+source_revision.rs: SourceRevisionError::UnknownVersion { version: u16 }
+source_revision.rs: SourceRevisionError::LabelTooLong
+source_revision.rs: SourceRevisionError::LabelNotUtf8
+source_revision.rs: SourceRevisionError::Trailing
+source_revision.rs: SourceRevisionError::Directory
+source_revision.rs: SourceRevisionError::rule(&self) -> &'static str
+source_revision.rs: impl fmt::Display for SourceRevisionError
+source_revision.rs: impl std::error::Error for SourceRevisionError {}
+source_revision.rs: pub fn encode_source_revision(r: &SourceRevision) -> Result<Vec<u8>, SourceRevisionError>
+source_revision.rs: pub fn decode_source_revision(bytes: &[u8]) -> Result<SourceRevision, SourceRevisionError>

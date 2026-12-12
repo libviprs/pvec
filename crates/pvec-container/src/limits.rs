@@ -17,7 +17,7 @@
 //! from [`LIMIT_TABLE`] and the two presets.
 
 use core::fmt;
-use pvec_components::{MAX_CALIBRATION_BYTES, MAX_RASTERS};
+use pvec_components::{MAX_CALIBRATION_BYTES, MAX_RASTERS, MAX_SOURCE_REVISION_BYTES};
 use pvec_numeric::{MAX_CONTROL_POINTS, MAX_ENTITIES, MAX_KNOTS, MAX_NESTING_DEPTH};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -60,11 +60,13 @@ pub enum LimitKind {
     PlanDecodedBytes,
     /// The calibration block (kind 11) is stored as, or decodes to, more bytes than the ceiling (ADR 0019).
     CalibrationBytes,
+    /// The source revision block (kind 12) is stored as, or decodes to, more bytes than the ceiling (issue 346).
+    SourceRevisionBytes,
 }
 
 impl LimitKind {
     /// Every limit, in rule order.
-    pub const ALL: [LimitKind; 17] = [
+    pub const ALL: [LimitKind; 18] = [
         LimitKind::ExpansionRatio,
         LimitKind::BlockBytes,
         LimitKind::AllocationBudget,
@@ -82,6 +84,7 @@ impl LimitKind {
         LimitKind::TileBytes,
         LimitKind::PlanDecodedBytes,
         LimitKind::CalibrationBytes,
+        LimitKind::SourceRevisionBytes,
     ];
 
     /// The rule identifier of `docs/SECURITY_LIMITS.md`.
@@ -104,6 +107,7 @@ impl LimitKind {
             LimitKind::TileBytes => "LIMIT-15",
             LimitKind::PlanDecodedBytes => "LIMIT-16",
             LimitKind::CalibrationBytes => "LIMIT-17",
+            LimitKind::SourceRevisionBytes => "LIMIT-18",
         }
     }
 
@@ -127,6 +131,7 @@ impl LimitKind {
             LimitKind::TileBytes => "max_tile_bytes",
             LimitKind::PlanDecodedBytes => "max_plan_decoded_bytes",
             LimitKind::CalibrationBytes => "max_calibration_bytes",
+            LimitKind::SourceRevisionBytes => "max_source_revision_bytes",
         }
     }
 }
@@ -234,6 +239,8 @@ pub struct Limits {
     pub max_plan_decoded_bytes: u64,
     /// The most bytes the calibration block may be stored as or decode to (ADR 0019).
     pub max_calibration_bytes: u32,
+    /// The most bytes the source revision block may be stored as or decode to (issue 346).
+    pub max_source_revision_bytes: u32,
 }
 
 impl Limits {
@@ -255,6 +262,7 @@ impl Limits {
         max_tile_bytes: 1 << 16,
         max_plan_decoded_bytes: 1 << 28,
         max_calibration_bytes: MAX_CALIBRATION_BYTES,
+        max_source_revision_bytes: MAX_SOURCE_REVISION_BYTES,
     };
 
     /// The stricter preset for a browser tab, where memory is a few hundred megabytes and a hostile file
@@ -276,6 +284,7 @@ impl Limits {
         max_tile_bytes: 1 << 16,
         max_plan_decoded_bytes: 1 << 28,
         max_calibration_bytes: MAX_CALIBRATION_BYTES,
+        max_source_revision_bytes: MAX_SOURCE_REVISION_BYTES,
     };
 
     /// The value of one limit, widened.
@@ -298,6 +307,7 @@ impl Limits {
             LimitKind::TileBytes => u64::from(self.max_tile_bytes),
             LimitKind::PlanDecodedBytes => self.max_plan_decoded_bytes,
             LimitKind::CalibrationBytes => u64::from(self.max_calibration_bytes),
+            LimitKind::SourceRevisionBytes => u64::from(self.max_source_revision_bytes),
         }
     }
 
@@ -429,6 +439,11 @@ pub const LIMIT_TABLE: &[LimitRow] = &[
         kind: LimitKind::CalibrationBytes,
         rationale: "ADR 0019: the calibration block is read at open, so it gets a ceiling far below LIMIT-02. 64 KiB is above the 49,894 bytes of the largest block the CAL rules allow (1,024 control points, a 16 KiB definition and the longest strings), so it never refuses a valid block; it is a field so a host can lower it.",
         enforced: "the reader, from the kind 11 directory entry's stored and decoded lengths, before the block is fetched; `decode_calibration` holds its input to the constant too",
+    },
+    LimitRow {
+        kind: LimitKind::SourceRevisionBytes,
+        rationale: "Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it.",
+        enforced: "the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too",
     },
 ];
 

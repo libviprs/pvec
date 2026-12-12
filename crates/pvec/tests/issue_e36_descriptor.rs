@@ -9,7 +9,7 @@ use pvec::unstable::{
     Provenance,
 };
 use pvec::{Bounds2, CapabilityId, Curve, EntityId, Manifest, PvecReader, PvecWriter};
-use pvec_geometry::{Circle, Point2, Polyline, Vector2};
+use pvec_geometry::{Circle, Placement2, Point2, Polyline, Vector2};
 
 fn manifest() -> Manifest {
     Manifest {
@@ -45,7 +45,8 @@ fn write(revision: Option<&SourceRevision>, circle: bool, indexed: bool) -> Vec<
         w.push(EntityId::new(i).unwrap(), &Curve::Polyline(line)).unwrap();
     }
     if circle {
-        let c = Circle::new(Point2 { x: 20.0, y: 20.0 }, Vector2::new(1.0, 0.0), 4.0).unwrap();
+        let frame = Placement2::from_stored(Point2 { x: 20.0, y: 20.0 }, Vector2::new(1.0, 0.0)).unwrap();
+        let c = Circle::new(frame, 4.0).unwrap();
         w.push(EntityId::new(6).unwrap(), &Curve::Circle(c)).unwrap();
     }
     if let Some(r) = revision {
