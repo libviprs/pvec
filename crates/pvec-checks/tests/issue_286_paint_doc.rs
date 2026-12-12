@@ -10,10 +10,10 @@ fn read(rel: &str) -> String {
 }
 
 #[test]
-fn the_format_version_is_1_4_0_and_the_snapshot_says_so() {
-    assert_eq!(FORMAT_VERSION, Version::new(1, 4, 0));
-    assert!(read("docs/capabilities.toml").contains("format_version = \"1.4.0\""));
-    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.4.0 today"));
+fn the_format_version_is_1_5_0_and_the_snapshot_says_so() {
+    assert_eq!(FORMAT_VERSION, Version::new(1, 5, 0));
+    assert!(read("docs/capabilities.toml").contains("format_version = \"1.5.0\""));
+    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.5.0 today"));
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn p2_the_registry_docs_and_matrix_know_capability_25() {
 #[test]
 fn p2_the_thirteenth_fuzz_target_is_named_in_the_docs_and_the_script() {
     let doc = read("docs/FUZZING.md");
-    assert!(doc.contains("The fourteen targets") && doc.contains("`fuzz_fill_paint` is the thirteenth"));
+    assert!(doc.contains("The fifteen targets") && doc.contains("`fuzz_fill_paint` is the thirteenth"));
     assert!(read("tools/fuzz.sh").contains("fuzz_fill_paint"));
     assert!(repo_root().join("fuzz/fuzz_targets/fuzz_fill_paint.rs").is_file());
 }

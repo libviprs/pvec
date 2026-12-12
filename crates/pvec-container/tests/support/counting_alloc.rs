@@ -15,7 +15,12 @@ use std::cell::Cell;
 
 thread_local! {
     static BYTES: Cell<usize> = const { Cell::new(0) };
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+    static BIG: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
+
+/// An allocation of at least this many bytes is a buffer, not bookkeeping, for [`big`].
+pub const BIG_BYTES: usize = 1024;
 
 /// The allocator.
 pub struct Counting;
@@ -23,6 +28,20 @@ pub struct Counting;
 fn add(n: usize) {
     // `try_with`: the counter is being torn down on a thread that is exiting.
     let _ = BYTES.try_with(|c| c.set(c.get().saturating_add(n)));
+    let _ = CALLS.try_with(|c| c.set(c.get() + 1));
+    if n >= BIG_BYTES {
+        let _ = BIG.try_with(|c| c.set((c.get().0 + 1, c.get().1.saturating_add(n))));
+    }
+}
+
+/// Allocation calls and bytes of at least [`BIG_BYTES`] so far on this thread.
+pub fn big() -> (usize, usize) {
+    BIG.with(Cell::get)
+}
+
+/// Allocation calls so far on this thread (reallocations included).
+pub fn calls() -> usize {
+    CALLS.with(Cell::get)
 }
 
 /// Bytes requested so far on this thread.

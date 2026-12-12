@@ -48,7 +48,7 @@ pub use crate::reader::LoadedEntity;
 pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use pvec_components::{
     Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance,
-    ScaleClaim,
+    ScaleClaim, SourceRevision,
 };
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::limits::Limits;
@@ -68,7 +68,8 @@ pub(crate) enum Op {
     Composite { id: EntityId, segments: Vec<EntityId>, bounds: Bounds2, closed: bool },
     Components(crate::components::Stream),
     Raster(RasterId, Vec<TileIn>),
-    Calibration(Calibration),
+    Calibration(Box<Calibration>),
+    SourceRevision(SourceRevision),
 }
 
 /// What an indexed writer remembers.
@@ -112,7 +113,9 @@ impl Indexing {
                     .iter()
                     .filter_map(|op| match op {
                         Op::Curve(id, _) | Op::Composite { id, .. } => Some(id.index() + 1),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => None,
+                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => {
+                            None
+                        }
                     })
                     .max()
                     .unwrap_or(0);
@@ -124,7 +127,9 @@ impl Indexing {
                         // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
                         // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
                         Op::Composite { id, .. } => plan.add_exact(*id),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => Ok(()),
+                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => {
+                            Ok(())
+                        }
                     }
                     .map_err(|e| write_error(e.rule()))?;
                 }
@@ -153,6 +158,7 @@ impl Indexing {
                 Op::Components(stream) => w.push_stream(stream),
                 Op::Raster(id, tiles) => w.push_raster_tiles(id, tiles),
                 Op::Calibration(c) => w.calibration(&c),
+                Op::SourceRevision(r) => w.source_revision(&r),
             }
             .map_err(refused)?;
         }
@@ -489,6 +495,10 @@ impl Spill {
     pub(crate) fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
         self.writer.calibration(calibration).map_err(finish_error)
     }
+
+    pub(crate) fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
+        self.writer.source_revision(revision).map_err(finish_error)
+    }
 }
 
 impl PvecWriter {
@@ -684,6 +694,21 @@ pub enum EffectiveScale {
 }
 
 impl PvecWriter {
+    /// Sets the source revision of the file (capability 29, issue 346): what it was compiled from, written as one
+    /// small block before the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
+    /// not at `finish`.
+    pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
+        pvec_components::encode_source_revision(revision).map_err(|e| write_error(e.rule()))?;
+        self.touched = true;
+        if let Some(spill) = &mut self.spill {
+            return spill.source_revision(revision);
+        }
+        if let Some(index) = &mut self.index {
+            index.log.push(Op::SourceRevision(revision.clone()));
+        }
+        self.inner.source_revision(revision).map_err(refused)
+    }
+
     /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written as the
     /// last block. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
@@ -693,13 +718,60 @@ impl PvecWriter {
             return spill.calibration(calibration);
         }
         if let Some(index) = &mut self.index {
-            index.log.push(Op::Calibration(calibration.clone()));
+            index.log.push(Op::Calibration(Box::new(calibration.clone())));
         }
         self.inner.calibration(calibration).map_err(refused)
     }
 }
 
+/// What a host keys a document by, read together at open (grouping: these seven are asked for at once, and
+/// `block_checksum` is the key of a block a host caches by content). Everything in it was in the file already, none of
+/// it is computed from the geometry.
+///
+/// XXH3 is not a security hash: `block_checksum` is for catching rot in a cache, and trust comes from
+/// `artifact_digest`, which covers the checksum table.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ArtifactDescriptor {
+    /// The SHA-256 over the header, the directory and the block checksums, when the file is sealed.
+    pub artifact_digest: Option<[u8; 32]>,
+    /// What the artifact was compiled from, when the file carries a record and this reader reads capability 29.
+    pub source: Option<SourceRevision>,
+    /// The container version of the file's header, major, minor and 0.
+    pub format: (u16, u16, u16),
+    /// The capabilities the file declares, in id order.
+    pub capabilities: Vec<CapabilityId>,
+    /// The declared capabilities this reader stepped over, in id order.
+    pub skipped: Vec<CapabilityId>,
+    /// Metres in one source unit (the manifest's unit, never the calibration's).
+    pub metres_per_unit: f64,
+    /// Whether the file carries a calibration this reader read.
+    pub calibrated: bool,
+}
+
 impl PvecReader {
+    /// The descriptor of the file. A source revision record the rules refuse (`SRC-NN` or `LIMIT-19`) is an error
+    /// with its rule, as a refused calibration is for `calibration`; the geometry does not depend on it.
+    pub fn descriptor(&self) -> Result<ArtifactDescriptor, PvecError> {
+        let header = self.inner.header();
+        Ok(ArtifactDescriptor {
+            artifact_digest: self.inner.manifest().artifact_digest,
+            source: self.inner.source_revision().map_err(|e| PvecError::Read { rule: e.rule() })?,
+            format: (header.major, header.minor, 0),
+            capabilities: self.manifest().capabilities.clone(),
+            skipped: self.skipped_effects().into_iter().map(|(id, _)| id).collect(),
+            metres_per_unit: self.manifest().metres_per_unit,
+            calibrated: matches!(self.inner.calibration(), Ok(Some(_))),
+        })
+    }
+
+    /// The stored checksum (XXH3-64) of block `block`, for a host that caches blocks by content. `None` when the file
+    /// has no checksum table or no such block. Each call is one eight byte range request, counted in the reader's
+    /// request statistics.
+    pub fn block_checksum(&self, block: u32) -> Option<u64> {
+        self.inner.block_checksum(block)
+    }
+
     /// The calibration of the file: `None` when it has none, or when this reader was configured without
     /// capability 22 (the open reports `Effect::Uncalibrated` then). A refused calibration is an error with its
     /// `CAL-NN` or `LIMIT-17` rule; the geometry does not depend on it.

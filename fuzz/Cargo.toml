@@ -109,6 +109,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "fuzz_source_revision"
+path = "fuzz_targets/fuzz_source_revision.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "fuzz_fill_paint"
 path = "fuzz_targets/fuzz_fill_paint.rs"
 test = false
