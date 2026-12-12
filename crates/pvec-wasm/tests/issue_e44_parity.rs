@@ -32,7 +32,7 @@ fn table(file: &str) -> BTreeMap<(String, usize), String> {
 
 #[test]
 fn issue_351_the_abi_stays_at_version_2() {
-    assert_eq!(pvec_wasm::wasm_abi_version(), 2);
+    assert_eq!(pvec_wasm::WASM_ABI_VERSION, 2);
 }
 
 #[test]
