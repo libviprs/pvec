@@ -325,8 +325,10 @@ impl<'a> CheckedView<'a> {
     }
 }
 
-/// Counters a reader keeps about itself.
+/// Counters a reader keeps about itself. New counters are added over time, so build one with
+/// `ReadStats::default()` and set the fields you need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReadStats {
     /// Range requests issued to the source.
     pub requests: u64,
@@ -338,6 +340,17 @@ pub struct ReadStats {
     pub cache_misses: u64,
     /// Cache entries dropped to make room.
     pub evictions: u64,
+    /// Bytes of decoded blocks as they were stored, once they reached the decoder.
+    pub stored_bytes: u64,
+    /// Bytes of those blocks after the codec (equal to `stored_bytes` for a block stored as it is).
+    pub decoded_bytes: u64,
+    /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
+    pub copied_source: u64,
+    /// Bytes copied after the codec ran, into the block's aligned storage (0 once #336 lands).
+    pub copied_decode: u64,
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression, one per aligned
+    /// block.
+    pub buffers: u64,
 }
 
 /// What a full validation found.
@@ -360,6 +373,11 @@ struct Counters {
     hits: AtomicU64,
     misses: AtomicU64,
     evictions: AtomicU64,
+    stored_bytes: AtomicU64,
+    decoded_bytes: AtomicU64,
+    copied_source: AtomicU64,
+    copied_decode: AtomicU64,
+    buffers: AtomicU64,
 }
 
 struct CacheEntry {
@@ -676,6 +694,12 @@ impl Shared {
         self.counters.bytes.fetch_add(u64::from(len), Ordering::Relaxed);
     }
 
+    /// A range the source handed back: every source copies (ADR 0016), into a buffer of its own.
+    fn note_copied(&self, bytes: &Bytes) {
+        self.counters.copied_source.fetch_add(bytes.as_slice().len() as u64, Ordering::Relaxed);
+        self.counters.buffers.fetch_add(1, Ordering::Relaxed);
+    }
+
     fn cached(&self, id: BlockId) -> Option<Arc<DecodedBlock>> {
         let hit = self.cache.lock().ok().and_then(|mut c| c.get(id));
         let counter = if hit.is_some() { &self.counters.hits } else { &self.counters.misses };
@@ -718,7 +742,13 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let block = Arc::new(self.core.decode(id, stored, decoded)?);
+        let (block, copied, buffers) = self.core.decode(id, stored, decoded)?;
+        let c = &self.counters;
+        c.stored_bytes.fetch_add(stored.len() as u64, Ordering::Relaxed);
+        c.decoded_bytes.fetch_add(block.as_bytes().len() as u64, Ordering::Relaxed);
+        c.copied_decode.fetch_add(copied, Ordering::Relaxed);
+        c.buffers.fetch_add(buffers, Ordering::Relaxed);
+        let block = Arc::new(block);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -734,6 +764,11 @@ impl Shared {
             cache_hits: c.hits.load(Ordering::Relaxed),
             cache_misses: c.misses.load(Ordering::Relaxed),
             evictions: c.evictions.load(Ordering::Relaxed),
+            stored_bytes: c.stored_bytes.load(Ordering::Relaxed),
+            decoded_bytes: c.decoded_bytes.load(Ordering::Relaxed),
+            copied_source: c.copied_source.load(Ordering::Relaxed),
+            copied_decode: c.copied_decode.load(Ordering::Relaxed),
+            buffers: c.buffers.load(Ordering::Relaxed),
         }
     }
 
@@ -870,7 +905,9 @@ impl<S: BlockSource> ContainerReader<S> {
 
     fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(BlockSource::read_range(&self.source, offset, len)?, len)
+        let bytes = checked(BlockSource::read_range(&self.source, offset, len)?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// One block, decoded and cached.
@@ -1142,7 +1179,9 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
 
     async fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)
+        let bytes = checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// As [`ContainerReader::read_block`].
