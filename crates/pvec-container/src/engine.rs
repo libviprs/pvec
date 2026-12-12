@@ -525,12 +525,16 @@ impl Core {
     /// The order is the point: the bytes are checked against their checksum first, so a corrupt block
     /// never reaches the decompressor, and the decompressor is given the declared length and stops there,
     /// so what comes out is never parsed before it is known to be the length the directory said.
+    ///
+    /// Next to the block it returns what it did to get it: the bytes it copied into aligned storage after
+    /// the codec ran, and the buffers it allocated (the decompressed vector, when a codec ran, and the
+    /// aligned storage). They are read off the buffers themselves, for `ReadStats`.
     pub fn decode(
         &self,
         id: BlockId,
         stored: &[u8],
         reservation: Reservation,
-    ) -> Result<DecodedBlock, ReadError> {
+    ) -> Result<(DecodedBlock, u64, u64), ReadError> {
         let entry = *self.check_readable(id)?;
         if stored.len() as u64 != u64::from(entry.stored_length) {
             return Err(ReadError::Source(crate::source::SourceError::Short {
@@ -550,16 +554,16 @@ impl Core {
             }
         }
         let codec = Codec::from_id(entry.codec).ok_or_else(internal)?;
-        let bytes = match codec {
-            Codec::None => AlignedBytes::from_bytes(stored),
+        let (bytes, copied, buffers) = match codec {
+            Codec::None => (AlignedBytes::from_bytes(stored), stored.len() as u64, 1),
             packed => {
                 let decoded = decompress(packed, stored, entry.uncompressed_length as usize)
                     .map_err(ReadError::Codec)?;
-                AlignedBytes::from_bytes(&decoded)
+                (AlignedBytes::from_bytes(&decoded), decoded.len() as u64, 2)
             }
         };
         precheck_counts(&entry, bytes.as_bytes(), &self.limits)?;
-        Ok(DecodedBlock::new(id, entry, bytes, reservation))
+        Ok((DecodedBlock::new(id, entry, bytes, reservation), copied, buffers))
     }
 
     /// The block of kind `kind` in cell `cell` with subtype `subtype`, by the canonical order of the directory

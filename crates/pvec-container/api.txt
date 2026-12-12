@@ -452,7 +452,7 @@ engine.rs: Core::range_of(&self, id: BlockId) -> Result<(u64, u32), ReadError>
 engine.rs: Core::slice_of<'a>(&self, id: BlockId, request_offset: u64, bytes: &'a [u8]) -> Result<&'a [u8], ReadError>
 engine.rs: Core::plan(&self, ids: &[BlockId], gap: u32, max: u32) -> Result<Vec<RangeRequest>, ReadError>
 engine.rs: Core::in_flight(&self, entry: &BlockEntry) -> u64
-engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation) -> Result<DecodedBlock, ReadError>
+engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation) -> Result<(DecodedBlock, u64, u64), ReadError>
 engine.rs: Core::raster_index_block(&self, raster: u32) -> Option<BlockId>
 engine.rs: Core::raster_chunk_block(&self, raster: u32, level: u32, chunk: u32) -> Option<BlockId>
 engine.rs: Core::raster_ids(&self) -> Vec<u32>
@@ -583,7 +583,8 @@ limits.rs: LimitKind::RasterTiles
 limits.rs: LimitKind::TileBytes
 limits.rs: LimitKind::PlanDecodedBytes
 limits.rs: LimitKind::CalibrationBytes
-limits.rs: LimitKind::const ALL: [LimitKind; 17]
+limits.rs: LimitKind::HostBudget
+limits.rs: LimitKind::const ALL: [LimitKind; 18]
 limits.rs: LimitKind::rule(self) -> &'static str
 limits.rs: LimitKind::field(self) -> &'static str
 limits.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct LimitExceeded
@@ -627,12 +628,22 @@ limits.rs: LimitRow.kind: LimitKind
 limits.rs: LimitRow.rationale: &'static str
 limits.rs: LimitRow.enforced: &'static str
 limits.rs: pub const LIMIT_TABLE: &[LimitRow]
+limits.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] #[non_exhaustive] pub enum ByteClass
+limits.rs: ByteClass::Encoded
+limits.rs: ByteClass::Decoded
+limits.rs: ByteClass::Output
+limits.rs: pub trait HostBudget: Send + Sync + fmt::Debug
+limits.rs: HostBudget::try_reserve(&self, class: ByteClass, bytes: u64) -> bool
+limits.rs: HostBudget::release(&self, class: ByteClass, bytes: u64)
 limits.rs: #[derive(Clone, Debug)] pub struct Accountant
 limits.rs: #[derive(Debug)] pub struct Reservation
 limits.rs: Reservation::bytes(&self) -> u64
 limits.rs: impl Drop for Reservation
 limits.rs: Accountant::new(limits: &Limits) -> Accountant
+limits.rs: Accountant::with_host(limits: &Limits, host: Arc<dyn HostBudget>) -> Accountant
+limits.rs: Accountant::check_budgets(&self, limits: &Limits) -> Result<(), LimitExceeded>
 limits.rs: Accountant::reserve(&self, bytes: u64) -> Result<Reservation, LimitExceeded>
+limits.rs: Accountant::reserve_as(&self, class: ByteClass, bytes: u64) -> Result<Reservation, LimitExceeded>
 limits.rs: Accountant::charge_work(&self, units: u64) -> Result<(), LimitExceeded>
 limits.rs: Accountant::live(&self) -> u64
 limits.rs: Accountant::peak(&self) -> u64
@@ -799,12 +810,17 @@ reader.rs: CheckedView<'a>::is_empty(&self) -> bool
 reader.rs: CheckedView<'a>::record(&self, index: usize) -> Option<AdvancedCurveRecord>
 reader.rs: CheckedView<'a>::curve(&self, index: usize) -> Result<CurveView<'a>, ReadError>
 reader.rs: CheckedView<'a>::as_view(&self) -> &AdvancedView<'a>
-reader.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub struct ReadStats
+reader.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] #[non_exhaustive] pub struct ReadStats
 reader.rs: ReadStats.requests: u64
 reader.rs: ReadStats.bytes: u64
 reader.rs: ReadStats.cache_hits: u64
 reader.rs: ReadStats.cache_misses: u64
 reader.rs: ReadStats.evictions: u64
+reader.rs: ReadStats.stored_bytes: u64
+reader.rs: ReadStats.decoded_bytes: u64
+reader.rs: ReadStats.copied_source: u64
+reader.rs: ReadStats.copied_decode: u64
+reader.rs: ReadStats.buffers: u64
 reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct Validated
 reader.rs: Validated.blocks: usize
 reader.rs: Validated.entities: u64
@@ -812,6 +828,7 @@ reader.rs: Validated.stream_capabilities: Vec<u32>
 reader.rs: Validated.skipped: Vec<BlockId>
 reader.rs: pub struct ContainerReader<S: BlockSource>
 reader.rs: ContainerReader<S>::open(source: S, config: ReaderConfig) -> Result<ContainerReader<S>, ReadError>
+reader.rs: ContainerReader<S>::open_with(source: S, config: ReaderConfig, acct: Accountant) -> Result<ContainerReader<S>, ReadError>
 reader.rs: ContainerReader<S>::read_block(&self, id: BlockId) -> Result<Arc<DecodedBlock>, ReadError>
 reader.rs: ContainerReader<S>::read_blocks(&self, ids: &[BlockId]) -> Result<Vec<Arc<DecodedBlock>>, ReadError>
 reader.rs: ContainerReader<S>::advanced_chunk_count(&self) -> Result<usize, ReadError>
@@ -830,6 +847,7 @@ reader.rs: ContainerReader<S>::validate_raster(&self, raster: u32) -> Result<(),
 reader.rs: ContainerReader<S>::validate(&self) -> Result<Validated, ReadError>
 reader.rs: pub struct AsyncContainerReader<S: AsyncBlockSource>
 reader.rs: AsyncContainerReader<S>::async fn open(source: S, config: ReaderConfig) -> Result<AsyncContainerReader<S>, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn open_with(source: S, config: ReaderConfig, acct: Accountant) -> Result<AsyncContainerReader<S>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn read_block(&self, id: BlockId) -> Result<Arc<DecodedBlock>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn read_blocks(&self, ids: &[BlockId]) -> Result<Vec<Arc<DecodedBlock>>, ReadError>
 reader.rs: AsyncContainerReader<S>::advanced_chunk_count(&self) -> Result<usize, ReadError>
