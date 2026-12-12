@@ -12,7 +12,7 @@ use pvec_components::{RASTER_CAPABILITY, encode_rasters};
 use pvec_container::Bounds;
 use pvec_container::source::MemorySource;
 use pvec_container::spill::{ExternalSorter, SpillError};
-use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, SpillWriter};
+use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, IdSummary, SpillWriter};
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
 use pvec_stream::{
     DirectoryBuilder, DirectoryError, EntityBox, Tier0Builder, Tier0Error, Tier0Outcome, Tier0Params,
@@ -66,12 +66,45 @@ fn read_error(rule: &'static str) -> PvecError {
 }
 
 impl Indexing {
+    /// The Tier 0 plan of every curve pushed, which refuses a bound that is not finite and above zero, a curve whose
+    /// preview cannot meet it, and ids that are repeated or leave a gap. Two callers: the layout of a drawing with
+    /// leaves, and the early return of one with none, which needs the same refusals and no blocks.
+    fn tier0_plan(&self, max_error: f64) -> Result<Tier0Plan, PvecError> {
+        let count = self
+            .log
+            .iter()
+            .filter_map(|op| match op {
+                Op::Curve(id, _) | Op::Composite { id, .. } => Some(id.index() + 1),
+                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let mut plan =
+            Tier0Builder::new(count, Tier0Params { max_error }).map_err(|e| write_error(e.rule()))?;
+        for op in &self.log {
+            match op {
+                Op::Curve(id, curve) => plan.add_curve(*id, curve),
+                // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
+                // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
+                Op::Composite { id, .. } => plan.add_exact(*id),
+                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => Ok(()),
+            }
+            .map_err(|e| write_error(e.rule()))?;
+        }
+        plan.finish().map_err(|e| write_error(e.rule()))
+    }
+
     /// Builds the directory over the boxes `first` derived, then writes the same pushes again with each hot
     /// entity in its leaf, the directory, and the Tier 0 block of every leaf when a bound was asked for.
     /// A file with no hot entity has nothing to index and is written as it is.
     pub(crate) fn lay_out(self, first: ContainerWriter) -> Result<Vec<u8>, PvecError> {
         let boxes = first.hot_boxes();
         if boxes.is_empty() {
+            // nothing to place and no Tier 0 block to write, but the bound and the ids are held to the same rules
+            // as in a drawing that has leaves (#369)
+            if let Some(max_error) = self.tier0_max_error {
+                self.tier0_plan(max_error)?;
+            }
             return first.finish().map_err(refused);
         }
         let entities = boxes
@@ -84,28 +117,7 @@ impl Indexing {
         let blocks = match self.tier0_max_error {
             None => Vec::new(),
             Some(max_error) => {
-                let count = self
-                    .log
-                    .iter()
-                    .filter_map(|op| match op {
-                        Op::Curve(id, _) | Op::Composite { id, .. } => Some(id.index() + 1),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => None,
-                    })
-                    .max()
-                    .unwrap_or(0);
-                let mut plan =
-                    Tier0Builder::new(count, Tier0Params { max_error }).map_err(|e| write_error(e.rule()))?;
-                for op in &self.log {
-                    match op {
-                        Op::Curve(id, curve) => plan.add_curve(*id, curve),
-                        // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
-                        // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
-                        Op::Composite { id, .. } => plan.add_exact(*id),
-                        Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => Ok(()),
-                    }
-                    .map_err(|e| write_error(e.rule()))?;
-                }
-                let plan = plan.finish().map_err(|e| write_error(e.rule()))?;
+                let plan = self.tier0_plan(max_error)?;
                 tier0_blocks(&plan, &entities, &built.cells).map_err(|e| write_error(e.rule()))?
             }
         };
@@ -530,6 +542,11 @@ impl Indexing {
         out: &mut dyn ByteSink,
     ) -> Result<u64, PvecError> {
         if w.hot_count() == 0 {
+            // no leaf and no Tier 0 block, but the bound and the ids are held to the rules a drawing with leaves has
+            if let Some(params) = tier0 {
+                let summary = w.id_summary().map_err(finish_error)?;
+                tier0_refusals(params, classify, summary.max.map_or(0, |m| m + 1), &summary)?;
+            }
             return w.finish_to(out).map_err(finish_error);
         }
         let build = |reason| directory_error(DirectoryError::Build { reason });
@@ -566,17 +583,7 @@ impl Indexing {
         let summary = w.id_summary().map_err(finish_error)?;
         let count = summary.max.map_or(0, |m| m + 1);
         if let Some(params) = tier0 {
-            Tier0Builder::new(count, params).map_err(tier0_error)?;
-            if let Some(e) = classify {
-                return Err(tier0_error(e));
-            }
-            let entity = |i: u32| EntityId::new(i).map_err(|_| tier0_error(Tier0Error::Limit));
-            if let Some(i) = summary.duplicate {
-                return Err(tier0_error(Tier0Error::Duplicate(entity(i)?)));
-            }
-            if let Some(i) = summary.first_gap {
-                return Err(tier0_error(Tier0Error::Gap(entity(i)?)));
-            }
+            tier0_refusals(params, classify, count, &summary)?;
         }
         // the second pass: the hot entities in the order the directory cuts them into cells
         let mut sorter = ExternalSorter::new(&store, budget);
@@ -615,6 +622,28 @@ impl Indexing {
         w.set_spatial_directory(built.nodes, bounds, built.bytes).map_err(refused)?;
         w.finish_to(out).map_err(finish_error)
     }
+}
+
+/// What a Tier 0 bound refuses before anything is built, in the order the in-memory writer reports it: the bound itself,
+/// the first curve that classified badly, then an id used twice and the first gap in the ids.
+fn tier0_refusals(
+    params: Tier0Params,
+    classify: Option<Tier0Error>,
+    count: u32,
+    summary: &IdSummary,
+) -> Result<(), PvecError> {
+    Tier0Builder::new(count, params).map_err(tier0_error)?;
+    if let Some(e) = classify {
+        return Err(tier0_error(e));
+    }
+    let entity = |i: u32| EntityId::new(i).map_err(|_| tier0_error(Tier0Error::Limit));
+    if let Some(i) = summary.duplicate {
+        return Err(tier0_error(Tier0Error::Duplicate(entity(i)?)));
+    }
+    if let Some(i) = summary.first_gap {
+        return Err(tier0_error(Tier0Error::Gap(entity(i)?)));
+    }
+    Ok(())
 }
 
 /// Puts the entities of one cell in their blocks and, when Tier 0 was asked for, writes the cell's Tier 0 block.
