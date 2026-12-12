@@ -106,7 +106,7 @@ impl Script<'_> {
     }
 }
 
-fn cfg() -> WriterConfig {
+fn cfg(bounds: Option<Bounds>) -> WriterConfig {
     WriterConfig {
         unit: LengthUnit::Millimetre,
         metadata: Metadata {
@@ -114,9 +114,17 @@ fn cfg() -> WriterConfig {
             producer_version: "0".to_string(),
             corpus_revision: None,
         },
-        bounds: None,
+        bounds,
         capabilities: Vec::new(),
     }
+}
+
+/// What the script has pushed that the writers took: the union of the entities' boxes, which is what a streaming
+/// writer seals as the artifact's bounds, and whether every entity passed the one-entity check (the `accepts` of
+/// the facade) with no composite pushed, which is when a refusal of a rule of an entity at the seal is a bug.
+struct Seen {
+    union: Option<Bounds>,
+    clean: bool,
 }
 
 /// Pushes one entity to both writers and says whether the in-memory writer took it. A rule the in-memory writer
@@ -125,6 +133,7 @@ fn push(
     mem: &mut ContainerWriter,
     spill: &mut SpillWriter,
     s: &mut Script<'_>,
+    seen: &mut Seen,
 ) -> Result<Option<&'static str>, FinishError> {
     let kind = s.byte() % 6;
     let id = EntityId::new(u32::from(s.byte() % 40)).expect("small");
@@ -145,6 +154,21 @@ fn push(
         periodic: false,
     };
     let (a, c) = ([x, y], [x + w, y + w]);
+    // a writer given only this entity: what a producer asks first, and what the push and the seal then must not refuse
+    let alone = || -> Option<Result<(), WriteError>> {
+        let mut one = ContainerWriter::new(cfg(None));
+        Some(match kind {
+            0 => one.push_line(meta, a, c),
+            1 => one.push_polyline(meta, &[a, c, [c[0] + 1.0, c[1]]]),
+            2 => one.push_circle_arc(meta, a, w, [0.0, 1.5]),
+            3 => one.push_ellipse_arc(meta, a, [w + 1.0, w], [0.0, 0.0, 3.0]),
+            4 => one.push_spline(meta, spec()),
+            _ => return None,
+        }
+        .and_then(|()| one.finish().map(drop)))
+    };
+    let alone = alone();
+    seen.clean &= alone.as_ref().is_some_and(Result::is_ok);
     let (m, r): (Result<(), WriteError>, Result<(), FinishError>) = match kind {
         0 => (mem.push_line(meta, a, c), spill.push_line(meta, a, c)),
         1 => (
@@ -162,8 +186,17 @@ fn push(
             (mem.push_composite(meta, &seg, None, false), spill.push_composite(meta, &seg, None, false))
         }
     };
+    if alone.as_ref().is_some_and(Result::is_ok) {
+        assert!(m.is_ok(), "a push refused an entity the one-entity check took: {m:?}");
+    }
     match (m, r) {
-        (Ok(()), Ok(())) => Ok(None),
+        (Ok(()), Ok(())) => {
+            seen.union = Some(seen.union.map_or(b, |u| Bounds {
+                min: [u.min[0].min(b.min[0]), u.min[1].min(b.min[1])],
+                max: [u.max[0].max(b.max[0]), u.max[1].max(b.max[1])],
+            }));
+            Ok(None)
+        }
         (Err(e), Err(FinishError::Write(g))) => {
             assert_eq!(e.rule(), g.rule(), "a push refused with another rule");
             Ok(Some(e.rule()))
@@ -174,8 +207,10 @@ fn push(
     }
 }
 
-/// The writer that keeps its pushes in files, against the writer that keeps them in memory.
-pub fn fuzz_spill_writer(data: &[u8]) -> String {
+/// One run of the script: the word for its outcome, the artifact when the spilled writer wrote one, and what it pushed.
+/// `bounds` is what both writers are given for the artifact's box: `None` makes them work it out from the entities.
+fn drive(data: &[u8], bounds: Option<Bounds>) -> (String, Option<Vec<u8>>, Seen) {
+    let mut seen = Seen { union: None, clean: true };
     let mut s = Script(data);
     let budget = [0usize, 1, 60, 500, 6000, 1 << 20][usize::from(s.byte() % 6)];
     let fail_at = match s.byte() {
@@ -188,20 +223,22 @@ pub fn fuzz_spill_writer(data: &[u8]) -> String {
     };
     let store =
         std::sync::Arc::new(MemStore { files: Mutex::new(Vec::new()), calls: AtomicUsize::new(0), fail_at });
-    let mut mem = ContainerWriter::new(cfg());
-    let Ok(mut spill) = SpillWriter::new(cfg(), store.clone(), budget) else { return "spill".to_string() };
+    let mut mem = ContainerWriter::new(cfg(bounds));
+    let Ok(mut spill) = SpillWriter::new(cfg(bounds), store.clone(), budget) else {
+        return ("spill".to_string(), None, seen);
+    };
     let mut refused = None;
     let mut pushes = 0;
     while s.more() && pushes < 24 {
         pushes += 1;
-        match push(&mut mem, &mut spill, &mut s) {
+        match push(&mut mem, &mut spill, &mut s, &mut seen) {
             Ok(None) => {}
             Ok(Some(rule)) => {
                 // the in-memory writer did not take it and the spill writer did not either; stop here
                 refused = Some(rule);
                 break;
             }
-            Err(_) => return "spill".to_string(),
+            Err(_) => return ("spill".to_string(), None, seen),
         }
     }
     let expect = mem.finish();
@@ -233,5 +270,22 @@ pub fn fuzz_spill_writer(data: &[u8]) -> String {
     };
     // the files are the store's, and a finished or failed writer has let go of them all
     let _ = refused;
+    let artifact = got.ok().map(|_| sink.bytes);
+    (word, artifact, seen)
+}
+
+/// The writer that keeps its pushes in files, against the writer that keeps them in memory, and the streaming entry:
+/// the same pushes with no bounds given give the bytes they give with the union of the entities as the bounds, and an
+/// entity that a writer given only that entity takes is never refused for a rule of the entity by the push or the seal.
+pub fn fuzz_spill_writer(data: &[u8]) -> String {
+    let (word, artifact, seen) = drive(data, None);
+    if let (Some(bytes), Some(union)) = (&artifact, seen.union) {
+        let (again, same, _) = drive(data, Some(union));
+        assert_eq!(again, "ok", "true bounds refused what the streaming writer took");
+        assert!(same.as_ref() == Some(bytes), "the bounds worked out at the seal are not the true bounds");
+    }
+    if seen.clean && ["WRT-06", "WRT-08", "WRT-09", "WRT-10"].contains(&word.as_str()) {
+        panic!("{word}: a rule of an entity refused at the seal after the one-entity check took every entity");
+    }
     word
 }
