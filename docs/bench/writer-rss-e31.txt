@@ -1,0 +1,22 @@
+# pvec#343 (E3.1): writer_memory spill streaming, release, MERCURY aarch64, 512 MiB container, job pvec-e31-writer-rss
+# writer_memory spill streaming <n> 64 <root>; nothing held by the caller
+'linux-aarch64,mercury,512m,mode=spill
+shape=streaming
+entities=1000000
+budget_mib=64
+peak_before_finish_kib=14956
+peak_kib=82888
+artifact_bytes=3057936
+sha256=7254de896c50c566b74479efbae43f090c48914518a70301d0046a1d9fe26b09
+push_s=0.3
+finish_s=2.6'
+'linux-aarch64,mercury,512m,mode=spill
+shape=streaming
+entities=4000000
+budget_mib=64
+peak_before_finish_kib=14976
+peak_kib=82944
+artifact_bytes=12451200
+sha256=9148cf69a35e167502e1f46131d2c41eea92de4b064e8d397df41543f4d6e031
+push_s=0.9
+finish_s=11.3'
