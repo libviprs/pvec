@@ -5,7 +5,8 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn bench_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench")
@@ -87,10 +88,37 @@ fn the_adopt_table_comes_first_so_a_regenerated_spread_table_cannot_replace_it()
         assert!(a < s, "[adopt] must come before [spread]");
     }
     assert_eq!(text.matches("[adopt]").count(), 1);
-    assert!(
-        fs::read_to_string(bench_dir().join("../../tools/aa-rules.sh"))
-            .expect("aa-rules.sh")
-            .contains("[adopt]"),
-        "tools/aa-rules.sh must keep the [adopt] table when it rewrites rules.toml"
-    );
+}
+
+/// Runs `tools/rules-keep.sh OLD NEW`, the step `tools/aa-rules.sh` ends with, and returns the file it prints.
+fn keep(old: &Path, new: &Path) -> String {
+    let script = bench_dir().join("../../tools/rules-keep.sh");
+    let out = Command::new("sh").arg(&script).arg(old).arg(new).output().unwrap_or_else(|e| panic!("{}: {e}", script.display()));
+    assert!(out.status.success(), "rules-keep.sh failed: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).expect("utf8")
+}
+
+#[test]
+fn regenerating_the_rules_keeps_adopt_and_does_not_stack_the_marker() {
+    let dir = std::env::temp_dir().join(format!("pvec-e15-keep-{}", std::process::id()));
+    fs::create_dir_all(&dir).expect("scratch dir");
+    let (old, new) = (dir.join("rules.toml"), dir.join("generated.toml"));
+    let marker = "# written by `harness aa-rules` from two runs of one commit";
+    fs::write(&new, format!("{marker}\n[spread]\n\"m\" = 0.1000\n")).expect("generated");
+    fs::copy(bench_dir().join("rules.toml"), &old).expect("the committed rules.toml");
+    let adopt = table(&rules(), "adopt");
+    let mut last = String::new();
+    for round in 1..=3 {
+        last = keep(&old, &new);
+        fs::write(&old, &last).expect("rewrite");
+        assert_eq!(last.matches(marker).count(), 1, "round {round}: the marker is stacked:\n{last}");
+        assert_eq!(last.matches("[adopt]").count(), 1, "round {round}");
+        assert_eq!(last.matches("[spread]").count(), 1, "round {round}");
+        assert_eq!(table(&last, "adopt"), adopt, "round {round}: [adopt] changed");
+        assert_eq!(table(&last, "spread"), [("m".to_string(), "0.1000".to_string())], "round {round}");
+    }
+    assert_eq!(keep(&old, &new), last, "a regeneration of a regenerated file is the same file");
+    fs::remove_file(&old).expect("remove old");
+    assert_eq!(keep(&old, &new), fs::read_to_string(&new).expect("generated"), "no rules.toml yet: the generated text alone");
+    fs::remove_dir_all(&dir).expect("remove scratch");
 }
