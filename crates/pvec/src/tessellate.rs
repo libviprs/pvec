@@ -322,17 +322,13 @@ fn run(
         (i >= d && i < cps.len() && b <= knots[i + 1]).then_some(i)
     };
     // The Bezier control points over `a` to `b` in a slot of their own, and its number.
-    let bezier = |ctrl: &mut Vec<[f64; 3]>,
-                  free: &mut Vec<usize>,
-                  row: &mut Vec<[f64; 3]>,
-                  i: usize,
-                  a: f64,
-                  b: f64| {
+    type Pts = Vec<[f64; 3]>;
+    let bezier = |cs: &mut Pts, fr: &mut Vec<usize>, rw: &mut Pts, i: usize, a: f64, b: f64| {
         let (d, cps, knots, ws) = spline?;
-        let slot = take_slot(ctrl, free, stride);
+        let slot = take_slot(cs, fr, stride);
         for j in 0..=d {
-            row.clear();
-            row.extend((i - d..=i).map(|k| {
+            rw.clear();
+            rw.extend((i - d..=i).map(|k| {
                 let w = ws.map_or(1.0, |w| w[k]);
                 [w * cps[k].x, w * cps[k].y, w]
             }));
@@ -340,13 +336,13 @@ fn run(
                 let x = if r <= d - j { a } else { b };
                 for k in (i - d + r..=i).rev() {
                     let t = (x - knots[k]) / (knots[k + d + 1 - r] - knots[k]);
-                    let (p, q) = (row[k - 1 - (i - d)], row[k - (i - d)]);
-                    row[k - (i - d)] = [0, 1, 2].map(|m| (1.0 - t) * p[m] + t * q[m]);
+                    let (p, q) = (rw[k - 1 - (i - d)], rw[k - (i - d)]);
+                    rw[k - (i - d)] = [0, 1, 2].map(|m| (1.0 - t) * p[m] + t * q[m]);
                 }
             }
-            ctrl[slot * stride + j] = row[d];
+            cs[slot * stride + j] = rw[d];
         }
-        row.clear();
+        rw.clear();
         Some(slot)
     };
     // The farthest a set of points that enclose the curve over a span is from its chord, on screen in device pixels and

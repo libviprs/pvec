@@ -41,6 +41,10 @@ harness = false
 name = "vs_step"
 harness = false
 
+[[bench]]
+name = "tess_spline"
+harness = false
+
 [dev-dependencies]
 pvec-facade = { path = "../pvec" }
 
