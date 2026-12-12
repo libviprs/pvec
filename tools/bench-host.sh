@@ -34,7 +34,8 @@ bh_pins() { # the pins that the host side knows; the container adds the compiler
     PVEC_PIN_FEATURES=${BH_FEATURES:-default}
     PVEC_PIN_CORPUS_DIGEST=$(shasum -a 256 "$root/crates/pvec-bench/benches/corpus/corpus.lock.json" | cut -c1-16)
     PVEC_PIN_CPU=${cpu:-unknown}
-    PVEC_PIN_RUSTC=\$(rustc --version | tr ' ,' '_;') PVEC_PIN_KERNEL=\$(uname -sr | tr ' ,' '_;');"
+    PVEC_PIN_RUSTC=\$(rustc --version | tr ' ,' '_;') PVEC_PIN_KERNEL=\$(uname -sr | tr ' ,' '_;')
+    export PVEC_PIN_COMMIT PVEC_PIN_LOCK_HASH PVEC_PIN_FEATURES PVEC_PIN_CORPUS_DIGEST PVEC_PIN_CPU PVEC_PIN_RUSTC PVEC_PIN_KERNEL"
 }
 
 host_push() { # host_push ROOT
