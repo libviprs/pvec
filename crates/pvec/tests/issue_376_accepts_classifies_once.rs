@@ -15,14 +15,22 @@ fn p(x: f64, y: f64) -> Point2 {
 
 fn spline(x0: f64) -> Curve {
     Curve::BSpline(
-        BSpline::new(2, vec![p(x0, 0.0), p(x0 + 30.0, 40.0), p(x0 + 60.0, 0.0)], vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
-            .unwrap(),
+        BSpline::new(
+            2,
+            vec![p(x0, 0.0), p(x0 + 30.0, 40.0), p(x0 + 60.0, 0.0)],
+            vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+        )
+        .unwrap(),
     )
 }
 
 fn scratch() -> PathBuf {
     static N: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!("pvec-376-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let dir = std::env::temp_dir().join(format!(
+        "pvec-376-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

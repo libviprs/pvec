@@ -472,6 +472,7 @@ tiers.rs: Tier0Outcome::Exact
 tiers.rs: Tier0Outcome::Preview(Preview)
 tiers.rs: Tier0Outcome::Infeasible(InfeasibleReason)
 tiers.rs: pub fn tier0_outcome(id: EntityId, curve: &Curve, params: &Tier0Params) -> Result<Tier0Outcome, Tier0Error>
+tiers.rs: pub fn classifications() -> u64
 tiers.rs: Tier0Outcome::to_bytes(&self) -> Vec<u8>
 tiers.rs: Tier0Outcome::from_bytes(id: EntityId, bytes: &[u8]) -> Result<Tier0Outcome, Tier0Error>
 tiers.rs: pub fn is_cheap_exact(curve: &Curve) -> bool

@@ -241,10 +241,21 @@ impl PvecWriter {
         let mut lone =
             ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
         lone.push_curve(first, 0, 0, curve).map_err(refused)?;
-        if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
-            tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;
+        let outcome = match self.index.as_ref().and_then(|i| i.tier0_max_error) {
+            Some(max_error) => {
+                Some(tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?)
+            }
+            None => None,
+        };
+        lone.finish().map(drop).map_err(refused)?;
+        // A writer that classifies as it takes a push keeps the answer for the push that follows (#376), so the
+        // curve is classified once. The outcome bytes carry no id, so the id the push gives does not matter.
+        if let (Some(outcome), Some(spill)) = (outcome, &self.spill)
+            && let Ok(mut held) = spill.accepted.lock()
+        {
+            *held = Some((curve.clone(), outcome.to_bytes()));
         }
-        lone.finish().map(drop).map_err(refused)
+        Ok(())
     }
 }
 
@@ -509,12 +520,18 @@ pub(crate) struct Spill {
     /// The first error that classifying a pushed curve for Tier 0 gave, which `finish_to` reports where the
     /// in-memory writer reports it.
     classify: Option<Tier0Error>,
+    /// The curve `accepts` last passed with the outcome it classified (as `Tier0Outcome::to_bytes`), for the next push.
+    accepted: std::sync::Mutex<Option<(Curve, Vec<u8>)>>,
 }
 
 impl Spill {
     pub(crate) fn push(&mut self, id: EntityId, curve: &Curve) -> Result<(), PvecError> {
-        let Spill { writer, tier0, classify } = self;
+        let Spill { writer, tier0, classify, accepted } = self;
+        // the answer `accepts` kept serves the one push of that curve and no other
+        let held = accepted.get_mut().ok().and_then(|h| h.take()).filter(|(c, _)| c == curve);
+        let mut held = held.map(|(_, bytes)| bytes);
         let mut tag = || match tier0 {
+            Some(_) if held.is_some() => held.take().unwrap_or_default(),
             Some(params) => match tier0_outcome(id, curve, params) {
                 Ok(outcome) => outcome.to_bytes(),
                 Err(e) => {
@@ -578,7 +595,8 @@ impl PvecWriter {
             .map_err(|e| spill_error("spill", e))?;
         let tier0 =
             self.index.as_ref().and_then(|i| i.tier0_max_error).map(|max_error| Tier0Params { max_error });
-        self.spill = Some(Box::new(Spill { writer, tier0, classify: None }));
+        self.spill =
+            Some(Box::new(Spill { writer, tier0, classify: None, accepted: std::sync::Mutex::new(None) }));
         Ok(self)
     }
 
@@ -597,7 +615,7 @@ impl PvecWriter {
             return Ok(bytes.len() as u64);
         }
         let Some(spill) = self.spill else { unreachable!("checked above") };
-        let Spill { writer, tier0, classify } = *spill;
+        let Spill { writer, tier0, classify, .. } = *spill;
         let mut sink = IoSink(out);
         let written = match self.index {
             None => writer.finish_to(&mut sink).map_err(finish_error),
