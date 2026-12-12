@@ -39,7 +39,8 @@ fn issue_e31_an_accepts_call_makes_a_small_fixed_number_of_allocations() {
         Curve::Polyline(Polyline::new(pts).unwrap())
     };
     let circle = Curve::Circle(
-        Circle::new(Placement2::new(Point2 { x: 5.0, y: 5.0 }, Vector2::new(0.6, 0.8)).unwrap(), 3.0).unwrap(),
+        Circle::new(Placement2::new(Point2 { x: 5.0, y: 5.0 }, Vector2::new(0.6, 0.8)).unwrap(), 3.0)
+            .unwrap(),
     );
     let (short, long) = (line(2), line(2000));
     // warm up anything that allocates once
@@ -49,10 +50,12 @@ fn issue_e31_an_accepts_call_makes_a_small_fixed_number_of_allocations() {
     let n_short = bytes(|| w.accepts(&short).unwrap());
     let n_long = bytes(|| w.accepts(&long).unwrap());
     let n_circle = bytes(|| w.accepts(&circle).unwrap());
-    eprintln!("bytes requested per accepts: short polyline {n_short}, 2000-vertex polyline {n_long}, circle {n_circle}");
+    eprintln!(
+        "bytes requested per accepts: short polyline {n_short}, 2000-vertex polyline {n_long}, circle {n_circle}"
+    );
     assert!(n_short <= BOUND && n_circle <= BOUND, "{n_short} {n_circle}");
-    // the vertices are copied a few times (the writer's own box, the block, its columns), 16 bytes each, and a vector that
-    // grows counts every reallocation, so the allowance is tens of copies and not a handful
+    // the vertices are copied a few times (the writer's own box, the block, its columns), 16 bytes each, and a
+    // vector that grows counts every reallocation, so the allowance is tens of copies and not a handful
     assert!(n_long <= n_short + 2000 * 16 * COPIES, "{n_short} against {n_long}");
     let _ = std::fs::remove_dir_all(&dir);
 }

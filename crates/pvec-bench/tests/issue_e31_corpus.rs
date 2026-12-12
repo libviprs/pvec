@@ -178,7 +178,7 @@ fn issue_e31_the_gold_fixtures_stream_to_the_bytes_new_indexed_gives_for_three_b
 }
 
 #[test]
-fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_entries_and_the_gold_fixtures() {
+fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_and_the_gold_fixtures() {
     for name in SMALL {
         agree(name, &pvec_bench::build(name).unwrap(), usize::MAX);
     }
@@ -192,11 +192,16 @@ fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_e
 
 #[test]
 #[ignore = "up to a million entities: run in release"]
-fn issue_e31_the_big_corpus_entries_stream_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    for name in BIG {
-        let artifact = pvec_bench::build(name).unwrap();
-        check(name, &artifact, &BIG_BUDGETS);
+fn issue_e31_the_hundred_thousand_entries_stream_to_the_bytes_new_indexed_gives_for_three_budgets() {
+    for name in ["architectural-1e5", "spline-heavy-1e5", "mep-1e5"] {
+        check(name, &pvec_bench::build(name).unwrap(), &BIG_BUDGETS);
     }
+}
+
+#[test]
+#[ignore = "a million entities: run in release"]
+fn issue_e31_the_million_entity_entry_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
+    check("architectural-1e6", &pvec_bench::build("architectural-1e6").unwrap(), &BIG_BUDGETS);
 }
 
 #[test]

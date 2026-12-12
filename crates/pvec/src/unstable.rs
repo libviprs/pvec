@@ -10,11 +10,11 @@ use crate::{Bounds2, CapabilityId, Curve, EntityId, PvecError, PvecReader, PvecW
 use pvec_capabilities::{Registry, Version};
 use pvec_components::{RASTER_CAPABILITY, encode_rasters};
 use pvec_container::Bounds;
+use pvec_container::compress::CodecPolicy;
+use pvec_container::integrity::Integrity;
 use pvec_container::source::MemorySource;
 use pvec_container::spill::{ExternalSorter, SpillError};
 use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, SpillWriter};
-use pvec_container::compress::CodecPolicy;
-use pvec_container::integrity::Integrity;
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig, WriterOptions};
 use pvec_stream::{
     DirectoryBuilder, DirectoryError, EntityBox, Tier0Builder, Tier0Error, Tier0Outcome, Tier0Params,
@@ -201,7 +201,8 @@ impl PvecWriter {
     pub fn accepts(&self, curve: &Curve) -> Result<(), PvecError> {
         let first = EntityId::new(0).map_err(|_| write_error("WRT-07"))?;
         let options = WriterOptions { integrity: Integrity::None, codecs: CodecPolicy::NONE };
-        let mut lone = ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
+        let mut lone =
+            ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
         lone.push_curve(first, 0, 0, curve).map_err(refused)?;
         if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
             tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;
