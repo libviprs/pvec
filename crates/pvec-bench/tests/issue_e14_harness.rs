@@ -31,7 +31,7 @@ fn measure_drops_the_warm_ups_and_keeps_thirty() {
     assert_eq!(s.median, 20.5);
     assert_eq!(s.p95, 34.0);
     assert_eq!(s.p99, 35.0);
-    assert!((s.spread - 29.0 / 20.5).abs() < 1e-12);
+    assert!((s.spread - 29.0 / 20.5).abs() < 0.000_000_000_001);
 }
 
 #[test]
@@ -108,10 +108,10 @@ fn a_short_answer_costs_one_more_round_trip_and_the_rest_of_the_bytes() {
     let arm = Arm { name: "t", mbit_per_s: Some(8.0), rtt_ms: 100.0 };
     // 8 Mbit/s is 1,000,000 bytes/s. One request of 100,000 bytes: 0.1 s round trip, 0.1 s bytes.
     let plain = completions(&arm, 0.0, &[100_000]);
-    assert!((plain[0] - 0.2).abs() < 1e-9);
+    assert!((plain[0] - 0.2).abs() < 0.000_000_001);
     // asked short at once: 50,000 bytes arrive at 0.15 s, the re-ask waits 0.1 s and brings the rest by 0.30 s
     let short = completions_short(&arm, 0.0, &[100_000], 1);
-    assert!((short[0] - 0.30).abs() < 1e-9, "{short:?}");
+    assert!((short[0] - 0.30).abs() < 0.000_000_001, "{short:?}");
     // never short is the plain model
     let sizes = [10_000, 200_000, 3_000, 40_000, 5_000, 60_000, 7_000, 80_000];
     assert_eq!(completions_short(&arm, 0.25, &sizes, 0), completions(&arm, 0.25, &sizes));
