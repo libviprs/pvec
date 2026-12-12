@@ -18,6 +18,7 @@ use pvec_geometry::{
     BSpline, Bezier, Circle, Composite, Curve, Curve2d, Ellipse, Line, Placement2, Point2, Polyline,
     RationalBSpline, Side, Transform2, Trimmed, Vector2,
 };
+use pvec::{Tessellate, TessellationContext};
 use pvec_interchange::mvt::tessellate;
 use pvec_numeric::Policy;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -431,8 +432,8 @@ fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
     for kind in CURVES {
         let vs = variants(kind);
         for budget in BUDGETS {
-            let (mut segs, mut allocs, mut worst_px, mut n, mut failures, mut nanos) =
-                (0.0, 0.0f64, 0.0f64, 0.0, 0, 0.0);
+            let (mut segs, mut allocs, mut facade_allocs, mut worst_px, mut n, mut failures, mut nanos) =
+                (0.0, 0.0f64, 0.0f64, 0.0f64, 0.0, 0, 0.0);
             for c in &vs {
                 let px = c.bounds().map_or(1.0, |b| b.diagonal()) / 2000.0;
                 ALLOCS.store(0, Ordering::Relaxed);
@@ -440,6 +441,21 @@ fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
                 let r = tessellate(c, budget * px);
                 let dt = start.elapsed().as_nanos() as f64;
                 let a = ALLOCS.load(Ordering::Relaxed) as f64;
+                // the facade's Tessellate on the same curve and budget (E1.3): counts only, its time is not taken
+                let ctx = TessellationContext {
+                    source_to_map: Transform2::IDENTITY,
+                    map_to_screen: Transform2::scale(1.0 / px, 1.0 / px).expect("scale"),
+                    pixel_ratio: 1.0,
+                    max_screen_error_px: budget,
+                    max_world_error: f64::INFINITY,
+                    max_segments: 200_000,
+                };
+                ALLOCS.store(0, Ordering::Relaxed);
+                let facade = c.tessellate(&ctx);
+                if facade.is_ok() {
+                    facade_allocs = facade_allocs.max(ALLOCS.load(Ordering::Relaxed) as f64);
+                }
+                drop(facade);
                 match r {
                     Ok(t) => {
                         nanos += dt;
@@ -478,6 +494,13 @@ fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
                 "allocs_per_tess",
                 Some(allocs),
                 "the most allocation calls any one instance made, reallocations included",
+            );
+            out.row(
+                r,
+                Some(budget),
+                "facade_allocs_per_tess",
+                Some(facade_allocs),
+                "allocation calls of the facade's Tessellate::tessellate, the most any one instance made",
             );
             out.row(
                 r,

@@ -26,7 +26,7 @@ use crate::blocks::arena::ArenaError;
 use crate::blocks::hot::{HotBlockView, HotError};
 use crate::blocks::raster::{IndexError, RasterIndex, Tile};
 use crate::blocks::sniff::{TileRefusal, max_tile_bytes, sniff_tile};
-use crate::compress::CodecError;
+use crate::compress::{Codec, CodecError};
 use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
@@ -325,8 +325,10 @@ impl<'a> CheckedView<'a> {
     }
 }
 
-/// Counters a reader keeps about itself.
+/// Counters a reader keeps about itself. New counters are added over time, so build one with
+/// `ReadStats::default()` and set the fields you need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReadStats {
     /// Range requests issued to the source.
     pub requests: u64,
@@ -338,6 +340,17 @@ pub struct ReadStats {
     pub cache_misses: u64,
     /// Cache entries dropped to make room.
     pub evictions: u64,
+    /// Bytes of decoded blocks as they were stored, once they reached the decoder.
+    pub stored_bytes: u64,
+    /// Bytes of those blocks after the codec (equal to `stored_bytes` for a block stored as it is).
+    pub decoded_bytes: u64,
+    /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
+    pub copied_source: u64,
+    /// Bytes copied after the codec ran, into the block's aligned storage (0 once #336 lands).
+    pub copied_decode: u64,
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression, one per aligned
+    /// block.
+    pub buffers: u64,
 }
 
 /// What a full validation found.
@@ -360,6 +373,11 @@ struct Counters {
     hits: AtomicU64,
     misses: AtomicU64,
     evictions: AtomicU64,
+    stored_bytes: AtomicU64,
+    decoded_bytes: AtomicU64,
+    copied_source: AtomicU64,
+    copied_decode: AtomicU64,
+    buffers: AtomicU64,
 }
 
 struct CacheEntry {
@@ -674,6 +692,8 @@ impl Shared {
     fn note_request(&self, len: u32) {
         self.counters.requests.fetch_add(1, Ordering::Relaxed);
         self.counters.bytes.fetch_add(u64::from(len), Ordering::Relaxed);
+        self.counters.copied_source.fetch_add(u64::from(len), Ordering::Relaxed);
+        self.counters.buffers.fetch_add(1, Ordering::Relaxed);
     }
 
     fn cached(&self, id: BlockId) -> Option<Arc<DecodedBlock>> {
@@ -719,6 +739,14 @@ impl Shared {
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
         let block = Arc::new(self.core.decode(id, stored, decoded)?);
+        let entry = block.entry();
+        let c = &self.counters;
+        c.stored_bytes.fetch_add(u64::from(entry.stored_length), Ordering::Relaxed);
+        c.decoded_bytes.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
+        c.copied_decode.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
+        // the aligned storage, and the decompressed vector when a codec ran
+        let packed = u64::from(entry.codec != Codec::None.id());
+        c.buffers.fetch_add(1 + packed, Ordering::Relaxed);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -734,6 +762,11 @@ impl Shared {
             cache_hits: c.hits.load(Ordering::Relaxed),
             cache_misses: c.misses.load(Ordering::Relaxed),
             evictions: c.evictions.load(Ordering::Relaxed),
+            stored_bytes: c.stored_bytes.load(Ordering::Relaxed),
+            decoded_bytes: c.decoded_bytes.load(Ordering::Relaxed),
+            copied_source: c.copied_source.load(Ordering::Relaxed),
+            copied_decode: c.copied_decode.load(Ordering::Relaxed),
+            buffers: c.buffers.load(Ordering::Relaxed),
         }
     }
 

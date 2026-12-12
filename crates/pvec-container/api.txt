@@ -799,12 +799,17 @@ reader.rs: CheckedView<'a>::is_empty(&self) -> bool
 reader.rs: CheckedView<'a>::record(&self, index: usize) -> Option<AdvancedCurveRecord>
 reader.rs: CheckedView<'a>::curve(&self, index: usize) -> Result<CurveView<'a>, ReadError>
 reader.rs: CheckedView<'a>::as_view(&self) -> &AdvancedView<'a>
-reader.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub struct ReadStats
+reader.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] #[non_exhaustive] pub struct ReadStats
 reader.rs: ReadStats.requests: u64
 reader.rs: ReadStats.bytes: u64
 reader.rs: ReadStats.cache_hits: u64
 reader.rs: ReadStats.cache_misses: u64
 reader.rs: ReadStats.evictions: u64
+reader.rs: ReadStats.stored_bytes: u64
+reader.rs: ReadStats.decoded_bytes: u64
+reader.rs: ReadStats.copied_source: u64
+reader.rs: ReadStats.copied_decode: u64
+reader.rs: ReadStats.buffers: u64
 reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct Validated
 reader.rs: Validated.blocks: usize
 reader.rs: Validated.entities: u64
