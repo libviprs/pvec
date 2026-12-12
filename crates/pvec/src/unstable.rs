@@ -20,9 +20,30 @@ use pvec_stream::{
 };
 use std::collections::HashMap;
 
-/// Moved to the crate root, where they need no feature. These paths stay for one release.
-#[deprecated(since = "0.1.1", note = "use `pvec::curve_distance` and `pvec::curve_meets_box`, which need no feature")]
-pub use crate::hit::{curve_distance, curve_meets_box};
+/// Moved to the crate root, where it needs no feature. This path stays for one release and is removed in 0.3.0.
+///
+/// A `#[deprecated]` on a `pub use` is ignored by the compiler, so the old path is a function that forwards to the
+/// new one, and using it warns:
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// use pvec::unstable::curve_distance;
+/// ```
+#[deprecated(since = "0.2.0", note = "use `pvec::curve_distance`, which needs no feature; removed in 0.3.0")]
+pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64> {
+    crate::hit::curve_distance(curve, x, y)
+}
+
+/// Moved to the crate root, where it needs no feature. This path stays for one release and is removed in 0.3.0.
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// use pvec::unstable::curve_meets_box;
+/// ```
+#[deprecated(since = "0.2.0", note = "use `pvec::curve_meets_box`, which needs no feature; removed in 0.3.0")]
+pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
+    crate::hit::curve_meets_box(curve, min, max)
+}
 pub use crate::reader::LoadedEntity;
 pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use pvec_components::{

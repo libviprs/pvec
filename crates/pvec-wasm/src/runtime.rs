@@ -8,7 +8,10 @@ use pvec::unstable::{
     Placement, PreviewForm, Provenance, RasterId, ReaderConfig, SpatialDirectory, Tier0Leaves, TileSlot,
     ViewportQuery, footprint,
 };
-use pvec::{Bounds2, Curve, CurveEval, curve_distance, curve_meets_box, EntityId, PvecError, PvecReader, Tessellate, TessellationContext};
+use pvec::{
+    Bounds2, Curve, CurveEval, EntityId, PvecError, PvecReader, Tessellate, TessellationContext,
+    curve_distance, curve_meets_box,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;

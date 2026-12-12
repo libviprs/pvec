@@ -18,8 +18,8 @@
 
 use pvec::{Curve, Point2, Side, curve_distance};
 use pvec_geometry::{
-    BSpline, Bezier, Circle, Composite, Curve2d, Ellipse, Line, Placement2, Polyline, RationalBSpline, Trimmed,
-    Vector2,
+    BSpline, Bezier, Circle, Composite, Curve2d, Ellipse, Line, Placement2, Polyline, RationalBSpline,
+    Trimmed, Vector2,
 };
 use pvec_numeric::Policy;
 
@@ -59,7 +59,9 @@ fn corpus(ox: f64) -> Vec<(&'static str, Curve)> {
         ),
         (
             "bezier",
-            Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(30.0, 90.0), p(70.0, -40.0), p(100.0, 50.0)]).unwrap()),
+            Curve::Bezier(
+                Bezier::new(vec![p(0.0, 0.0), p(30.0, 90.0), p(70.0, -40.0), p(100.0, 50.0)]).unwrap(),
+            ),
         ),
         (
             "bspline",
