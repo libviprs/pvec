@@ -31,7 +31,7 @@ use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::integrity::{DigestStatus, IntegrityError};
-use crate::limits::{Accountant, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
+use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
 use crate::{ContainerError, Header, Manifest};
@@ -325,8 +325,10 @@ impl<'a> CheckedView<'a> {
     }
 }
 
-/// Counters a reader keeps about itself.
+/// Counters a reader keeps about itself. New counters are added over time, so build one with
+/// `ReadStats::default()` and set the fields you need.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReadStats {
     /// Range requests issued to the source.
     pub requests: u64,
@@ -338,6 +340,17 @@ pub struct ReadStats {
     pub cache_misses: u64,
     /// Cache entries dropped to make room.
     pub evictions: u64,
+    /// Bytes of decoded blocks as they were stored, once they reached the decoder.
+    pub stored_bytes: u64,
+    /// Bytes of those blocks after the codec (equal to `stored_bytes` for a block stored as it is).
+    pub decoded_bytes: u64,
+    /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
+    pub copied_source: u64,
+    /// Bytes copied after the codec ran, into the block's aligned storage (0 once #336 lands).
+    pub copied_decode: u64,
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression, one per aligned
+    /// block.
+    pub buffers: u64,
 }
 
 /// What a full validation found.
@@ -360,6 +373,11 @@ struct Counters {
     hits: AtomicU64,
     misses: AtomicU64,
     evictions: AtomicU64,
+    stored_bytes: AtomicU64,
+    decoded_bytes: AtomicU64,
+    copied_source: AtomicU64,
+    copied_decode: AtomicU64,
+    buffers: AtomicU64,
 }
 
 struct CacheEntry {
@@ -404,6 +422,24 @@ impl Cache {
             self.order.remove(&e.tick);
             self.bytes -= Cache::cost(&e.block);
         }
+    }
+
+    /// Lowers the budget and drops least recently used entries until the cache fits it. Returns the bytes
+    /// that went back to the accountant, which leaves out an entry a caller still holds.
+    fn shrink(&mut self, budget: u64) -> (u64, u64) {
+        self.budget = budget;
+        let (mut freed, mut evicted) = (0, 0);
+        while self.bytes > self.budget {
+            let Some(victim) = self.order.values().next().copied() else { break };
+            if let Some(e) = self.map.get(&victim) {
+                if Arc::strong_count(&e.block) == 1 {
+                    freed += Cache::cost(&e.block);
+                }
+            }
+            self.remove(victim);
+            evicted += 1;
+        }
+        (freed, evicted)
     }
 
     /// Drops the least recently used entry, whoever else holds the block. False when there is none.
@@ -676,6 +712,12 @@ impl Shared {
         self.counters.bytes.fetch_add(u64::from(len), Ordering::Relaxed);
     }
 
+    /// A range the source handed back: every source copies (ADR 0016), into a buffer of its own.
+    fn note_copied(&self, bytes: &Bytes) {
+        self.counters.copied_source.fetch_add(bytes.as_slice().len() as u64, Ordering::Relaxed);
+        self.counters.buffers.fetch_add(1, Ordering::Relaxed);
+    }
+
     fn cached(&self, id: BlockId) -> Option<Arc<DecodedBlock>> {
         let hit = self.cache.lock().ok().and_then(|mut c| c.get(id));
         let counter = if hit.is_some() { &self.counters.hits } else { &self.counters.misses };
@@ -685,8 +727,12 @@ impl Shared {
 
     /// Reserves `bytes`, evicting cache entries (least recently used first) while the budget refuses.
     fn reserve(&self, bytes: u64) -> Result<Reservation, ReadError> {
+        self.reserve_as(ByteClass::Decoded, bytes)
+    }
+
+    fn reserve_as(&self, class: ByteClass, bytes: u64) -> Result<Reservation, ReadError> {
         loop {
-            match self.acct.reserve(bytes) {
+            match self.acct.reserve_as(class, bytes) {
                 Ok(r) => return Ok(r),
                 Err(e) => {
                     let evicted = self.cache.lock().map(|mut c| c.evict_unreferenced()).unwrap_or(false);
@@ -707,7 +753,7 @@ impl Shared {
         let in_flight = self.core.in_flight(entry);
         self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
         let decoded = self.reserve(u64::from(entry.uncompressed_length))?;
-        let transient = self.reserve(in_flight)?;
+        let transient = self.reserve_as(ByteClass::Encoded, in_flight)?;
         Ok((decoded, transient))
     }
 
@@ -718,7 +764,13 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let block = Arc::new(self.core.decode(id, stored, decoded)?);
+        let (block, copied, buffers) = self.core.decode(id, stored, decoded)?;
+        let c = &self.counters;
+        c.stored_bytes.fetch_add(stored.len() as u64, Ordering::Relaxed);
+        c.decoded_bytes.fetch_add(block.as_bytes().len() as u64, Ordering::Relaxed);
+        c.copied_decode.fetch_add(copied, Ordering::Relaxed);
+        c.buffers.fetch_add(buffers, Ordering::Relaxed);
+        let block = Arc::new(block);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -734,6 +786,11 @@ impl Shared {
             cache_hits: c.hits.load(Ordering::Relaxed),
             cache_misses: c.misses.load(Ordering::Relaxed),
             evictions: c.evictions.load(Ordering::Relaxed),
+            stored_bytes: c.stored_bytes.load(Ordering::Relaxed),
+            decoded_bytes: c.decoded_bytes.load(Ordering::Relaxed),
+            copied_source: c.copied_source.load(Ordering::Relaxed),
+            copied_decode: c.copied_decode.load(Ordering::Relaxed),
+            buffers: c.buffers.load(Ordering::Relaxed),
         }
     }
 
@@ -761,7 +818,7 @@ impl Shared {
             self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
             decoded.push(self.reserve(u64::from(entry.uncompressed_length))?);
         }
-        let transient = self.reserve(u64::from(request.len) + decoder_room)?;
+        let transient = self.reserve_as(ByteClass::Encoded, u64::from(request.len) + decoder_room)?;
         Ok((decoded, transient))
     }
 }
@@ -811,6 +868,15 @@ macro_rules! accessors {
             &self.shared.config
         }
 
+        /// Evicts least recently used blocks until the cache holds at most `bytes`, and keeps that as the
+        /// cache's budget. Returns the bytes freed. A block a caller still holds leaves the cache but stays
+        /// charged until the last holder drops it, so this can free less than the cache lost.
+        pub fn set_cache_bytes(&self, bytes: u64) -> u64 {
+            let (freed, evicted) = self.shared.cache.lock().map(|mut c| c.shrink(bytes)).unwrap_or((0, 0));
+            self.shared.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
+            freed
+        }
+
         /// The accountant: live bytes, the peak and the work done.
         pub fn accountant(&self) -> &Accountant {
             &self.shared.acct
@@ -852,9 +918,22 @@ impl<S: BlockSource> ContainerReader<S> {
     /// Opens an artifact: the first 4 KiB (header and, when it fits, the manifest), the manifest when it
     /// did not, and the directory. Everything fetched is checked before the next range is asked for.
     pub fn open(source: S, config: ReaderConfig) -> Result<ContainerReader<S>, ReadError> {
-        config.limits.validate().map_err(ReadError::BadLimits)?;
-        let counters = Counters::default();
         let acct = Accountant::new(&config.limits);
+        ContainerReader::open_with(source, config, acct)
+    }
+
+    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget
+    /// ([`Accountant::with_host`]) and may be shared with other readers. Its allocation and work budgets
+    /// must be those of `config.limits`, or the open is refused with the `LimitExceeded` that names the
+    /// budget (the accountant's value as `declared`, the configuration's as `ceiling`).
+    pub fn open_with(
+        source: S,
+        config: ReaderConfig,
+        acct: Accountant,
+    ) -> Result<ContainerReader<S>, ReadError> {
+        config.limits.validate().map_err(ReadError::BadLimits)?;
+        acct.check_budgets(&config.limits)?;
+        let counters = Counters::default();
         let mut opening = Opening::new(BlockSource::len(&source), &open_options(&config), &acct)?;
         while let Some((offset, len)) = opening.request() {
             counters.requests.fetch_add(1, Ordering::Relaxed);
@@ -870,7 +949,9 @@ impl<S: BlockSource> ContainerReader<S> {
 
     fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(BlockSource::read_range(&self.source, offset, len)?, len)
+        let bytes = checked(BlockSource::read_range(&self.source, offset, len)?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// One block, decoded and cached.
@@ -1124,9 +1205,19 @@ pub struct AsyncContainerReader<S: AsyncBlockSource> {
 impl<S: AsyncBlockSource> AsyncContainerReader<S> {
     /// As [`ContainerReader::open`].
     pub async fn open(source: S, config: ReaderConfig) -> Result<AsyncContainerReader<S>, ReadError> {
-        config.limits.validate().map_err(ReadError::BadLimits)?;
-        let counters = Counters::default();
         let acct = Accountant::new(&config.limits);
+        AsyncContainerReader::open_with(source, config, acct).await
+    }
+
+    /// As [`ContainerReader::open_with`].
+    pub async fn open_with(
+        source: S,
+        config: ReaderConfig,
+        acct: Accountant,
+    ) -> Result<AsyncContainerReader<S>, ReadError> {
+        config.limits.validate().map_err(ReadError::BadLimits)?;
+        acct.check_budgets(&config.limits)?;
+        let counters = Counters::default();
         let mut opening = Opening::new(AsyncBlockSource::len(&source), &open_options(&config), &acct)?;
         while let Some((offset, len)) = opening.request() {
             counters.requests.fetch_add(1, Ordering::Relaxed);
@@ -1142,7 +1233,9 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
 
     async fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)
+        let bytes = checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// As [`ContainerReader::read_block`].

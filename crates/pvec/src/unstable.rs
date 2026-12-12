@@ -47,7 +47,7 @@ pub(crate) enum Op {
     Composite { id: EntityId, segments: Vec<EntityId>, bounds: Bounds2, closed: bool },
     Components(crate::components::Stream),
     Raster(RasterId, Vec<TileIn>),
-    Calibration(Calibration),
+    Calibration(Box<Calibration>),
 }
 
 /// What an indexed writer remembers.
@@ -717,7 +717,7 @@ impl PvecWriter {
             return spill.calibration(calibration);
         }
         if let Some(index) = &mut self.index {
-            index.log.push(Op::Calibration(calibration.clone()));
+            index.log.push(Op::Calibration(Box::new(calibration.clone())));
         }
         self.inner.calibration(calibration).map_err(refused)
     }
