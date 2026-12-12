@@ -145,6 +145,19 @@ reasons = not_implemented
 blocks = 11:unknown_block_kind
 geometry = same
 
+# Kind 12 is owned by capability 29 (issue 346, EPIC E). An optional 29 leaves min_reader at 1.0.0, so a 1.0.0 reader
+# skips the source revision block from its entry. The geometry is bit-identical.
+case old-reader-source-revision-file-open-degraded
+reader = s_old
+base = mixed
+caps = 29:optional:1.0
+garbage = 12:29:64
+outcome = open_degraded
+skipped = 14,15,16,18,20,29
+reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
+blocks = 12:unknown_block_kind
+geometry = same
+
 case calibration-declared-required-is-refused
 reader = v1
 base = mixed

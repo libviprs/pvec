@@ -4,6 +4,7 @@
 use pvec_container::blocks::advanced::SplineSpec;
 use pvec_container::directory::STRADDLER_CELL_FIRST;
 use pvec_container::source::MemorySource;
+use pvec_container::spill_writer::SpillWriter;
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriteError, WriterConfig, WriterOptions};
 use pvec_container::{BlockId, Bounds, ContainerReader, LengthUnit, Limits, Metadata, ReaderConfig};
 use pvec_entity::EntityId;
@@ -100,11 +101,16 @@ pub fn summarise(shapes: &[Shape]) -> (BTreeMap<&'static str, u64>, [f64; 4]) {
     let mut counts = BTreeMap::new();
     let mut all = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for s in shapes {
-        *counts.entry(s.capability()).or_insert(0) += 1;
-        let b = s.bounds();
-        all = [all[0].min(b[0]), all[1].min(b[1]), all[2].max(b[2]), all[3].max(b[3])];
+        accumulate(&mut counts, &mut all, s);
     }
     (counts, all)
+}
+
+/// Adds one shape to the counts and the box of [`summarise`].
+pub fn accumulate(counts: &mut BTreeMap<&'static str, u64>, all: &mut [f64; 4], s: &Shape) {
+    *counts.entry(s.capability()).or_insert(0) += 1;
+    let b = s.bounds();
+    *all = [all[0].min(b[0]), all[1].min(b[1]), all[2].max(b[2]), all[3].max(b[3])];
 }
 
 fn eid(i: usize) -> EntityId {
@@ -139,6 +145,30 @@ fn push(w: &mut ContainerWriter, id: usize, cell: u32, shape: &Shape) -> Result<
             w.push_spline(meta, spec)
         }
     }
+}
+
+/// [`push`] for the spill writer, whose pushes have the same names and arguments but another type.
+pub fn push_spill(w: &mut SpillWriter, id: usize, cell: u32, shape: &Shape) -> Result<(), String> {
+    let meta = EntityMeta { id: eid(id), style: 0, cell, bounds: to_bounds(shape.bounds()) };
+    match shape {
+        Shape::Line(a, b) => w.push_line(meta, *a, *b),
+        Shape::Polyline(p) => w.push_polyline(meta, p),
+        Shape::Arc { centre, radius, start_sweep } => w.push_circle_arc(meta, *centre, *radius, *start_sweep),
+        Shape::Ellipse { centre, radii, angles } => w.push_ellipse_arc(meta, *centre, *radii, *angles),
+        Shape::Spline(s) => w.push_spline(
+            meta,
+            SplineSpec {
+                degree: s.degree,
+                knots: &s.knots,
+                x: &s.x,
+                y: &s.y,
+                weights: s.weights.as_deref(),
+                closed: false,
+                periodic: false,
+            },
+        ),
+    }
+    .map_err(|e| format!("entity {id} ({}): {e}", shape.capability()))
 }
 
 /// Writes `shapes` as one artifact: ids are the indices, B-splines go to the advanced set (cell 0), everything
