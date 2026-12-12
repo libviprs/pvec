@@ -11,8 +11,8 @@ mod counting_alloc;
 
 use pvec::{Curve, Tessellate, TessellationContext, Transform2};
 use pvec_geometry::{
-    BSpline, Bezier, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, RationalBSpline, Trimmed,
-    Vector2,
+    BSpline, Bezier, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, RationalBSpline,
+    Trimmed, Vector2,
 };
 
 #[global_allocator]
@@ -89,7 +89,6 @@ fn profile() -> Vec<(&'static str, Curve)> {
         ),
     ]
 }
-
 
 /// Allocation calls of one tessellation of each kind, as measured on this commit.
 const TODAY: [(&str, usize); 9] = [

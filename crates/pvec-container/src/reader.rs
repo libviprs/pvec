@@ -26,7 +26,7 @@ use crate::blocks::arena::ArenaError;
 use crate::blocks::hot::{HotBlockView, HotError};
 use crate::blocks::raster::{IndexError, RasterIndex, Tile};
 use crate::blocks::sniff::{TileRefusal, max_tile_bytes, sniff_tile};
-use crate::compress::{Codec, CodecError};
+use crate::compress::CodecError;
 use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
@@ -692,7 +692,11 @@ impl Shared {
     fn note_request(&self, len: u32) {
         self.counters.requests.fetch_add(1, Ordering::Relaxed);
         self.counters.bytes.fetch_add(u64::from(len), Ordering::Relaxed);
-        self.counters.copied_source.fetch_add(u64::from(len), Ordering::Relaxed);
+    }
+
+    /// A range the source handed back: every source copies (ADR 0016), into a buffer of its own.
+    fn note_copied(&self, bytes: &Bytes) {
+        self.counters.copied_source.fetch_add(bytes.as_slice().len() as u64, Ordering::Relaxed);
         self.counters.buffers.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -738,15 +742,13 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let block = Arc::new(self.core.decode(id, stored, decoded)?);
-        let entry = block.entry();
+        let (block, copied, buffers) = self.core.decode(id, stored, decoded)?;
         let c = &self.counters;
-        c.stored_bytes.fetch_add(u64::from(entry.stored_length), Ordering::Relaxed);
-        c.decoded_bytes.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
-        c.copied_decode.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
-        // the aligned storage, and the decompressed vector when a codec ran
-        let packed = u64::from(entry.codec != Codec::None.id());
-        c.buffers.fetch_add(1 + packed, Ordering::Relaxed);
+        c.stored_bytes.fetch_add(stored.len() as u64, Ordering::Relaxed);
+        c.decoded_bytes.fetch_add(block.as_bytes().len() as u64, Ordering::Relaxed);
+        c.copied_decode.fetch_add(copied, Ordering::Relaxed);
+        c.buffers.fetch_add(buffers, Ordering::Relaxed);
+        let block = Arc::new(block);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -903,7 +905,9 @@ impl<S: BlockSource> ContainerReader<S> {
 
     fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(BlockSource::read_range(&self.source, offset, len)?, len)
+        let bytes = checked(BlockSource::read_range(&self.source, offset, len)?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// One block, decoded and cached.
@@ -1175,7 +1179,9 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
 
     async fn fetch(&self, offset: u64, len: u32) -> Result<Bytes, ReadError> {
         self.shared.note_request(len);
-        checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)
+        let bytes = checked(AsyncBlockSource::read_range(&self.source, offset, len).await?, len)?;
+        self.shared.note_copied(&bytes);
+        Ok(bytes)
     }
 
     /// As [`ContainerReader::read_block`].

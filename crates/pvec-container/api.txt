@@ -452,7 +452,7 @@ engine.rs: Core::range_of(&self, id: BlockId) -> Result<(u64, u32), ReadError>
 engine.rs: Core::slice_of<'a>(&self, id: BlockId, request_offset: u64, bytes: &'a [u8]) -> Result<&'a [u8], ReadError>
 engine.rs: Core::plan(&self, ids: &[BlockId], gap: u32, max: u32) -> Result<Vec<RangeRequest>, ReadError>
 engine.rs: Core::in_flight(&self, entry: &BlockEntry) -> u64
-engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation) -> Result<DecodedBlock, ReadError>
+engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation) -> Result<(DecodedBlock, u64, u64), ReadError>
 engine.rs: Core::raster_index_block(&self, raster: u32) -> Option<BlockId>
 engine.rs: Core::raster_chunk_block(&self, raster: u32, level: u32, chunk: u32) -> Option<BlockId>
 engine.rs: Core::raster_ids(&self) -> Vec<u32>
