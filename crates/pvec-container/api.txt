@@ -826,6 +826,7 @@ reader.rs: ContainerReader<S>::read_stored(&self, id: BlockId) -> Result<Bytes, 
 reader.rs: ContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>, ReadError>
 reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
+reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
 reader.rs: ContainerReader<S>::raster_placement(&self, raster: u32) -> Result<Placement, ReadError>

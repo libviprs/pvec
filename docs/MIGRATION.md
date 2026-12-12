@@ -23,6 +23,12 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
   (the Limits section) lists every value before and after: for example `max_block_bytes` 256 MiB to 64 MiB,
   `max_expansion_ratio` 64 to 32, `max_alloc_bytes` 2 GiB to 256 MiB and `max_nesting_depth` 4 to 3.
 
+## Breaks that come with 0.2.0 (issue 346)
+
+* `pvec_container::limits::Limits` gains the public field `max_source_revision_bytes` (LIMIT-18). `Limits` is not `non_exhaustive`, so a struct literal that names every field stops compiling: add the field, or build from `Limits::DEFAULT` with `..`.
+* `LimitKind` gains the variant `SourceRevisionBytes`, so an exhaustive `match` needs an arm and `LimitKind::ALL` is 18 long, not 17.
+* `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
+
 ## WASM exports that need a version 2 module
 
 Exports added at `wasm_abi_version` 2 without a bump (additive, probed by the consumer, which tests that the module

@@ -241,6 +241,8 @@ pub struct Opened {
     pub stream_capabilities: Vec<u32>,
     /// The component streams a reader that implements every component opened.
     pub streams: Vec<pvec_components::Stream>,
+    /// The source revision record (kind 12, capability 29), when the file has one.
+    pub source_revision: Option<pvec_components::SourceRevision>,
 }
 
 fn slice(bytes: &[u8], start: u64, len: u64) -> Option<&[u8]> {
@@ -426,6 +428,7 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
     let mut record_counts: Vec<(u32, usize)> = Vec::new();
     let mut stream_ids: Vec<u32> = Vec::new();
     let mut streams: Vec<pvec_components::Stream> = Vec::new();
+    let mut source_revision = None;
     for e in &entries {
         let raw = slice(bytes, e.offset, u64::from(e.stored_length)).ok_or_else(|| outside("a block"))?;
         let aligned = match Codec::from_id(e.codec) {
@@ -497,6 +500,15 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
                 stream_ids.sort_unstable();
                 streams = opened.streams;
             }
+            // kind 12 belongs to capability 29: read only when the manifest declares it, as for any owned kind
+            None if e.kind == pvec_components::SOURCE_REVISION_KIND
+                && usize::from(e.capability) == pvec_components::SOURCE_REVISION_CAPABILITY.get() as usize
+                && manifest.capabilities.iter().any(|d| d.id == pvec_components::SOURCE_REVISION_CAPABILITY) =>
+            {
+                source_revision = Some(pvec_components::decode_source_revision(aligned.as_bytes()).map_err(|x| {
+                    ReadError { stage: Stage::Directory, rule: x.rule().to_string(), detail: x.to_string() }
+                })?);
+            }
             None => {
                 return refuse(
                     Stage::Directory,
@@ -563,7 +575,7 @@ pub fn read_with(bytes: &[u8], options: &Options) -> Result<Opened, ReadError> {
         }
     }
     entities.sort_by_key(ReadEntity::id);
-    Ok(Opened { header, manifest, entries, entities, stream_capabilities: stream_ids, streams })
+    Ok(Opened { header, manifest, entries, entities, stream_capabilities: stream_ids, streams, source_revision })
 }
 
 fn hot_entity(v: &HotBlockView<'_>, i: usize) -> Result<ReadEntity, ReadError> {

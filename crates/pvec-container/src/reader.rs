@@ -1026,6 +1026,19 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
     }
 
+    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
+    /// through the counted request path so [`ReadStats`] sees it. `None` when the file has no table, has no such
+    /// block, or the range cannot be read. Each call is one request: a host should ask once per block it caches.
+    pub fn block_checksum(&self, block: u32) -> Option<u64> {
+        let table = self.manifest().block_checksums?;
+        let at = u64::from(block).checked_mul(8)?;
+        if at.checked_add(8)? > table.length {
+            return None;
+        }
+        let bytes = self.fetch(table.offset.checked_add(at)?, 8).ok()?;
+        Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
+    }
+
     /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
     /// [`ContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
     /// A raster that is refused is an error for that raster; the file stays open and the others read.

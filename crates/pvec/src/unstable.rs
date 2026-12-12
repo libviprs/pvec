@@ -738,17 +738,11 @@ impl PvecReader {
         })
     }
 
-    /// The stored checksum (XXH3-64) of block `block`, one range of eight bytes from the checksum table, for a host
-    /// that caches blocks by content. `None` when the file has no table or has no such block.
+    /// The stored checksum (XXH3-64) of block `block`, for a host that caches blocks by content. `None` when the file
+    /// has no checksum table or no such block. Each call is one eight byte range request, counted in the reader's
+    /// request statistics.
     pub fn block_checksum(&self, block: u32) -> Option<u64> {
-        use pvec_container::source::BlockSource;
-        let table = self.inner.manifest().block_checksums?;
-        let at = u64::from(block).checked_mul(8)?;
-        if at.checked_add(8)? > table.length {
-            return None;
-        }
-        let bytes = self.inner.source().read_range(table.offset.checked_add(at)?, 8).ok()?;
-        Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
+        self.inner.block_checksum(block)
     }
 
     /// The calibration of the file: `None` when it has none, or when this reader was configured without
