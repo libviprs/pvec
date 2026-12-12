@@ -53,7 +53,7 @@ fn every_stage_has_a_row_that_links_a_file_at_the_pinned_commit() {
             .find(|l| l.starts_with(&format!("| {stage} |")))
             .unwrap_or_else(|| panic!("no row for stage {stage:?}"));
         assert!(row.contains("/blob/"), "row {stage:?} links no file");
-        assert!(row.contains("(#") || row.contains("none") || row.contains("fine as"), "row {stage:?} names no gap");
+        assert!(row.contains('#') || row.contains("fine as"), "row {stage:?} names no gap");
     }
 }
 
