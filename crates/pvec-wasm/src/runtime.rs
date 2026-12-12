@@ -6,9 +6,12 @@ use crate::{AbiError, BufferKind, DISPLAY_FIDELITY, ElemType, Precision, View};
 use pvec::unstable::{
     Aabb, Calibration, CrsKind, DefinitionFormat, Effect, FitMethod, InfeasibleReason, Limits, PixelFormat,
     Placement, PreviewForm, Provenance, RasterId, ReaderConfig, SpatialDirectory, Tier0Leaves, TileSlot,
-    ViewportQuery, curve_distance, curve_meets_box, footprint,
+    ViewportQuery, footprint,
 };
-use pvec::{Bounds2, Curve, CurveEval, EntityId, PvecError, PvecReader, Tessellate, TessellationContext};
+use pvec::{
+    Bounds2, Curve, CurveEval, EntityId, PvecError, PvecReader, Tessellate, TessellationContext,
+    curve_distance, curve_meets_box,
+};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
@@ -1436,6 +1439,8 @@ impl Runtime {
         // instead of growing a vector past what wasm32 can address (issue #236).
         const MAX_VERTICES: usize = 1 << 24;
         let mut flat: Vec<f64> = Vec::new();
+        // one scratch and one polyline buffer for the whole batch: a curve costs no allocation once they have grown
+        let (mut scratch, mut poly) = (pvec::TessScratch::default(), Vec::new());
         let mut offsets = Vec::with_capacity(picked.len() + 1);
         let (mut ids, mut styles) = (Vec::with_capacity(picked.len()), Vec::with_capacity(picked.len()));
         let mut failed = 0;
@@ -1446,8 +1451,9 @@ impl Runtime {
                 return Err(AbiError::OutputTooLarge);
             }
             let clamped = TessellationContext { max_segments: ctx.max_segments.min(room - 1), ..*ctx };
-            match e.curve.tessellate(&clamped) {
-                Ok(t) => flat.extend(t.vertices.iter().flatten()),
+            poly.clear();
+            match e.curve.tessellate_into(&clamped, &mut scratch, &mut poly) {
+                Ok(_) => flat.extend(poly.iter().flatten()),
                 Err(PvecError::BadContext { .. }) => return Err(AbiError::BadArgument),
                 // stopped by the bound and not by the caller's own limit
                 Err(PvecError::ErrorBudgetUnmet { .. }) if clamped.max_segments < ctx.max_segments => {

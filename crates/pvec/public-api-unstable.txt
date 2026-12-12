@@ -1,4 +1,5 @@
-unstable.rs: pub use crate::hit::{curve_distance, curve_meets_box}
+unstable.rs: pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64>
+unstable.rs: pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool
 unstable.rs: pub use crate::reader::LoadedEntity
 unstable.rs: pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec}
 unstable.rs: pub use pvec_components::{ Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim, SourceRevision, }
@@ -8,6 +9,8 @@ unstable.rs: pub use pvec_container::negotiate::{Effect, ReaderCapabilities}
 unstable.rs: pub use pvec_container::reader::ReaderConfig
 unstable.rs: pub use pvec_stream::{ Aabb, BlockRange, CELL_CAPACITY, CancelToken, Cell, CellId, Fidelity, Generation, GenerationClock, InfeasibleReason, PREVIEW_BUDGET_PX, PlannedTile, Preview, PreviewForm, PreviewStyle, RasterPlan, RasterPlanError, ReadPlan, Scene, SpatialDirectory, Tier0Entry, Tier0Leaves, Tier0Plan, TileSlot, ViewportQuery, footprint, reported_extent, }
 unstable.rs: PvecWriter::new_indexed(manifest: crate::Manifest, cell_capacity: u32, tier0_max_error: Option<f64>) -> Result<PvecWriter, PvecError>
+unstable.rs: PvecWriter::new_streaming(manifest: crate::Manifest, cell_capacity: u32, tier0_max_error: Option<f64>, root: &std::path::Path, budget: u64) -> Result<PvecWriter, PvecError>
+unstable.rs: PvecWriter::accepts(&self, curve: &Curve) -> Result<(), PvecError>
 unstable.rs: PvecReader::spatial_directory(&self) -> Result<Option<SpatialDirectory>, PvecError>
 unstable.rs: PvecReader::tier0_leaves(&self, directory: &SpatialDirectory) -> Result<Tier0Leaves, PvecError>
 unstable.rs: PvecReader::tier0_plan(&self, leaves: &Tier0Leaves, leaf: CellId) -> Result<Option<Tier0Plan>, PvecError>
