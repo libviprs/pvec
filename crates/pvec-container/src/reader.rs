@@ -76,8 +76,9 @@ pub struct ReaderConfig {
     pub capabilities: ReaderCapabilities,
     /// Refuse a file that carries no block checksum table or no artifact digest.
     pub require_integrity: bool,
-    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into. They stay
-    /// charged to the accountant, so the memory bound is the cache plus this. Zero keeps none.
+    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest
+    /// scratch buffer it keeps between decompressions. The storage stays charged to the accountant, so the
+    /// memory bound is the cache plus this; the scratch is not charged, and at most this big. Zero keeps none.
     pub recycle_bytes: u64,
 }
 
@@ -360,11 +361,10 @@ pub struct ReadStats {
     pub decoded_bytes: u64,
     /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
     pub copied_source: u64,
-    /// Bytes copied into a block's aligned storage once the stored bytes were in hand: a block stored as it
-    /// is copies once, and a compressed block's codec writes into the storage itself, so it copies nothing.
+    /// Bytes copied after the codec ran, into the block's aligned storage.
     pub copied_decode: u64,
-    /// Buffers the reader allocated for blocks: one per fetch and one per aligned block that did not land
-    /// on recycled storage.
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to
+    /// grow, one per aligned block that did not land on recycled storage.
     pub buffers: u64,
     /// Blocks decoded into storage recycled from an evicted block.
     pub recycled: u64,
@@ -553,6 +553,8 @@ struct Shared {
     acct: Accountant,
     cache: Mutex<Cache>,
     counters: Counters,
+    /// The buffer a compressed block is decompressed into, kept between decodes up to `recycle_bytes`.
+    scratch: Mutex<Vec<u8>>,
     /// The raster indexes read so far, parsed and checked, each with the room it holds in the budget.
     rasters: Mutex<HashMap<u32, (Arc<RasterIndex>, Reservation)>>,
     /// The raster placements, read from the component set the first time a raster is asked for.
@@ -573,6 +575,7 @@ impl Shared {
     fn new(core: Core, config: ReaderConfig, counters: Counters, acct: Accountant) -> Shared {
         Shared {
             cache: Mutex::new(Cache::new(config.cache_bytes, config.recycle_bytes)),
+            scratch: Mutex::new(Vec::new()),
             core,
             config,
             counters,
@@ -824,8 +827,8 @@ impl Shared {
         let entry = self.core.check_readable(id)?;
         self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
         let decoded = self.reserve(u64::from(entry.uncompressed_length))?;
-        // the codec writes straight into the decoded block, so only the stored bytes are in flight
-        let transient = self.reserve_as(ByteClass::Encoded, u64::from(entry.stored_length))?;
+        let in_flight = self.core.in_flight(entry);
+        let transient = self.reserve_as(ByteClass::Encoded, in_flight)?;
         Ok((decoded, transient))
     }
 
@@ -845,23 +848,33 @@ impl Shared {
             None => (None, None),
         };
         let used = recycled.is_some();
-        let decoded_block = self.core.decode(id, stored, decoded, &mut recycled);
+        let keep = self.config.recycle_bytes as usize;
+        let mut scratch = if keep > 0 {
+            self.scratch.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let decoded_block = self.core.decode(id, stored, decoded, &mut recycled, &mut scratch);
+        if keep > 0 && scratch.capacity() <= keep {
+            if let Ok(mut s) = self.scratch.lock() {
+                *s = scratch;
+            }
+        }
         if let (Some(bytes), Some(room)) = (recycled, held) {
             if let Ok(mut c) = self.cache.lock() {
                 c.pool_push(bytes, room);
             }
         }
         let (block, copied, fresh) = decoded_block?;
-        let block = Arc::new(block);
-        let entry = block.entry();
         let c = &self.counters;
-        c.stored_bytes.fetch_add(u64::from(entry.stored_length), Ordering::Relaxed);
-        c.decoded_bytes.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
+        c.stored_bytes.fetch_add(stored.len() as u64, Ordering::Relaxed);
+        c.decoded_bytes.fetch_add(block.as_bytes().len() as u64, Ordering::Relaxed);
         c.copied_decode.fetch_add(copied, Ordering::Relaxed);
         c.buffers.fetch_add(fresh, Ordering::Relaxed);
-        if used && fresh == 0 {
+        if used {
             c.recycled.fetch_add(1, Ordering::Relaxed);
         }
+        let block = Arc::new(block);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -903,12 +916,14 @@ impl Shared {
     /// For each request of a plan: the room for what it fetches, reserved before it is asked for.
     fn admit_request(&self, request: &RangeRequest) -> Result<(Vec<Reservation>, Reservation), ReadError> {
         let mut decoded = Vec::with_capacity(request.blocks.len());
+        let mut decoder_room = 0u64;
         for id in &request.blocks {
             let entry = self.core.check_readable(*id)?;
+            decoder_room = decoder_room.max(self.core.in_flight(entry) - u64::from(entry.stored_length));
             self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
             decoded.push(self.reserve(u64::from(entry.uncompressed_length))?);
         }
-        let transient = self.reserve_as(ByteClass::Encoded, u64::from(request.len))?;
+        let transient = self.reserve_as(ByteClass::Encoded, u64::from(request.len) + decoder_room)?;
         Ok((decoded, transient))
     }
 }

@@ -88,9 +88,8 @@ blocks/advanced.rs: AdvancedView<'a>::declared_counts(&self, index: usize) -> Re
 blocks/advanced.rs: pub fn render_chapter() -> String
 blocks/aligned.rs: #[derive(Clone, Debug, Default, PartialEq, Eq)] pub struct AlignedBytes
 blocks/aligned.rs: AlignedBytes::from_bytes(bytes: &[u8]) -> AlignedBytes
-blocks/aligned.rs: AlignedBytes::zeroed_in(len: usize, recycled: Option<AlignedBytes>) -> AlignedBytes
+blocks/aligned.rs: AlignedBytes::from_bytes_in(bytes: &[u8], recycled: Option<AlignedBytes>) -> AlignedBytes
 blocks/aligned.rs: AlignedBytes::as_bytes(&self) -> &[u8]
-blocks/aligned.rs: AlignedBytes::as_bytes_mut(&mut self) -> &mut [u8]
 blocks/aligned.rs: AlignedBytes::len(&self) -> usize
 blocks/aligned.rs: AlignedBytes::is_empty(&self) -> bool
 blocks/arena.rs: pub const ARENA_MAGIC: [u8; 4]
@@ -454,7 +453,8 @@ engine.rs: Core::check_readable(&self, id: BlockId) -> Result<&BlockEntry, ReadE
 engine.rs: Core::range_of(&self, id: BlockId) -> Result<(u64, u32), ReadError>
 engine.rs: Core::slice_of<'a>(&self, id: BlockId, request_offset: u64, bytes: &'a [u8]) -> Result<&'a [u8], ReadError>
 engine.rs: Core::plan(&self, ids: &[BlockId], gap: u32, max: u32) -> Result<Vec<RangeRequest>, ReadError>
-engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation, recycled: &mut Option<AlignedBytes>) -> Result<(DecodedBlock, u64, u64), ReadError>
+engine.rs: Core::in_flight(&self, entry: &BlockEntry) -> u64
+engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation, recycled: &mut Option<AlignedBytes>, scratch: &mut Vec<u8>) -> Result<(DecodedBlock, u64, u64), ReadError>
 engine.rs: Core::raster_index_block(&self, raster: u32) -> Option<BlockId>
 engine.rs: Core::raster_chunk_block(&self, raster: u32, level: u32, chunk: u32) -> Option<BlockId>
 engine.rs: Core::raster_ids(&self) -> Vec<u32>

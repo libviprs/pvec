@@ -1,5 +1,5 @@
-//! Issue #336 (E2.1): a block is decoded straight into aligned storage, and the reader recycles the storage of
-//! blocks it evicts.
+//! Issue #336 (E2.1): a block is decompressed into a slice the caller owns, and the reader recycles the storage of
+//! blocks it evicts and the buffer it decompresses into.
 //!
 //! The oracle for the codecs is the pair of calls `decompress` made before this issue (the codec crates' own
 //! entry points, written out here), so the parity checks do not lean on the code under test. The expected
@@ -130,37 +130,27 @@ fn issue_336_a_bomb_of_64_mib_claiming_1_kib_is_refused_without_expansion_for_bo
 }
 
 #[test]
-fn issue_336_a_failed_decode_leaves_no_byte_of_an_old_block_in_the_zeroed_storage() {
-    // a recycled buffer full of another block's bytes, asked for a longer and a shorter length
-    let mut old = AlignedBytes::zeroed_in(4096, None);
-    old.as_bytes_mut().fill(0xEE);
-    let again = AlignedBytes::zeroed_in(1000, Some(old));
-    assert!(again.as_bytes().iter().all(|b| *b == 0), "shorter");
-    let mut again = again;
-    again.as_bytes_mut().fill(0xEE);
-    let grown = AlignedBytes::zeroed_in(9000, Some(again));
-    assert_eq!((grown.len(), grown.as_bytes().as_ptr() as usize % 8), (9000, 0));
-    assert!(grown.as_bytes().iter().all(|b| *b == 0), "longer");
-    // a stream that ends short writes its own bytes and leaves the rest zero
+fn issue_336_a_stream_that_ends_short_writes_its_own_bytes_and_leaves_the_rest_of_the_slice_alone() {
     for codec in [Codec::Lz4, Codec::Deflate] {
         let data = vec![9u8; 300];
         let stored = compress(codec, &data);
-        let mut buf = AlignedBytes::zeroed_in(1000, Some(grown.clone()));
-        buf.as_bytes_mut().fill(0xEE);
-        let mut buf = AlignedBytes::zeroed_in(1000, Some(buf));
-        let e = decompress_into(codec, &stored, buf.as_bytes_mut()).unwrap_err();
+        let mut out = vec![0xEEu8; 1000];
+        let e = decompress_into(codec, &stored, &mut out).unwrap_err();
         assert_eq!(e, CodecError::Short { declared: 1000, got: 300 }, "{codec:?}");
-        assert!(buf.as_bytes()[300..].iter().all(|b| *b == 0), "{codec:?}: nothing past the written bytes");
+        assert!(out[300..].iter().all(|b| *b == 0xEE), "{codec:?}: nothing past the written bytes");
     }
 }
 
 #[test]
-fn issue_336_zeroed_in_reuses_the_words_when_the_capacity_allows() {
-    let first = AlignedBytes::zeroed_in(4096, None);
-    let at = first.as_bytes().as_ptr();
-    let second = AlignedBytes::zeroed_in(512, Some(first));
-    assert_eq!(second.as_bytes().as_ptr(), at, "same storage");
-    assert_eq!(second.len(), 512);
+fn issue_336_from_bytes_in_shows_nothing_of_the_block_the_recycled_storage_held() {
+    let old = AlignedBytes::from_bytes(&[0xEE; 4096]);
+    let at = old.as_bytes().as_ptr();
+    let again = AlignedBytes::from_bytes_in(&[7u8; 1001], Some(old));
+    assert_eq!(again.as_bytes().as_ptr(), at, "same storage");
+    assert_eq!((again.len(), again.as_bytes().as_ptr() as usize % 8), (1001, 0));
+    assert!(again.as_bytes().iter().all(|b| *b == 7), "shorter");
+    let grown = AlignedBytes::from_bytes_in(&[3u8; 9000], Some(again));
+    assert_eq!(grown, AlignedBytes::from_bytes(&[3u8; 9000]), "longer");
 }
 
 /// The hot blocks of a fixture of three cells of 64 lines.
@@ -221,7 +211,7 @@ fn issue_336_every_block_of_the_corpus_reads_back_the_oracles_bytes_under_every_
 }
 
 #[test]
-fn issue_336_three_compressed_blocks_copy_nothing_after_the_codec_and_cost_two_buffers_each() {
+fn issue_336_three_compressed_blocks_still_cost_three_buffers_each_with_recycling_off() {
     let (art, hot) = fixture(Codec::Lz4);
     let r = open(&art, ReaderConfig::default());
     let before = r.stats();
@@ -229,13 +219,14 @@ fn issue_336_three_compressed_blocks_copy_nothing_after_the_codec_and_cost_two_b
         r.read_block(*id).expect("reads");
     }
     let d = since(r.stats(), before);
-    assert_eq!(d.copied_decode, 0, "the codec writes into the aligned storage");
-    // per block: the bytes the source returned, and the aligned storage; no decompressed vector
-    assert_eq!((d.requests, d.buffers), (3, 6));
+    let decoded: u64 = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).sum();
+    assert_eq!(d.copied_decode, decoded, "the decoded bytes are copied into aligned storage");
+    // per block: the bytes the source returned, the decompressed vector, the aligned storage
+    assert_eq!((d.requests, d.buffers), (3, 9));
 }
 
 #[test]
-fn issue_336_a_stored_block_still_copies_once_into_aligned_storage() {
+fn issue_336_a_stored_block_copies_once_into_aligned_storage() {
     let (art, hot) = fixture(Codec::None);
     let r = open(&art, ReaderConfig::default());
     let before = r.stats();
@@ -248,7 +239,7 @@ fn issue_336_a_stored_block_still_copies_once_into_aligned_storage() {
 }
 
 #[test]
-fn issue_336_a_read_that_lands_on_a_recycled_buffer_allocates_only_its_fetch() {
+fn issue_336_a_read_that_lands_on_recycled_buffers_allocates_only_its_fetch() {
     let (art, hot) = fixture(Codec::Lz4);
     let biggest =
         hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
@@ -260,8 +251,8 @@ fn issue_336_a_read_that_lands_on_a_recycled_buffer_allocates_only_its_fetch() {
     r.read_block(hot[2]).expect("reads into the buffer the first block left");
     let d = since(r.stats(), before);
     assert_eq!(d.recycled, 1);
-    assert_eq!(d.buffers, d.requests, "the fetch only: no aligned storage allocated");
-    assert_eq!(d.copied_decode, 0);
+    assert_eq!(d.buffers, d.requests, "the fetch only: the scratch and the aligned storage were reused");
+    assert_eq!(d.copied_decode, u64::from(art.entries[hot[2].0 as usize].uncompressed_length));
 }
 
 #[test]
