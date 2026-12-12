@@ -375,10 +375,22 @@ impl ViewportQuery {
                 let gain: f64 = request.blocks.iter().filter_map(|b| gains.get(b)).sum();
                 if request.blocks.iter().any(|b| gains.contains_key(b)) {
                     let decoded_bytes = decoded(entries, &request.blocks);
-                    first.push(PlannedRequest { tier, request, priority: Priority::Visible, gain, decoded_bytes });
+                    first.push(PlannedRequest {
+                        tier,
+                        request,
+                        priority: Priority::Visible,
+                        gain,
+                        decoded_bytes,
+                    });
                 } else {
                     let decoded_bytes = decoded(entries, &request.blocks);
-                    second.push(PlannedRequest { tier, request, priority: Priority::Prefetch, gain: 0.0, decoded_bytes });
+                    second.push(PlannedRequest {
+                        tier,
+                        request,
+                        priority: Priority::Prefetch,
+                        gain: 0.0,
+                        decoded_bytes,
+                    });
                 }
             }
             Ok((first, second))

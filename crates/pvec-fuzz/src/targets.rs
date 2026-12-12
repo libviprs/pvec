@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 14] = [
+pub const TARGETS: [(&str, Target); 15] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -43,6 +43,7 @@ pub const TARGETS: [(&str, Target); 14] = [
     ("fuzz_calibration", fuzz_calibration),
     ("fuzz_fill_paint", fuzz_fill_paint),
     ("fuzz_scene_plan", fuzz_scene_plan),
+    ("fuzz_vector_plan", fuzz_vector_plan),
 ];
 
 /// The input as the target sees it: with the `no-checksum-gate` feature, resealed when it still lays out as
@@ -478,6 +479,71 @@ pub fn fuzz_raster_headers(data: &[u8]) -> String {
         other => panic!("a tile of codec {other} was accepted"),
     }
     "ok".to_string()
+}
+
+/// The bytes in front of the container in a `fuzz_vector_plan` input: the viewport (four `f64`), the scale, the
+/// prefetch margin in pixels, the tier budget and the decoded budget (`u64` each, 0 meaning none for the second).
+pub const VECTOR_PLAN_FRAME: usize = 64;
+
+/// A viewport plan over an artifact (issue pvec#345): the frame names a viewport, a margin and the two budgets,
+/// the rest is a container with a spatial directory. The plan, tiered and not, never panics, every request's
+/// `decoded_bytes` is the sum over its blocks, the classes add up to the requests, and a plan under a decoded
+/// budget is under it unless it is one request holding one block.
+pub fn fuzz_vector_plan(data: &[u8]) -> String {
+    use pvec_stream::{Aabb, SpatialDirectory, Tier0Leaves, ViewportConfig, ViewportQuery};
+    let Some((f, file)) = data.split_at_checked(VECTOR_PLAN_FRAME) else { return "short".to_string() };
+    let f64_at = |i: usize| f64::from_le_bytes(f[8 * i..8 * i + 8].try_into().expect("8 bytes"));
+    let u64_at = |i: usize| u64::from_le_bytes(f[8 * i..8 * i + 8].try_into().expect("8 bytes"));
+    let Ok(bounds) = Aabb::new([f64_at(0), f64_at(1)], [f64_at(2), f64_at(3)]) else {
+        return "bad_box".to_string();
+    };
+    let mut query = ViewportQuery::new(bounds, f64_at(4));
+    query.tier_budget = u64_at(6);
+    query.decoded_budget = Some(u64_at(7)).filter(|b| *b != 0);
+    let config = ViewportConfig { prefetch_margin_px: f64_at(5), ..ViewportConfig::default() };
+    let file = input(file);
+    let reader = match ContainerReader::open(MemorySource::new(file.to_vec()), ReaderConfig::default()) {
+        Ok(r) => r,
+        Err(e) => return e.rule(),
+    };
+    let Ok(Some(dir)) = SpatialDirectory::open(&reader) else { return "no_directory".to_string() };
+    let tier0 = Tier0Leaves::new(reader.entries(), &dir);
+    let decoded = |blocks: &[BlockId]| -> u64 {
+        blocks.iter().map(|b| u64::from(reader.entries()[b.0 as usize].uncompressed_length)).sum()
+    };
+    let mut word = "ok".to_string();
+    let plans = [
+        query.plan(&dir, &reader, &config),
+        match &tier0 {
+            Ok(l) => query.plan_tiered(&dir, &reader, l, &config),
+            Err(_) => query.plan(&dir, &reader, &config),
+        },
+    ];
+    for plan in plans {
+        let plan = match plan {
+            Ok(p) => p,
+            Err(e) => {
+                word = e.rule().to_string();
+                continue;
+            }
+        };
+        for p in plan.requests.iter().chain(&plan.deferred) {
+            assert_eq!(
+                p.decoded_bytes,
+                decoded(&p.request.blocks),
+                "decoded_bytes is not the sum of its blocks"
+            );
+        }
+        let m = plan.metrics;
+        let classes = m.visible.decoded_bytes + m.tier0.decoded_bytes + m.prefetch.decoded_bytes;
+        let requested: u64 = plan.requests.iter().map(|p| p.decoded_bytes).sum();
+        assert_eq!(classes, requested, "the classes do not add up to the requests");
+        if let Some(limit) = query.decoded_budget {
+            let alone = plan.requests.len() == 1 && plan.requests[0].request.blocks.len() == 1;
+            assert!(requested <= limit || alone, "a plan over its decoded budget");
+        }
+    }
+    word
 }
 
 /// The bytes of a `fuzz_raster_plan` input: grid, tile lookup seed, request limits, placement and viewport.

@@ -16,9 +16,9 @@ use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
 use pvec_container::{BlockId, Bounds, ContainerReader, LengthUnit, Metadata, ReaderConfig};
 use pvec_entity::EntityId;
 use pvec_stream::{
-    Aabb, EntityBox, GenerationClock, JobOutcome, LongEntity, PayloadRef, Preview, PreviewForm, Priority, ReadPlan, SpatialDirectory,
-    Tier, Tier0Builder, Tier0Leaves, Tier0Params, ViewportConfig, ViewportQuery, build_directory, classify, run_job,
-    payload_cells, tier0_blocks,
+    Aabb, EntityBox, GenerationClock, JobOutcome, LongEntity, PayloadRef, Preview, PreviewForm, Priority,
+    ReadPlan, SpatialDirectory, Tier, Tier0Builder, Tier0Leaves, Tier0Params, ViewportConfig, ViewportQuery,
+    build_directory, classify, payload_cells, run_job, tier0_blocks,
 };
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -216,7 +216,11 @@ fn script(extent: f64) -> Vec<ViewportQuery> {
 }
 
 fn margins() -> [ViewportConfig; 3] {
-    [no_margin(), ViewportConfig::default(), ViewportConfig { prefetch_margin_px: 400.0, ..ViewportConfig::default() }]
+    [
+        no_margin(),
+        ViewportConfig::default(),
+        ViewportConfig { prefetch_margin_px: 400.0, ..ViewportConfig::default() },
+    ]
 }
 
 fn extent_of(r: &ContainerReader<Mem>) -> f64 {
@@ -300,13 +304,20 @@ fn a_decoded_budget_keeps_the_requests_under_it_and_defers_the_rest() {
                 let alone = plan.requests.len() == 1 && plan.requests[0].request.blocks.len() == 1;
                 assert!(spent <= budget || alone, "{name}: {spent} decoded over a budget of {budget}");
                 if spent > budget {
-                    assert!(plan.requests[0].decoded_bytes > budget, "{name}: a lone block bigger than the budget");
+                    assert!(
+                        plan.requests[0].decoded_bytes > budget,
+                        "{name}: a lone block bigger than the budget"
+                    );
                 }
                 // nothing is lost: what the budget pushed out is in the deferred list
-                let kept: BTreeSet<BlockId> = all_requests(&plan).flat_map(|p| p.request.blocks.iter().copied()).collect();
+                let kept: BTreeSet<BlockId> =
+                    all_requests(&plan).flat_map(|p| p.request.blocks.iter().copied()).collect();
                 let wanted: BTreeSet<BlockId> =
                     all_requests(&full).flat_map(|p| p.request.blocks.iter().copied()).collect();
-                assert!(wanted.is_subset(&kept), "{name}: the budget dropped blocks instead of deferring them");
+                assert!(
+                    wanted.is_subset(&kept),
+                    "{name}: the budget dropped blocks instead of deferring them"
+                );
                 assert_eq!(plan.metrics.deferred_ranges as usize, plan.deferred.len());
             }
         }
@@ -368,7 +379,11 @@ fn a_tiered_plan_asks_for_the_tier_0_blocks_of_leaves_that_touch_the_view_or_its
                     .flat_map(|p| p.request.blocks.iter().copied())
                     .filter(|b| kind_of(&r, *b) == Some(BlockKind::Tier0))
                     .collect();
-                assert_eq!(planned, near, "{name}: {:?} with a margin of {}px", q.bounds, cfg.prefetch_margin_px);
+                assert_eq!(
+                    planned, near,
+                    "{name}: {:?} with a margin of {}px",
+                    q.bounds, cfg.prefetch_margin_px
+                );
                 some_view_is_partial |= planned.len() < leaves.len();
             }
         }
@@ -404,7 +419,9 @@ fn after_an_advance_no_job_of_the_older_generation_commits_and_each_runs_at_most
             .unwrap();
             let stale = token.generation() != clock.current();
             match out {
-                JobOutcome::Complete(_) => assert!(!stale, "seed {seed}: a job of an older generation committed"),
+                JobOutcome::Complete(_) => {
+                    assert!(!stale, "seed {seed}: a job of an older generation committed")
+                }
                 JobOutcome::Cancelled { discarded, .. } => {
                     assert!(stale, "seed {seed}: a current job was cancelled");
                     assert!(discarded <= 1, "seed {seed}");
