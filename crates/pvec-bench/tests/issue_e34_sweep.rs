@@ -101,7 +101,7 @@ fn the_model_agrees_with_itself() {
         // Bytes and ranges are measured, the decode time is not: it waits for the bench queue.
         assert!(num(r, 9) > 0.0 && num(r, 11) > 0.0 && num(r, 17) > 0.0, "{arm:?}: bytes and ranges are there");
         assert!(num(r, 27) <= num(r, 14), "{arm:?}: the p95 of a viewport decodes at most the peak");
-        assert!(r[26].is_empty(), "{arm:?}: decode_s is empty, codec timing is the bench queue's");
+        assert!(r[26].is_empty() || r[26].parse::<f64>().is_ok_and(|x| x >= 0.0), "{arm:?}: decode_s is empty (not timed) or a number of seconds");
         assert!(num(r, 10) <= num(r, 9), "{arm:?}: the p95 of a viewport is at most the total of 200");
         assert!(num(r, 18) >= num(r, 16), "{arm:?}: first paint reads at least the open bytes");
         assert!(num(r, 25) >= num(r, 17), "{arm:?}: the file holds Tier 0");

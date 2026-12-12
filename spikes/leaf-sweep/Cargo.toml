@@ -16,6 +16,8 @@ spatial-index-spike = { path = "../spatial-index" }
 lz4_flex = { version = "0.14", default-features = false, features = ["safe-encode", "safe-decode", "std"] }
 miniz_oxide = "0.9"
 zstd = "0.13"
+# Pure-Rust decoders for the timed sweep (decode_s): no C in the decode path.
+ruzstd = "0.8"
 
 [[bin]]
 name = "measure"

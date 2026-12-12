@@ -1,13 +1,15 @@
 //! E3.4 step 1 (pvec#344): the leaf size, sub-block, codec, coalescing and directory sweep, on bytes and ranges.
 //!
 //!   measure header
-//!   measure arms ENTRY DUMP VIEWPORTS PLATFORM      one CSV row per arm, on the shape dump of a corpus entry
+//!   measure arms ENTRY DUMP VIEWPORTS PLATFORM [timed]   one CSV row per arm, on the shape dump of a corpus entry
 //!   measure pareto CSV                              the Pareto tables as markdown
 //!
 //! The model is the layout benchmark's (spikes/spatial-index): entities in Hilbert order, 8 bytes per f64 and 5 of
 //! framing, a cold reader per viewport. Payload bytes are built for real (the dump's numbers in the model's layout),
-//! so the codecs see the data they would see, one block at a time. Decode time is not measured here: it goes to the
-//! bench queue, and the decode_s column says so. Nothing is written to disk but the rows.
+//! so the codecs see the data they would see, one block at a time. Decode time is measured only with `timed` (the bench
+//! queue job pvec-e344-sweep): every block a viewport touches is decoded with the pure-Rust decoders (lz4_flex, miniz_oxide,
+//! ruzstd), best of 3, and decode_s is the mean over the 200 viewports of the decode seconds of the blocks each touches.
+//! Without `timed` the decode_s column is empty. Nothing is written to disk but the rows.
 #![allow(missing_docs)]
 
 use pvec_fixtures::{Geom, dump::load};
@@ -52,13 +54,31 @@ fn union(a: &[f64; 4], b: &[f64; 4]) -> [f64; 4] {
     [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
 }
 
+fn compress_bytes(codec: &str, data: &[u8]) -> Vec<u8> {
+    match codec {
+        "lz4" => lz4_flex::block::compress(data),
+        "deflate6" => miniz_oxide::deflate::compress_to_vec(data, 6),
+        "zstd3" => zstd::bulk::compress(data, 3).expect("zstd"),
+        _ => zstd::bulk::compress(data, 9).expect("zstd"),
+    }
+}
+
 fn compress(codec: &str, data: &[u8]) -> u64 {
-    (match codec {
-        "lz4" => lz4_flex::block::compress(data).len(),
-        "deflate6" => miniz_oxide::deflate::compress_to_vec(data, 6).len(),
-        "zstd3" => zstd::bulk::compress(data, 3).expect("zstd").len(),
-        _ => zstd::bulk::compress(data, 9).expect("zstd").len(),
-    }) as u64
+    compress_bytes(codec, data).len() as u64
+}
+
+/// The pure-Rust decoders: the inverse of `compress_bytes` for a block of `raw` bytes.
+fn decompress(codec: &str, data: &[u8], raw: usize) -> Vec<u8> {
+    use std::io::Read;
+    match codec {
+        "lz4" => lz4_flex::block::decompress(data, raw).expect("lz4"),
+        "deflate6" => miniz_oxide::inflate::decompress_to_vec(data).expect("inflate"),
+        _ => {
+            let mut out = Vec::with_capacity(raw);
+            ruzstd::decoding::StreamingDecoder::new(data).expect("zstd frame").read_to_end(&mut out).expect("zstd");
+            out
+        }
+    }
 }
 
 /// Ranges whose gap is at most `gap` merge while the request stays within `cap`; one longer than `cap` is split.
@@ -93,7 +113,7 @@ fn p95(v: &mut [f64]) -> f64 {
     v[(v.len() * 95).div_ceil(100) - 1]
 }
 
-fn arms(entry: &str, dump: &str, viewports: &str, platform: &str) {
+fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
     let d = load(entry, &std::fs::read(dump).expect("the dump")).unwrap_or_else(|e| panic!("{entry}: {e}"));
     let rects: Vec<[f64; 4]> = std::fs::read_to_string(viewports)
         .expect("viewports")
@@ -209,16 +229,41 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str) {
                 v
             };
             // One thread per codec: each compresses every block alone, as the container does.
-            let comp: Vec<Vec<u64>> = std::thread::scope(|s| {
+            let packed: Vec<Vec<Vec<u8>>> = std::thread::scope(|s| {
                 let hs: Vec<_> = CODECS
                     .iter()
                     .map(|c| {
                         let (blocks, raw, off) = (&blocks, &raw, &off);
-                        s.spawn(move || blocks.iter().map(|&(a, b, _)| compress(c, &raw[off[a]..off[b]])).collect::<Vec<u64>>())
+                        s.spawn(move || blocks.iter().map(|&(a, b, _)| compress_bytes(c, &raw[off[a]..off[b]])).collect::<Vec<_>>())
                     })
                     .collect();
                 hs.into_iter().map(|h| h.join().expect("codec thread")).collect()
             });
+            let comp: Vec<Vec<u64>> = packed.iter().map(|p| p.iter().map(|b| b.len() as u64).collect()).collect();
+            // Decode time, one thread, one codec at a time so nothing else runs beside the timing: best of 3 for each block
+            // some viewport touches, then the mean over the viewports of the sum over the blocks it touches.
+            let dsec: Vec<String> = (0..CODECS.len())
+                .map(|ci| {
+                    if !timed {
+                        return String::new();
+                    }
+                    let mut dt = vec![0.0f64; blocks.len()];
+                    for i in (0..blocks.len()).filter(|&i| touched.iter().any(|t| t.1.binary_search(&i).is_ok())) {
+                        let want = &raw[off[blocks[i].0]..off[blocks[i].1]];
+                        dt[i] = (0..3)
+                            .map(|_| {
+                                let t = std::time::Instant::now();
+                                let out = decompress(CODECS[ci], &packed[ci][i], want.len());
+                                let s = t.elapsed().as_secs_f64();
+                                assert!(out == want, "{entry}: block {i} round-trips with {}", CODECS[ci]);
+                                s
+                            })
+                            .fold(f64::MAX, f64::min);
+                    }
+                    let per_vp: f64 = touched.iter().map(|t| t.1.iter().map(|&i| dt[i]).sum::<f64>()).sum();
+                    format!("{:.6}", per_vp / rects.len() as f64)
+                })
+                .collect();
             for (ci, codec) in CODECS.iter().enumerate() {
                 let mut boff = vec![0u64; blocks.len() + 1];
                 for i in 0..blocks.len() {
@@ -287,11 +332,12 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str) {
                             }
                             let shipped = leaf == 32768 && sub == 0 && *codec == "deflate6" && gap == 64 && cap == 16 && dir == "whole";
                             println!(
-                                "{entry},{platform},{leaf},{sub},{codec},{gap},{cap},{dir},{},{btot},{bp},{rtot},{rp},{:.3},{dpeak},{dtotal},{open},{t0_bytes},{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{file_bytes},,{}",
+                                "{entry},{platform},{leaf},{sub},{codec},{gap},{cap},{dir},{},{btot},{bp},{rtot},{rp},{:.3},{dpeak},{dtotal},{open},{t0_bytes},{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{file_bytes},{},{}",
                                 u8::from(shipped),
                                 rounds / rects.len() as f64,
                                 open + t0_bytes,
                                 cols[0], cols[1], cols[2], refine[0], refine[1], refine[2],
+                                dsec[ci],
                                 p95(&mut dvp)
                             );
                         }
@@ -339,8 +385,8 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("header") => println!("{HEADER}"),
-        Some("arms") => arms(&a[2], &a[3], &a[4], &a[5]),
+        Some("arms") => arms(&a[2], &a[3], &a[4], &a[5], a.get(6).is_some_and(|t| t == "timed")),
         Some("pareto") => pareto(&a[2]),
-        _ => panic!("measure header | arms ENTRY DUMP VIEWPORTS PLATFORM | pareto CSV"),
+        _ => panic!("measure header | arms ENTRY DUMP VIEWPORTS PLATFORM [timed] | pareto CSV"),
     }
 }
