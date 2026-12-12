@@ -41,5 +41,8 @@ harness = false
 name = "vs_step"
 harness = false
 
+[dev-dependencies]
+pvec-facade = { path = "../pvec" }
+
 [lints]
 workspace = true
