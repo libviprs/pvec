@@ -48,8 +48,5 @@ harness = false
 name = "tess_spline"
 harness = false
 
-[dev-dependencies]
-pvec-facade = { path = "../pvec" }
-
 [lints]
 workspace = true
