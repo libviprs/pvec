@@ -90,13 +90,14 @@ fn true_bounds(m: &Manifest, curves: &[&Curve]) -> Bounds2 {
 
 /// A producer's loop: ask first, give dense ids to the curves that pass, and check the identity for three budgets.
 /// Returns how many curves passed.
-fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
+fn check(name: &str, artifact: &[u8], budgets: &[u64], tier0: Option<f64>, limit: usize) -> usize {
     eprintln!("{name}: the artifact is built, {} bytes", artifact.len());
-    let (m, curves) = curves_of(artifact);
+    let (m, mut curves) = curves_of(artifact);
+    curves.truncate(limit);
     eprintln!("{name}: {} curves read back", curves.len());
     let tmp = root(name);
     let writer = |budget: u64| {
-        PvecWriter::new_streaming(manifest(wrong()), CELL_CAPACITY, Some(MAX_ERROR), &tmp, budget).unwrap()
+        PvecWriter::new_streaming(manifest(wrong()), CELL_CAPACITY, tier0, &tmp, budget).unwrap()
     };
     let kept: Vec<&Curve> = {
         let w = writer(1 << 30);
@@ -120,7 +121,7 @@ fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
     let mut reference = PvecWriter::new_indexed(
         Manifest { bounds: true_bounds(&m, &kept), ..manifest(wrong()) },
         CELL_CAPACITY,
-        Some(MAX_ERROR),
+        tier0,
     )
     .unwrap();
     for (i, c) in kept.iter().enumerate() {
@@ -166,7 +167,7 @@ fn agree(name: &str, artifact: &[u8], limit: usize) {
 fn issue_e31_the_small_corpus_entries_stream_to_the_bytes_new_indexed_gives_for_three_budgets() {
     for name in SMALL {
         let artifact = pvec_bench::build(name).unwrap();
-        let kept = check(name, &artifact, &BUDGETS);
+        let kept = check(name, &artifact, &BUDGETS, Some(MAX_ERROR), usize::MAX);
         assert!(kept >= 900, "{name}: {kept}");
     }
 }
@@ -181,7 +182,7 @@ fn issue_e31_the_gold_fixtures_stream_to_the_bytes_new_indexed_gives_for_three_b
         if curves.iter().all(|c| matches!(c, Curve::Composite(_))) {
             continue;
         }
-        check(name, artifact, &BUDGETS);
+        check(name, artifact, &BUDGETS, Some(MAX_ERROR), usize::MAX);
         with_curves += 1;
     }
     assert!(with_curves >= 10, "{with_curves} fixtures held a curve a writer takes");
@@ -203,25 +204,34 @@ fn issue_e31_accepts_agrees_with_push_and_the_seal_on_every_curve_of_the_small_a
 #[test]
 #[ignore = "a hundred thousand entities: run in release"]
 fn issue_e31_architectural_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("architectural-1e5", &pvec_bench::build("architectural-1e5").unwrap(), &BIG_BUDGETS);
+    check("architectural-1e5", &pvec_bench::build("architectural-1e5").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), usize::MAX);
 }
 
+/// Tier 0 builds a preview of every spline, about 50 ms each, and the identity run does it five times a curve (the
+/// ask, three pushes and the reference), so 100k splines under a Tier 0 bound take hours. The full entry runs with no
+/// bound, which is the advanced-only path at scale, and a prefix runs with one.
 #[test]
 #[ignore = "a hundred thousand entities: run in release"]
 fn issue_e31_spline_heavy_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS);
+    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS, None, usize::MAX);
+}
+
+#[test]
+#[ignore = "splines under a Tier 0 bound: run in release"]
+fn issue_e31_spline_heavy_1e5_prefix_streams_under_a_tier0_bound_for_three_budgets() {
+    check("spline-heavy-1e5", &pvec_bench::build("spline-heavy-1e5").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), 1500);
 }
 
 #[test]
 #[ignore = "a hundred thousand entities: run in release"]
 fn issue_e31_mep_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("mep-1e5", &pvec_bench::build("mep-1e5").unwrap(), &BIG_BUDGETS);
+    check("mep-1e5", &pvec_bench::build("mep-1e5").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), usize::MAX);
 }
 
 #[test]
 #[ignore = "a million entities: run in release"]
 fn issue_e31_the_million_entity_entry_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("architectural-1e6", &pvec_bench::build("architectural-1e6").unwrap(), &BIG_BUDGETS);
+    check("architectural-1e6", &pvec_bench::build("architectural-1e6").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), usize::MAX);
 }
 
 #[test]
