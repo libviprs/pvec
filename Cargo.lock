@@ -79,6 +79,7 @@ dependencies = [
  "pvec-geometry",
  "pvec-interchange",
  "pvec-numeric",
+ "pvec-sources",
  "pvec-stream",
  "pvec-testkit",
 ]
