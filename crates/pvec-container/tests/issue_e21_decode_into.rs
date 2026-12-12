@@ -371,7 +371,7 @@ fn issue_336_a_read_that_needs_the_pooled_room_releases_the_pool_and_succeeds() 
     let biggest = (0..3).map(size).max().unwrap();
     let base = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
     let at_open = open(&art, base.clone()).accountant().live();
-    let mut limits = base.limits.clone();
+    let mut limits = base.limits;
     // a decode holds its decoded room and its in flight room (stored plus half again, twice over) at once
     let stored = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].stored_length)).max().unwrap();
     let in_flight = stored + biggest + biggest / 2;

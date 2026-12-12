@@ -805,10 +805,8 @@ impl Shared {
                         .cache
                         .lock()
                         .map(|mut c| {
-                            if c.release_pool() {
-                                return false;
-                            }
-                            c.evict_unreferenced()
+                            // room came back: try the reserve again before evicting anything
+                            c.release_pool() || c.evict_unreferenced()
                         })
                         .unwrap_or(false);
                     if !evicted {
