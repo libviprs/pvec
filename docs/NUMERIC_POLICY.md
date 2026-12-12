@@ -38,6 +38,28 @@ relative to. `ULP = 8` accounts for the rounding of a few chained operations. `M
 keeps one ULP at the bound at `2^-12`, which is about `0.00024` of a unit, so a drawing in
 nanometres of a one kilometre extent still has sub-unit resolution.
 
+## What a consumer reads
+
+A consumer of `curve_distance` and `curve_meets_box` (both stable in `pvec`, no feature) replaces its own
+literals with these reads. The names are the ones in `pvec_numeric`.
+
+| Meaning | Read | Value in `Policy::V1` |
+|---|---|---|
+| Geometric tolerance: two lengths are the same | `Policy::V1.tol(scale, mag)`, built from `abs`, `rel` and `ulp` (NP-04) | `max(1e-12, 1e-10 * scale, 8 ulp(mag))` |
+| Absolute floor of that tolerance | `Policy::V1.abs` | `1e-12` |
+| Relative term of that tolerance | `Policy::V1.rel` | `1e-10` |
+| Unit-in-last-place term of that tolerance | `Policy::V1.ulp` | `8` |
+| Parameter tolerance: when `curve_distance` stops splitting an ellipse or spline interval | `Policy::V1.rel.sqrt()`, times the curve size plus the query's distance from the middle of the curve's box | `1e-5` of that length |
+| Same stop for `curve_meets_box` | `Policy::V1.rel`, times the curve size plus the box diagonal | `1e-10` of that length |
+| Iteration bound: midpoint evaluations one query spends on one curve | `pvec_numeric::HIT_BUDGET` | `200000` |
+| Iteration bound: leaves one smooth piece polishes | `pvec_numeric::HIT_MAX_LEAVES` | `4096` |
+| Largest accepted coordinate | `pvec_numeric::MAX_ABS_COORD` | `2^40` |
+
+`curve_distance` is `None` exactly when the curve has no finite distance to offer: a curve kind with no hit test
+yet, or an unbounded line. Its accuracy against a dense brute-force sample is held at coordinates of 0, 1e7 and
+1e9 by `crates/pvec/tests/issue_e25_distance_property.rs`, whose header states the bound. A doc test on
+`curve_distance` reads every constant in this table.
+
 ## Rules
 
 ### NP-01 Finite and normal values
