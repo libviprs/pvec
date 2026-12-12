@@ -92,7 +92,8 @@ fn largest(art: &Art, ids: &[BlockId]) -> u64 {
 fn open_on(art: &Art, host: &Arc<FakeHost>) -> (Reader, Accountant) {
     let config = ReaderConfig::default();
     let acct = Accountant::with_host(&config.limits, Arc::clone(host) as Arc<dyn HostBudget>);
-    let r = ContainerReader::open_with(MemorySource::new(art.bytes.clone()), config, acct.clone()).expect("opens");
+    let r = ContainerReader::open_with(MemorySource::new(art.bytes.clone()), config, acct.clone())
+        .expect("opens");
     (r, acct)
 }
 
@@ -136,7 +137,8 @@ fn issue_337_ten_thousand_random_steps_keep_the_hosts_books_equal_to_live() {
                 r.set_cache_bytes((roll >> 8) % (2 * all));
             }
             4 => {
-                let class = [ByteClass::Encoded, ByteClass::Decoded, ByteClass::Output][(roll >> 8) as usize % 3];
+                let class =
+                    [ByteClass::Encoded, ByteClass::Decoded, ByteClass::Output][(roll >> 8) as usize % 3];
                 match acct.reserve_as(class, (roll >> 16) % 4_000 + 1) {
                     Ok(x) => held_res.push(x),
                     Err(e) => {
@@ -150,7 +152,11 @@ fn issue_337_ten_thousand_random_steps_keep_the_hosts_books_equal_to_live() {
             }
             _ => {}
         }
-        assert_eq!(host.total(), acct.live(), "step {step}: the host's books and the accountant's live differ");
+        assert_eq!(
+            host.total(),
+            acct.live(),
+            "step {step}: the host's books and the accountant's live differ"
+        );
         assert!(host.total() <= cap, "step {step}: the host went past its cap");
     }
     assert!(refused > 0, "the walk never reached the cap, so it proved nothing about refusals");
@@ -172,7 +178,11 @@ fn issue_337_a_refused_reservation_fails_the_read_leaks_nothing_and_the_next_rea
         host.refuse_nth_from_now(nth);
         let e = r.read_block(hot[0]).expect_err("the host refused");
         assert!(is_host_refusal(&e), "call {nth}: {e:?}");
-        assert_eq!((host.total(), acct.live()), (at_open, at_open), "call {nth}: a refusal left bytes behind");
+        assert_eq!(
+            (host.total(), acct.live()),
+            (at_open, at_open),
+            "call {nth}: a refusal left bytes behind"
+        );
         let b = r.read_block(hot[0]).expect("the host has room again");
         assert_eq!(host.total(), acct.live());
         assert!(host.total() >= u64::from(b.entry().uncompressed_length));
@@ -246,11 +256,15 @@ fn issue_337_bytes_are_booked_by_class_and_pvec_never_books_output() {
 #[test]
 fn issue_337_a_reader_with_no_host_counts_as_before() {
     let (art, hot) = fixture();
-    let plain: Reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), ReaderConfig::default()).unwrap();
+    let plain: Reader =
+        ContainerReader::open(MemorySource::new(art.bytes.clone()), ReaderConfig::default()).unwrap();
     let acct = Accountant::new(&Limits::DEFAULT);
-    let with: Reader =
-        ContainerReader::open_with(MemorySource::new(art.bytes.clone()), ReaderConfig::default(), acct.clone())
-            .unwrap();
+    let with: Reader = ContainerReader::open_with(
+        MemorySource::new(art.bytes.clone()),
+        ReaderConfig::default(),
+        acct.clone(),
+    )
+    .unwrap();
     for id in &hot {
         plain.read_block(*id).unwrap();
         with.read_block(*id).unwrap();
@@ -285,4 +299,22 @@ fn issue_337_reserve_as_against_concurrent_drops_never_passes_the_cap_and_ends_a
     });
     assert!(host.peak() <= cap);
     assert_eq!((host.total(), acct.live()), (0, 0));
+}
+
+#[test]
+fn issue_337_an_accountant_whose_budgets_differ_from_the_configuration_is_refused_at_open() {
+    let (art, _) = fixture();
+    let acct = Accountant::new(&Limits::DEFAULT);
+    let config = ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() };
+    let e = ContainerReader::open_with(MemorySource::new(art.bytes), config, acct).err().expect("refused");
+    match e {
+        ReadError::Limit(l) => {
+            assert_eq!(l.limit, LimitKind::AllocationBudget);
+            assert_eq!(
+                (l.declared, l.ceiling),
+                (Limits::DEFAULT.max_alloc_bytes, Limits::BROWSER.max_alloc_bytes)
+            );
+        }
+        other => panic!("{other:?}"),
+    }
 }

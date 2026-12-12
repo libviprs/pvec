@@ -529,6 +529,22 @@ impl Accountant {
         }
     }
 
+    /// Whether this accountant enforces the allocation and work budgets of `limits`. A reader opened
+    /// with an accountant refuses a configuration it disagrees with, since the accountant's budgets
+    /// are the ones that govern allocation and work.
+    pub fn check_budgets(&self, limits: &Limits) -> Result<(), LimitExceeded> {
+        let c = &self.inner;
+        for (limit, held, wanted) in [
+            (LimitKind::AllocationBudget, c.max_alloc, limits.max_alloc_bytes),
+            (LimitKind::DecodeWork, c.max_work, limits.max_decode_work),
+        ] {
+            if held != wanted {
+                return Err(LimitExceeded { limit, declared: held, ceiling: wanted });
+            }
+        }
+        Ok(())
+    }
+
     /// Reserves `bytes` before a buffer of that size is made. Refused, with nothing reserved, when the
     /// live total would pass the budget.
     pub fn reserve(&self, bytes: u64) -> Result<Reservation, LimitExceeded> {
@@ -555,7 +571,8 @@ impl Accountant {
                     if let (Some(host), true) = (&c.host, bytes > 0) {
                         if !host.try_reserve(class, bytes) {
                             c.live.fetch_sub(bytes, Ordering::AcqRel);
-                            return Err(LimitExceeded { limit: LimitKind::HostBudget, declared: bytes, ceiling: 0 });
+                            let limit = LimitKind::HostBudget;
+                            return Err(LimitExceeded { limit, declared: bytes, ceiling: 0 });
                         }
                     }
                     c.peak.fetch_max(total, Ordering::AcqRel);

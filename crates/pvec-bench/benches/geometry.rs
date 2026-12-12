@@ -11,6 +11,7 @@
 //! and the library crates deny it; it forwards every call to the system allocator.
 #![allow(unsafe_code)]
 
+use pvec::{Tessellate, TessellationContext};
 use pvec_bench::Spec;
 use pvec_bench::geometry_bench::{HEADER, Row, parse_rows, verdicts};
 use pvec_corpus::json::{self, Value};
@@ -18,7 +19,6 @@ use pvec_geometry::{
     BSpline, Bezier, Circle, Composite, Curve, Curve2d, Ellipse, Line, Placement2, Point2, Polyline,
     RationalBSpline, Side, Transform2, Trimmed, Vector2,
 };
-use pvec::{Tessellate, TessellationContext};
 use pvec_interchange::mvt::tessellate;
 use pvec_numeric::Policy;
 use std::alloc::{GlobalAlloc, Layout, System};
