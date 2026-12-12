@@ -361,3 +361,22 @@ fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was(
         }
     }
 }
+
+#[test]
+fn issue_336_a_read_that_needs_the_pooled_room_releases_the_pool_and_succeeds() {
+    // cache and pool hold the room the next block needs: the budget refuses, the pool is let go, and the
+    // reserve is tried again (it used to report "nothing evicted" right after freeing the bytes)
+    let (art, hot) = fixture(Codec::Lz4);
+    let size = |i: usize| u64::from(art.entries[hot[i].0 as usize].uncompressed_length);
+    let biggest = (0..3).map(size).max().unwrap();
+    let base = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
+    let at_open = open(&art, base.clone()).accountant().live();
+    let mut limits = base.limits.clone();
+    limits.max_alloc_bytes = at_open + size(0) + size(1);
+    let r = open(&art, ReaderConfig { limits, ..base });
+    r.read_block(hot[0]).expect("reads");
+    r.read_block(hot[1]).expect("reads, and the first block's storage goes to the pool");
+    assert_eq!(r.accountant().live(), at_open + size(0) + size(1), "cache plus pool fill the budget");
+    let got = r.read_block(hot[2]).expect("the pool is released and the read goes through");
+    assert_eq!(got.as_bytes(), expected(&art, hot[2]));
+}
