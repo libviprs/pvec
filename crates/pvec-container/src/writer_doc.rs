@@ -202,8 +202,9 @@ cell, geometry type and id when the caller named the cells, and by the Hilbert k
 then the id when the writer is indexed, which is the order the spatial directory cuts its cells in, so one pass \
 numbers the cells and fills the blocks. Every block, once built and compressed with the same function the \
 in-memory writer uses, is appended to a block spool with its directory entry. The advanced curves are cut into \
-chunks by the same function as well, from a record of about sixty bytes for each curve that stays in memory (the \
-chunks are planned from the whole set); a component of composites and the curves they name is loaded together. The \
+chunks by the same packing as well: the id, offset and size of each curve go to a sorter and the chunks are planned \
+in one pass over them in id order, with only the composites and the curves they name held in memory; a component \
+of composites and the curves they name is loaded together. The \
 rasters go through the tile table of `raster::build_with`, which asks for the bytes of a tile when it reaches it and \
 hands each chunk on as soon as it is full.\n\n\
 Last, the artifact is laid out from the spool in the canonical order of section 4.3. The artifact digest is in the \
@@ -211,9 +212,9 @@ manifest, which comes first, and covers the whole file, so the layout is run twi
 and once onto the sink. Nothing reaches the sink unless every block was built and every rule of section 4.5 was \
 checked, so a refusal writes nothing, and a sink that fails is an error of its own (the files are removed all the \
 same).\n\n\
-What is held at once is: up to the budget of records in the sort buffers (a record counts as its bytes and 64 more), \
+What is held at once is: up to a quarter of the budget of records in each of the two sorters the pushes feed (the ids and the advanced curves), and at the finish up to the whole budget in the sorter that orders the hot entities while the curve sorter still holds its quarter, so at most one and a quarter times the budget in all (a record counts as its bytes and 64 more), \
 16 KiB for each of at most 64 runs open in a merge, the entities of the biggest block being built, a record for each \
-advanced curve, a directory entry for each block, and a table entry for each raster tile. The biggest block is a \
+composite curve, a directory entry for each block, and a table entry for each raster tile. The biggest block is a \
 leaf of the spatial directory for an indexed writer (at most `cell_capacity` entities), and every entity of one \
 geometry type in a cell for a writer without cells, where it is the whole drawing: a writer that has to stay bounded \
 is the indexed one.\n",

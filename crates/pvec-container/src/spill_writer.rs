@@ -5,8 +5,8 @@
 //! go to files in a [`Store`] the moment they are pushed, the hot entities are put in their blocks by an
 //! external sort, every finished block goes to a block spool, and [`SpillWriter::finish_to`] lays the artifact
 //! out from the spool onto any `Write`, with no `Seek`. What stays in memory is the bookkeeping that cannot be
-//! avoided: a small record for each advanced curve (their chunks are planned from the whole set), a
-//! directory entry for each block, a tile table for each raster, and, while a block is built, the entities of
+//! avoided: a record for each composite curve (the curves it names decide its chunk; the other advanced
+//! curves are planned from a sorter, so their count does not show), a directory entry for each block, a tile table for each raster, and, while a block is built, the entities of
 //! that block. `docs/CONTAINER.md` chapter 4 has the bounds.
 //!
 //! The artifact is the one the in-memory writer makes for the same pushes. Both use the same functions to
@@ -34,7 +34,7 @@ use crate::spill::{Appender, ExternalSorter, Log, SpillError, SpillResult, Store
 use crate::writer::{
     AdvancedItem, AdvancedShape, BlockMeta, Derived, EntityMeta, HotGroup, HotItem, HotShape, Item, Planned,
     RasterFail, RasterRules, RawBlock, WriteError, WriterConfig, WriterOptions, advanced_chunk,
-    advanced_size, checked_bounds, declare, hot_block, pack_planned, plan_chunks, plan_curve, plan_layout,
+    advanced_size, checked_bounds, declare, hot_block, pack_planned, plan_curve, plan_layout,
     raster_blocks_of, stream_block_of, union,
 };
 use pvec_capabilities::{CapabilityId, Registry, Version};
@@ -128,6 +128,10 @@ impl<'a> Cursor<'a> {
     fn u32(&mut self) -> SpillResult<u32> {
         let b = self.take(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+    fn u64(&mut self) -> SpillResult<u64> {
+        let b = self.take(8)?;
+        Ok(u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
     }
     fn f64(&mut self) -> SpillResult<f64> {
         let b = self.take(8)?;
@@ -526,12 +530,11 @@ pub struct IdSummary {
     pub duplicate: Option<u32>,
 }
 
-/// The skeleton of an advanced curve that stays in memory: enough to plan the chunks.
+/// The skeleton of a composite curve that stays in memory: the curves it names decide its chunk. A spline
+/// has no skeleton in memory: its id, offset and size go to a sorter (see `SpillWriter::index`).
 #[derive(Debug)]
 struct AdvancedNote {
     id: EntityId,
-    offset: u64,
-    size: u64,
     segments: Vec<EntityId>,
 }
 
@@ -553,6 +556,10 @@ pub struct SpillWriter {
     hot_count: u64,
     hot_emitted: bool,
     advanced: Log,
+    /// Every advanced curve as (id, offset, size), in a sorter, so the chunks are planned from the files.
+    index: Option<ExternalSorter>,
+    advanced_count: u64,
+    /// The composites, whose segments link curves into components; they are the only advanced curves held.
     notes: Vec<AdvancedNote>,
     advanced_chunk: u32,
     streams: Log,
@@ -594,6 +601,8 @@ impl SpillWriter {
             hot_count: 0,
             hot_emitted: false,
             advanced: Log::create(&store)?,
+            index: Some(ExternalSorter::new(&store, budget / 4)),
+            advanced_count: 0,
             notes: Vec::new(),
             advanced_chunk: crate::writer::ADVANCED_CHUNK_BYTES,
             streams: Log::create(&store)?,
@@ -711,7 +720,17 @@ impl SpillWriter {
             AdvancedShape::Composite { segments, .. } => segments.clone(),
             AdvancedShape::Spline { .. } => Vec::new(),
         };
-        self.notes.push(AdvancedNote { id: meta.id, offset, size: advanced_size(&item.shape), segments });
+        let size = advanced_size(&item.shape);
+        let mut payload = Vec::with_capacity(16);
+        payload.extend_from_slice(&offset.to_le_bytes());
+        payload.extend_from_slice(&size.to_le_bytes());
+        if let Some(index) = self.index.as_mut() {
+            index.push(u128::from(meta.id.index()), payload)?;
+        }
+        self.advanced_count += 1;
+        if let AdvancedShape::Composite { .. } = item.shape {
+            self.notes.push(AdvancedNote { id: meta.id, segments });
+        }
         Ok(())
     }
 
@@ -924,7 +943,7 @@ impl SpillWriter {
     ///
     /// Everything is built and checked before the first byte reaches `sink`, so a refusal writes nothing.
     pub fn finish_to(mut self, sink: &mut dyn ByteSink) -> Result<u64, FinishError> {
-        if self.hot_count == 0 && self.notes.is_empty() {
+        if self.hot_count == 0 && self.advanced_count == 0 {
             return Err(WriteError::Empty.into());
         }
         let summary = self.id_summary()?;
@@ -1013,22 +1032,103 @@ impl SpillWriter {
     }
 
     fn emit_advanced(&mut self) -> Result<(), FinishError> {
-        if self.notes.is_empty() {
+        let Some(index) = self.index.take().filter(|_| self.advanced_count > 0) else {
             return Ok(());
+        };
+        // One pass over the curves in id order copies them to a log and picks out the composites and the
+        // curves they name, the only ones whose chunk is not decided by their own size; the rest stay in
+        // the files.
+        let named: BTreeSet<EntityId> =
+            self.notes.iter().flat_map(|n| n.segments.iter().copied().chain(Some(n.id))).collect();
+        let mut sorted = Log::create(&self.store)?;
+        let mut linked: BTreeMap<EntityId, (u64, u64)> = BTreeMap::new();
+        for rec in index.finish()? {
+            let (key, payload) = rec?;
+            let id = EntityId::new(u32::try_from(key).map_err(|_| corrupt("an id out of range"))?)
+                .map_err(|_| corrupt("an entity id out of range"))?;
+            let mut c = Cursor { bytes: &payload, at: 0 };
+            let (offset, size) = (c.u64()?, c.u64()?);
+            c.done()?;
+            if named.contains(&id) {
+                linked.insert(id, (offset, size));
+            }
+            let mut row = Vec::with_capacity(20);
+            row.extend_from_slice(&id.index().to_le_bytes());
+            row.extend_from_slice(&payload);
+            sorted.append(&row)?;
         }
-        self.notes.sort_by_key(|n| n.id);
-        let links: Vec<(EntityId, u64, &[EntityId])> =
-            self.notes.iter().map(|n| (n.id, n.size, n.segments.as_slice())).collect();
-        let chunks = plan_chunks(&links, self.advanced_chunk);
-        for (k, chunk) in chunks.iter().enumerate() {
-            let mut items = Vec::with_capacity(chunk.len());
-            for i in chunk {
-                items.push(decode_advanced(&self.advanced.read_at(self.notes[*i].offset)?)?);
+        // components of the linked curves (a name with no curve behind it links nothing), each by its lowest id
+        let ids: Vec<EntityId> = linked.keys().copied().collect();
+        let mut parent: Vec<usize> = (0..ids.len()).collect();
+        fn root(parent: &mut [usize], mut i: usize) -> usize {
+            while parent[i] != i {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
             }
-            let members: Vec<&AdvancedItem> = items.iter().collect();
-            for planned in advanced_chunk(&members, k)? {
-                self.spool.push_planned(self.options.codecs, planned)?;
+            i
+        }
+        for n in &self.notes {
+            let at = |id: EntityId| ids.binary_search(&id).ok();
+            let Some(me) = at(n.id) else { continue };
+            for s in n.segments.iter().filter_map(|s| at(*s)) {
+                let (a, b) = (root(&mut parent, me), root(&mut parent, s));
+                parent[a.max(b)] = a.min(b);
             }
+        }
+        let mut members: Vec<Vec<usize>> = vec![Vec::new(); ids.len()];
+        for i in 0..ids.len() {
+            let r = root(&mut parent, i);
+            members[r].push(i);
+        }
+        // the same packing as `plan_chunks`: components in the order of their lowest id, each added to the
+        // last chunk while it fits
+        let limit = u64::from(self.advanced_chunk);
+        let (mut chunk, mut filled, mut k): (Vec<(EntityId, u64)>, u64, usize) = (Vec::new(), 0, 0);
+        for rec in sorted.records()? {
+            let row = rec?;
+            let mut c = Cursor { bytes: &row, at: 0 };
+            let id = EntityId::new(c.u32()?).map_err(|_| corrupt("an entity id out of range"))?;
+            let (offset, size) = (c.u64()?, c.u64()?);
+            let (bytes, group): (u64, Vec<(EntityId, u64)>) = match ids.binary_search(&id) {
+                Ok(i) => {
+                    let r = root(&mut parent, i);
+                    if r != i {
+                        continue;
+                    }
+                    let group: Vec<_> = members[r].iter().map(|m| (ids[*m], linked[&ids[*m]])).collect();
+                    (group.iter().map(|g| g.1.1).sum(), group.into_iter().map(|g| (g.0, g.1.0)).collect())
+                }
+                Err(_) => (size, vec![(id, offset)]),
+            };
+            if !chunk.is_empty() && filled + bytes <= limit {
+                chunk.extend(group);
+                filled += bytes;
+            } else {
+                if !chunk.is_empty() {
+                    self.emit_chunk(std::mem::replace(&mut chunk, group), k)?;
+                    k += 1;
+                } else {
+                    chunk = group;
+                }
+                filled = bytes;
+            }
+        }
+        if !chunk.is_empty() {
+            self.emit_chunk(chunk, k)?;
+        }
+        Ok(())
+    }
+
+    /// One chunk of advanced curves: the members in id order, read back from the log of the pushes.
+    fn emit_chunk(&mut self, mut chunk: Vec<(EntityId, u64)>, k: usize) -> Result<(), FinishError> {
+        chunk.sort_unstable();
+        let mut items = Vec::with_capacity(chunk.len());
+        for (_, offset) in &chunk {
+            items.push(decode_advanced(&self.advanced.read_at(*offset)?)?);
+        }
+        let members: Vec<&AdvancedItem> = items.iter().collect();
+        for planned in advanced_chunk(&members, k)? {
+            self.spool.push_planned(self.options.codecs, planned)?;
         }
         Ok(())
     }
