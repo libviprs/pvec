@@ -84,10 +84,13 @@ its descriptor alone (chapter 5), fit in the same 64 bytes.\n\n",
         "| 9 | raster_index | reserved, capability-owned by 21 (`docs/RASTER.md`): the level table and tile table of one raster, `cell` = its `RasterId` | 0 | tiles stored |\n\
 | 10 | raster_tiles | reserved, capability-owned by 21 (`docs/RASTER.md`): the encoded tiles of one (raster, level, chunk), `cell` = its `RasterId` | `level * 1024 + chunk` | tiles in the chunk |\n\
 | 11 | calibration | reserved, capability-owned by 22 (`docs/CALIBRATION.md`): the scale and the georeference of the artifact, one block, `cell` 0 | 0 | records present (1 to 3) |\n\
-| 12 | source_revision | reserved, capability-owned by 29 (`docs/SOURCE_REVISION.md`): what the artifact was compiled from, one block, `cell` 0 | 0 | 1 |\n\n\
+| 12 | source_revision | reserved, capability-owned by 29 (`docs/SOURCE_REVISION.md`): what the artifact was compiled from, one block, `cell` 0 | 0 | 1 |\n\
+| 13 | identity_header | reserved, capability-owned by 30 (`docs/IDENTITY.md`): the lineage, the ordinal and `next_id` of the artifact, one block, `cell` 0 | 0 | 1 |\n\
+| 14 | identity_ids | reserved, capability-owned by 30 (`docs/IDENTITY.md`): the stable ids and revisions of last change of up to 32,768 entities, `cell` = the page index | 0 | entities in the page |\n\n\
 Kinds 9 and 10 are not in `BlockKind::ALL` and not a kind \"the format defines\" for DIR-02: their entries name capability 21, a reader that does not implement it skips them as `UnknownBlockKind` naming 21, and the rest of the kind table is unchanged. The writer puts them after every kind the format defines, so the canonical order (group, cell, kind, subtype) puts every kind 9 block next to the others, by `RasterId`, and then every kind 10 block by `RasterId` and `level * 1024 + chunk`; LAYOUT-04 keys are therefore unique, and ascending by level inside a raster. Both are optional (the must-understand flag is clear), carry the has-bounds flag (the footprint of the raster's visible box in source space for a kind 9 block, the box of the chunk's tiles for a kind 10 block), are stored with codec 0 (a tile is read as a range of its chunk, which a compressed block would not allow) and name capability 21. The layout of both is `docs/RASTER.md` sections 2 and 3; a reader reads the index of a raster the first time that raster is asked for, and a tile is one range inside its chunk, checked against the index's XXH3-64 before it is returned (INTEGRITY-05), whether or not the file has a checksum table. The chunk's own checksum in the table is full validation's.\n\n\
 Kind 11 is not in `BlockKind::ALL` either: its one entry names capability 22 (ADR 0019), a reader that does not implement 22 skips it as `UnknownBlockKind` naming 22 and reports `Effect::Uncalibrated`, and the writer puts it after every other block, kinds 9 and 10 included, so it is always the last block and a re-calibration rewrites only it, the checksum table and the directory. It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-17 before it is fetched. The layout is `docs/CALIBRATION.md`.\n\n\
-Kind 12 is not in `BlockKind::ALL` either: its one entry names capability 29 (issue 346), a reader that does not implement 29 skips it as `UnknownBlockKind` naming 29, and the writer puts it after the rasters and before the calibration, so the calibration stays the last block. It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-19 before it is fetched. The layout is `docs/SOURCE_REVISION.md`.\n",
+Kind 12 is not in `BlockKind::ALL` either: its one entry names capability 29 (issue 346), a reader that does not implement 29 skips it as `UnknownBlockKind` naming 29, and the writer puts it after the rasters and before the calibration, so the calibration stays the last block. It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-19 before it is fetched. The layout is `docs/SOURCE_REVISION.md`.\n\n\
+Kinds 13 and 14 are not in `BlockKind::ALL` either: their entries name capability 30 (issue 347), a reader that does not implement 30 skips both as `UnknownBlockKind` naming 30, and the writer puts them after the source revision and before the calibration. Both are optional, carry no bounds and are stored with codec 0. The header is held to LIMIT-20 before it is fetched, is read the first time identity is asked for and never at open, and is written for every artifact that has identity; the pages are written from the second revision of a lineage on, one for each 32,768 entities, and are in no read plan. The layout is `docs/IDENTITY.md`.\n",
     );
     s.push_str(&format!(
         "\nFlag bit 0 is must-understand: a reader that does not know the kind refuses the file (ADR 0008). \
@@ -202,8 +205,9 @@ cell, geometry type and id when the caller named the cells, and by the Hilbert k
 then the id when the writer is indexed, which is the order the spatial directory cuts its cells in, so one pass \
 numbers the cells and fills the blocks. Every block, once built and compressed with the same function the \
 in-memory writer uses, is appended to a block spool with its directory entry. The advanced curves are cut into \
-chunks by the same function as well, from a record of about sixty bytes for each curve that stays in memory (the \
-chunks are planned from the whole set); a component of composites and the curves they name is loaded together. The \
+chunks by the same packing as well: the id, offset and size of each curve go to a sorter and the chunks are planned \
+in one pass over them in id order, with only the composites and the curves they name held in memory; a component \
+of composites and the curves they name is loaded together. The \
 rasters go through the tile table of `raster::build_with`, which asks for the bytes of a tile when it reaches it and \
 hands each chunk on as soon as it is full.\n\n\
 Last, the artifact is laid out from the spool in the canonical order of section 4.3. The artifact digest is in the \
@@ -211,9 +215,9 @@ manifest, which comes first, and covers the whole file, so the layout is run twi
 and once onto the sink. Nothing reaches the sink unless every block was built and every rule of section 4.5 was \
 checked, so a refusal writes nothing, and a sink that fails is an error of its own (the files are removed all the \
 same).\n\n\
-What is held at once is: up to the budget of records in the sort buffers (a record counts as its bytes and 64 more), \
+What is held at once is: up to a quarter of the budget of records in each of the two sorters the pushes feed (the ids and the advanced curves), and at the finish up to the whole budget in the sorter that orders the hot entities while the curve sorter still holds its quarter, so at most one and a quarter times the budget in all (a record counts as its bytes and 64 more), \
 16 KiB for each of at most 64 runs open in a merge, the entities of the biggest block being built, a record for each \
-advanced curve, a directory entry for each block, and a table entry for each raster tile. The biggest block is a \
+composite curve, a directory entry for each block, and a table entry for each raster tile. The biggest block is a \
 leaf of the spatial directory for an indexed writer (at most `cell_capacity` entities), and every entity of one \
 geometry type in a cell for a writer without cells, where it is the whole drawing: a writer that has to stay bounded \
 is the indexed one.\n",

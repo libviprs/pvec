@@ -29,6 +29,7 @@ The geometric ceilings cite NP-18 in `docs/NUMERIC_POLICY.md` and take their def
 | LIMIT-17 | CalibrationBytes | `max_calibration_bytes` | 65536 | 65536 |
 | LIMIT-18 | HostBudget | `the host budget` | 18446744073709551615 | 18446744073709551615 |
 | LIMIT-19 | SourceRevisionBytes | `max_source_revision_bytes` | 1024 | 1024 |
+| LIMIT-20 | IdentityHeaderBytes | `max_identity_header_bytes` | 1024 | 1024 |
 
 ## Rationale and where each is enforced
 
@@ -53,6 +54,7 @@ The geometric ceilings cite NP-18 in `docs/NUMERIC_POLICY.md` and take their def
 | LIMIT-17 | ADR 0019: the calibration block is read at open, so it gets a ceiling far below LIMIT-02. 64 KiB is above the 49,894 bytes of the largest block the CAL rules allow (1,024 control points, a 16 KiB definition and the longest strings), so it never refuses a valid block; it is a field so a host can lower it. | the reader, from the kind 11 directory entry's stored and decoded lengths, before the block is fetched; `decode_calibration` holds its input to the constant too |
 | LIMIT-18 | A host that keeps the books of the whole machine (a viewer with several readers and a GPU) can refuse bytes the file's own ceilings allow. It is a different error from the others on purpose: the file is not too big, the machine is busy, and a retry after the host frees space can succeed. There is no field, since the host owns the number. | the allocation accountant, after the local ceiling and before the buffer is made, only when the reader was opened with a host; unreferenced cache entries are evicted first |
 | LIMIT-19 | Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it. | the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too |
+| LIMIT-20 | Issue 347: the identity header is read the first time identity is asked for, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 96 bytes the header has (and any version 1 header can have), so it never refuses a valid one; it is a field so a host can lower it. The id pages are not held to it: they are one block per 32,768 ids and LIMIT-02 and LIMIT-03 hold them. | the reader, from the kind 13 directory entry's stored and decoded lengths, before the block is fetched; `decode_header` holds its input to the constant too |
 
 ## Component stream ceilings (the paint model)
 
