@@ -14,7 +14,8 @@ static ALLOCATOR: counting_alloc::Counting = counting_alloc::Counting;
 #[test]
 fn the_budget_walk_is_a_target_with_a_libfuzzer_entry_and_a_slot_in_the_run_script() {
     assert!(TARGETS.iter().any(|(n, _)| *n == "fuzz_budget_walk"));
-    let entry = std::fs::read_to_string(repo().join("fuzz/fuzz_targets/fuzz_budget_walk.rs")).expect("entry point");
+    let entry =
+        std::fs::read_to_string(repo().join("fuzz/fuzz_targets/fuzz_budget_walk.rs")).expect("entry point");
     assert!(entry.contains("fuzz_target!") && entry.contains("pvec_fuzz::fuzz_budget_walk"));
     let manifest = std::fs::read_to_string(repo().join("fuzz/Cargo.toml")).unwrap();
     assert!(manifest.contains("name = \"fuzz_budget_walk\""));
