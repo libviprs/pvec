@@ -194,7 +194,11 @@ fn kinds_13_and_14_are_owned_by_capability_30() {
     let base = crafted(vec![RawBlock { capability: 21, ..block(13, 0, 1, vec![0; 8]) }]);
     // 21 is declared too, so the block names a capability the file has, and the wrong owner is the only fault
     let wrong = rebuild(&base, Integrity::Full, |m, _| {
-        m.capabilities.push(Declared { id: cap(21), requirement: Requirement::Optional, version: Version::new(1, 0, 0) });
+        m.capabilities.push(Declared {
+            id: cap(21),
+            requirement: Requirement::Optional,
+            version: Version::new(1, 0, 0),
+        });
         m.capabilities.sort_by_key(|d| d.id);
     });
     let Outcome::Refuse(r) = negotiate(&wrong.manifest, &wrong.entries, &ReaderCapabilities::v1()) else {
