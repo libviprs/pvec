@@ -46,6 +46,32 @@ impl fmt::Display for EntityId {
     }
 }
 
+/// An id that survives a recompile of the same source (issue 347, E3.8): unique in one lineage and never reused there.
+///
+/// It is a second, cold thing beside [`EntityId`], which stays a dense file-local u32. A separate type so a stable id
+/// can never be mixed up with a file-local one (invariant, and the public API names it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(transparent)]
+pub struct StableId(u64);
+
+impl StableId {
+    /// A stable id from its number.
+    pub const fn new(n: u64) -> StableId {
+        StableId(n)
+    }
+
+    /// The number.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl fmt::Display for StableId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "s{}", self.0)
+    }
+}
+
 /// Why an id or a table operation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]

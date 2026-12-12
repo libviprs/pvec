@@ -8,7 +8,7 @@
 //!
 //! Decompression is where a hostile file is cheapest to make expensive, so it is bounded twice. The
 //! reader refuses a descriptor whose declared decoded length is above the expansion ratio before the
-//! length is reserved (`limits.rs`), and [`decompress`] is given that declared length and stops there:
+//! length is reserved (`limits.rs`), and [`decompress_into`] is given a slice of that declared length and stops there:
 //! a stream that would write more is [`CodecError::Overrun`], never an allocation of what it wanted, and a
 //! stream that ends short is [`CodecError::Short`], never a short block.
 
@@ -135,42 +135,54 @@ pub fn compress(codec: Codec, bytes: &[u8]) -> Vec<u8> {
     }
 }
 
-/// Decompresses `stored` into exactly `declared` bytes.
+/// Decompresses `stored` into `out`, whose length is the declared decoded length.
 ///
-/// `declared` is what the directory entry says and what the caller has already held to its limits and
-/// reserved; this never allocates more than that for the output. A stream that has more to write is
-/// [`CodecError::Overrun`], one that ends short is [`CodecError::Short`], and anything the codec cannot
+/// The caller has already held that length to its limits and reserved it; this writes nowhere else. A stream
+/// that has more to write than `out` holds is [`CodecError::Overrun`], one that ends short is
+/// [`CodecError::Short`] (what it wrote is in `out`, the rest untouched), and anything the codec cannot
 /// parse is [`CodecError::Malformed`]. It does not panic on any input.
-pub fn decompress(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, CodecError> {
+pub fn decompress_into(codec: Codec, stored: &[u8], out: &mut [u8]) -> Result<(), CodecError> {
+    let declared = out.len();
     let declared64 = declared as u64;
     match codec {
         Codec::None => match stored.len().cmp(&declared) {
-            core::cmp::Ordering::Equal => Ok(stored.to_vec()),
+            core::cmp::Ordering::Equal => {
+                out.copy_from_slice(stored);
+                Ok(())
+            }
             core::cmp::Ordering::Greater => Err(CodecError::Overrun { declared: declared64 }),
             core::cmp::Ordering::Less => {
                 Err(CodecError::Short { declared: declared64, got: stored.len() as u64 })
             }
         },
-        Codec::Lz4 => {
-            let mut out = vec![0u8; declared];
-            match lz4_flex::block::decompress_into(stored, &mut out) {
-                Ok(n) if n == declared => Ok(out),
-                Ok(n) => Err(CodecError::Short { declared: declared64, got: n as u64 }),
-                Err(DecompressError::OutputTooSmall { .. }) => {
-                    Err(CodecError::Overrun { declared: declared64 })
-                }
-                Err(_) => Err(CodecError::Malformed),
-            }
-        }
-        Codec::Deflate => match miniz_oxide::inflate::decompress_to_vec_with_limit(stored, declared) {
-            Ok(out) if out.len() == declared => Ok(out),
-            Ok(out) => Err(CodecError::Short { declared: declared64, got: out.len() as u64 }),
-            Err(e) if e.status == TINFLStatus::HasMoreOutput => {
-                Err(CodecError::Overrun { declared: declared64 })
-            }
+        Codec::Lz4 => match lz4_flex::block::decompress_into(stored, out) {
+            Ok(n) if n == declared => Ok(()),
+            Ok(n) => Err(CodecError::Short { declared: declared64, got: n as u64 }),
+            Err(DecompressError::OutputTooSmall { .. }) => Err(CodecError::Overrun { declared: declared64 }),
             Err(_) => Err(CodecError::Malformed),
         },
+        Codec::Deflate => {
+            use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+            // raw deflate (no zlib header), into a buffer that does not wrap
+            let flags = inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+            let mut state = Box::<DecompressorOxide>::default();
+            let (status, _, written) = decompress(&mut state, stored, out, 0, flags);
+            match status {
+                TINFLStatus::Done if written == declared => Ok(()),
+                TINFLStatus::Done => Err(CodecError::Short { declared: declared64, got: written as u64 }),
+                TINFLStatus::HasMoreOutput => Err(CodecError::Overrun { declared: declared64 }),
+                _ => Err(CodecError::Malformed),
+            }
+        }
     }
+}
+
+/// Decompresses `stored` into a new vector of exactly `declared` bytes, with the verdicts of
+/// [`decompress_into`]. The reader decodes into aligned storage and does not call this; it is for callers
+/// that want the bytes owned.
+pub fn decompress(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, CodecError> {
+    let mut out = vec![0u8; declared];
+    decompress_into(codec, stored, &mut out).map(|()| out)
 }
 
 /// Compresses `bytes` with `codec` and returns what a writer stores: the compressed stream and `codec` when

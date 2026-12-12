@@ -9,7 +9,7 @@
 //! sampling guess. A Newton step on `(C(t) - p) . C'(t)` then polishes the parameter.
 
 use pvec_geometry::{Curve, Curve2d, Placement2, Point2, Side};
-use pvec_numeric::Policy;
+use pvec_numeric::{HIT_BUDGET, HIT_MAX_LEAVES, Policy};
 
 /// The nearest point of a curve: its distance and its parameter under the curve's own domain.
 #[derive(Clone, Copy, Debug)]
@@ -17,12 +17,6 @@ pub(crate) struct Nearest {
     pub(crate) distance: f64,
     pub(crate) param: f64,
 }
-
-/// The most midpoint evaluations one query spends on one curve, so a hostile curve cannot stall a pick.
-const BUDGET: usize = 200_000;
-
-/// The most leaves one smooth piece polishes.
-const MAX_LEAVES: usize = 4096;
 
 /// Maps a piece's own parameter to the entity curve's parameter: `top = offset + scale * own`.
 #[derive(Clone, Copy)]
@@ -133,6 +127,9 @@ fn spans<'a>(
             continue;
         }
         // The derivative control points of the span: i = k-p ..= k-1, over knot gaps U[i+p+1] - U[i+1].
+        // Rational bound: measured from the span's first control point, so a drawing far from the origin gets the
+        // same bound as the same drawing at the origin (the derivative of a curve does not depend on where it is).
+        let r = cps[k - p];
         let (mut dp, mut dw, mut wmin, mut pmax) = (0.0f64, 0.0f64, f64::INFINITY, 0.0f64);
         for i in (k - p)..k {
             let gap = knots[i + p + 1] - knots[i + 1];
@@ -144,8 +141,8 @@ fn spans<'a>(
                 None => dp = dp.max(f * dist(cps[i], cps[i + 1])),
                 Some(w) => {
                     let (dx, dy) = (
-                        w[i + 1] * cps[i + 1].x - w[i] * cps[i].x,
-                        w[i + 1] * cps[i + 1].y - w[i] * cps[i].y,
+                        w[i + 1] * (cps[i + 1].x - r.x) - w[i] * (cps[i].x - r.x),
+                        w[i + 1] * (cps[i + 1].y - r.y) - w[i] * (cps[i].y - r.y),
                     );
                     dp = dp.max(f * dx.hypot(dy));
                     dw = dw.max(f * (w[i + 1] - w[i]).abs());
@@ -157,7 +154,7 @@ fn spans<'a>(
             Some(w) => {
                 for j in (k - p)..=k {
                     wmin = wmin.min(w[j]);
-                    pmax = pmax.max(cps[j].x.hypot(cps[j].y));
+                    pmax = pmax.max((cps[j].x - r.x).hypot(cps[j].y - r.y));
                 }
                 (dp + pmax * dw) / wmin
             }
@@ -185,10 +182,15 @@ pub(crate) fn nearest(curve: &Curve, p: Point2, cutoff: f64, scale: f64) -> Opti
     pieces(curve, None, Map::IDENTITY, &mut all);
     // Newton squares the error of a leaf, so a leaf of the square root of the policy's relative tolerance
     // is polished to the policy tolerance itself.
-    let leaf_eps = Policy::V1.rel.sqrt() * (scale + dist(p, Point2::new(0.0, 0.0)));
+    // The query's distance is measured from the middle of the curve's box, not from the origin: a drawing at
+    // 1e9 would otherwise make the leaf as wide as the whole curve and Newton would settle on the wrong vertex.
+    let centre = curve.bounds().map_or(Point2::new(0.0, 0.0), |b| {
+        Point2::new(0.5 * (b.min().x + b.max().x), 0.5 * (b.min().y + b.max().y))
+    });
+    let leaf_eps = Policy::V1.rel.sqrt() * (scale + dist(p, centre));
     let mut best = Best { distance: cutoff, param: f64::NAN };
     let mut found = false;
-    let mut budget = BUDGET;
+    let mut budget = HIT_BUDGET;
     for piece in &all {
         match *piece {
             Piece::Segment { a, b, s0, s1, map } => {
@@ -213,9 +215,39 @@ pub(crate) fn nearest(curve: &Curve, p: Point2, cutoff: f64, scale: f64) -> Opti
     found.then_some(Nearest { distance: best.distance, param: best.param })
 }
 
-/// The exact distance from `p` to `curve` in source units, or `None` for a curve with no hit test (a kind added
-/// later) or one this cannot measure (an unbounded line). The accuracy scale is the curve's own size.
-#[cfg(feature = "unstable-stream")]
+/// The exact distance from the point `(x, y)` to `curve`, with no tessellation and no feature needed.
+///
+/// The contract, which a consumer can rely on:
+///
+/// * Everything is `f64`, in and out, in the source space of the curve. Nothing is narrowed and no unit is
+///   converted.
+/// * The result is `None` exactly when the curve has no finite distance to offer: a curve kind added after this
+///   release (it has no hit test yet, and is never picked rather than picked wrongly), or one that cannot be
+///   measured, such as an unbounded line. Every bounded curve of this release gives `Some`.
+/// * The accuracy is the numeric policy's geometric tolerance at the curve's own size and the magnitude of the
+///   coordinates (`Policy::V1.tol`, NP-04). Ellipses and splines are refined by branch and bound that stops
+///   at `sqrt(Policy::V1.rel)` of the curve size plus the query's distance from the middle of the curve's box, and spends at most
+///   `HIT_BUDGET` midpoint evaluations and polishes at most `HIT_MAX_LEAVES` leaves per query. A piece that runs
+///   out of budget returns the best distance found, never an error.
+///
+/// `docs/NUMERIC_POLICY.md` has the table of constants a consumer should read instead of keeping its own.
+///
+/// ```
+/// use pvec::{Curve, Point2, curve_distance};
+/// use pvec_geometry::Polyline;
+/// use pvec_numeric::{HIT_BUDGET, HIT_MAX_LEAVES, Policy};
+///
+/// // the constants the contract names
+/// let (abs, rel, ulp) = (Policy::V1.abs, Policy::V1.rel, Policy::V1.ulp);
+/// assert!(abs > 0.0 && rel > abs && ulp > 0);
+/// assert!(Policy::V1.tol(100.0, 1.0e9 + 0.0) >= f64::from(ulp) * pvec_numeric::ulp_of(1.0e9 + 0.0));
+/// assert!(rel.sqrt() > rel);
+/// assert!(HIT_MAX_LEAVES < HIT_BUDGET);
+/// assert!(pvec_numeric::MAX_ABS_COORD > 1_000_000_000.0);
+///
+/// let line = Curve::Polyline(Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 10.0, y: 0.0 }]).unwrap());
+/// assert_eq!(curve_distance(&line, 5.0, 3.0), Some(3.0));
+/// ```
 pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64> {
     let scale = curve.bounds().map_or(1.0, |b| b.diagonal());
     nearest(curve, Point2::new(x, y), f64::INFINITY, scale).map(|n| n.distance)
@@ -225,8 +257,8 @@ pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64> {
 /// piece is refined by the same speed-bound proof as [`curve_distance`]: an interval whose midpoint is `g` from the box
 /// cannot reach it when `g` exceeds the speed bound times the half width, and one that narrows below the policy
 /// tolerance with the box still in reach counts as touching. A piece that spends the whole budget counts as touching
-/// too, so a pick errs towards finding the entity.
-#[cfg(feature = "unstable-stream")]
+/// too, so a pick errs towards finding the entity. The units, the `f64` types and the policy constants are those of
+/// [`curve_distance`]; the stop is `Policy::V1.rel` of the curve size plus the box diagonal.
 pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
     let gap = |q: Point2| {
         (min[0] - q.x).max(0.0).max(q.x - max[0]).hypot((min[1] - q.y).max(0.0).max(q.y - max[1]))
@@ -235,7 +267,7 @@ pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
     let eps = Policy::V1.rel * (curve.bounds().map_or(1.0, |b| b.diagonal()) + extent);
     let mut all = Vec::new();
     pieces(curve, None, Map::IDENTITY, &mut all);
-    let mut budget = BUDGET;
+    let mut budget = HIT_BUDGET;
     // refines one curved piece over `lo..hi` with the speed bound `speed`
     let mut curved = |eval: &dyn Fn(f64) -> Option<Point2>, lo: f64, hi: f64, speed: f64| {
         let mut stack = vec![(lo, hi)];
@@ -370,7 +402,7 @@ fn refine(
         stack.push((m, b));
     }
     leaves.sort_by(|x, y| x.0.total_cmp(&y.0));
-    for &(lower, a, b, m, d) in leaves.iter().take(MAX_LEAVES) {
+    for &(lower, a, b, m, d) in leaves.iter().take(HIT_MAX_LEAVES) {
         if lower >= best.distance {
             break;
         }
