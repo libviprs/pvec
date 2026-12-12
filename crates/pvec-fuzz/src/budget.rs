@@ -83,7 +83,8 @@ pub fn fuzz_budget_walk(data: &[u8]) -> String {
     while at < data.len() && at < 3 + 2 * 64 {
         let (op, arg) = (data[at], head(at + 1));
         at += 2;
-        let (live, host_total, calls) = (accountant.live(), books.total(), books.calls.load(Ordering::Relaxed));
+        let (live, host_total, calls) =
+            (accountant.live(), books.total(), books.calls.load(Ordering::Relaxed));
         if op & 3 == 3 {
             if !held.is_empty() {
                 drop(held.swap_remove(usize::from(arg) % held.len()));
@@ -98,12 +99,20 @@ pub fn fuzz_budget_walk(data: &[u8]) -> String {
                     held.push(r);
                 }
                 Err(e) => {
-                    assert_eq!((accountant.live(), books.total()), (live, host_total), "a refusal held bytes");
+                    assert_eq!(
+                        (accountant.live(), books.total()),
+                        (live, host_total),
+                        "a refusal held bytes"
+                    );
                     match e.limit {
                         LimitKind::HostBudget => host_said_no = true,
                         LimitKind::AllocationBudget => {
                             local_said_no = true;
-                            assert_eq!(books.calls.load(Ordering::Relaxed), calls, "a local refusal asked the host");
+                            assert_eq!(
+                                books.calls.load(Ordering::Relaxed),
+                                calls,
+                                "a local refusal asked the host"
+                            );
                         }
                         other => panic!("a reservation refused with {other:?}"),
                     }
