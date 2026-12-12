@@ -10,10 +10,12 @@ use crate::{Bounds2, CapabilityId, Curve, EntityId, PvecError, PvecReader, PvecW
 use pvec_capabilities::{Registry, Version};
 use pvec_components::{RASTER_CAPABILITY, encode_rasters};
 use pvec_container::Bounds;
+use pvec_container::compress::CodecPolicy;
+use pvec_container::integrity::Integrity;
 use pvec_container::source::MemorySource;
 use pvec_container::spill::{ExternalSorter, SpillError};
 use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, SpillWriter};
-use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
+use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig, WriterOptions};
 use pvec_stream::{
     DirectoryBuilder, DirectoryError, EntityBox, Tier0Builder, Tier0Error, Tier0Outcome, Tier0Params,
     build_directory, entity_key, tier0_blocks, tier0_outcome,
@@ -160,6 +162,52 @@ impl PvecWriter {
         let mut writer = PvecWriter::new(manifest)?;
         writer.index = Some(Indexing { config, capacity: cell_capacity, tier0_max_error, log: Vec::new() });
         Ok(writer)
+    }
+}
+
+impl PvecWriter {
+    /// [`PvecWriter::new_indexed`] over a spill (see [`PvecWriter::with_spill`]) for a producer that cannot give the
+    /// drawing's bounds before the first push. `manifest.bounds` is ignored: the writer tracks the union of what is
+    /// pushed, and the sealed manifest carries it. The spill holds the records as they arrive, and `finish_to` reads
+    /// it once more to key each entity by its centre on the grid over the finished box and sort it into runs, so the
+    /// budget and the fan-in of the merge are what they are for any spilled writer.
+    ///
+    /// For the same entities in the same order the artifact is the one `new_indexed` gives with the true bounds,
+    /// byte for byte, whatever the budget. Ask [`PvecWriter::accepts`] before a push to know that a curve will not
+    /// be refused, and give ids only to the curves that pass: ids stay dense and nothing needs a second pass.
+    pub fn new_streaming(
+        manifest: crate::Manifest,
+        cell_capacity: u32,
+        tier0_max_error: Option<f64>,
+        root: &std::path::Path,
+        budget: u64,
+    ) -> Result<PvecWriter, PvecError> {
+        let mut writer = PvecWriter::new_indexed(manifest, cell_capacity, tier0_max_error)?;
+        writer.config.bounds = None;
+        writer.with_spill(root, budget)
+    }
+
+    /// Whether [`PvecWriter::push`] would take `curve`, and the seal would not refuse it for a rule of the curve,
+    /// without touching the writer: the same rules, in the order they fire (the push's own, then the Tier 0 bound
+    /// when the writer has one, then the rules of the block the curve is stored in), as an error with the rule that
+    /// refuses it. The answer is a function of the curve and the writer's Tier 0 bound, and does not depend on the
+    /// id the curve would get or on anything already pushed. What it cannot say is what needs the whole file: ids
+    /// used twice or with a gap under a Tier 0 bound, the entity count and the ceilings of a block, which still
+    /// fail at the seal with nothing published. It builds the block of one entity in a writer with no codec and no
+    /// checksum or digest and drops it: the rules of the curve fire where the block is built, before the codec and
+    /// the integrity records, and a block of one entity is far under every ceiling a codec could change, so the
+    /// answer is the same and the cost is the block build alone. A composite is not a curve here: it is refused, as it is by
+    /// [`PvecWriter::push`].
+    pub fn accepts(&self, curve: &Curve) -> Result<(), PvecError> {
+        let first = EntityId::new(0).map_err(|_| write_error("WRT-07"))?;
+        let options = WriterOptions { integrity: Integrity::None, codecs: CodecPolicy::NONE };
+        let mut lone =
+            ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
+        lone.push_curve(first, 0, 0, curve).map_err(refused)?;
+        if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
+            tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;
+        }
+        lone.finish().map(drop).map_err(refused)
     }
 }
 
