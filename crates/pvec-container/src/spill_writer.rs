@@ -38,7 +38,10 @@ use crate::writer::{
     raster_blocks_of, stream_block_of, union,
 };
 use pvec_capabilities::{CapabilityId, Registry, Version};
-use pvec_components::{CALIBRATION_CAPABILITY, Calibration, RASTER_CAPABILITY, RasterId, Stream};
+use pvec_components::{
+    CALIBRATION_CAPABILITY, Calibration, RASTER_CAPABILITY, RasterId, SOURCE_REVISION_CAPABILITY,
+    SourceRevision, Stream,
+};
 use pvec_entity::EntityId;
 use pvec_geometry::Curve;
 use std::collections::{BTreeMap, BTreeSet};
@@ -568,6 +571,7 @@ pub struct SpillWriter {
     sniff_tiles: bool,
     derived: Vec<Derived>,
     calibration: Option<RawBlock>,
+    source_revision: Option<RawBlock>,
 }
 
 impl SpillWriter {
@@ -608,6 +612,7 @@ impl SpillWriter {
             sniff_tiles: true,
             derived: Vec::new(),
             calibration: None,
+            source_revision: None,
             store,
             budget,
         })
@@ -616,6 +621,12 @@ impl SpillWriter {
     /// Sets the calibration of the artifact, as [`crate::writer::ContainerWriter::calibration`] does.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), FinishError> {
         self.calibration = Some(crate::writer::calibration_block(calibration)?);
+        Ok(())
+    }
+
+    /// Sets the source revision of the artifact, as [`crate::writer::ContainerWriter::source_revision`] does.
+    pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError> {
+        self.source_revision = Some(crate::writer::source_revision_block(revision)?);
         Ok(())
     }
 
@@ -925,7 +936,8 @@ impl SpillWriter {
         let declared = streams
             .iter()
             .map(|s| s.capability)
-            .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY));
+            .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
+            .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY));
         let (capabilities, min_reader) = declare(&self.config.capabilities, declared, true, &Registry::v1())?;
         let source_bounds = match self.config.bounds {
             Some(b) => checked_bounds(b).ok_or(WriteError::BadBounds { id: None })?,
@@ -946,7 +958,10 @@ impl SpillWriter {
             self.spool.push_planned(policy, planned)?;
         }
         self.emit_rasters(streams.iter().find(|s| s.capability == RASTER_CAPABILITY))?;
-        // the calibration is the last block, as `ContainerWriter::finish` writes it
+        // the source revision, then the calibration as the last block, as `ContainerWriter::finish` writes them
+        if let Some(block) = self.source_revision.take() {
+            self.spool.push(block)?;
+        }
         if let Some(block) = self.calibration.take() {
             self.spool.push(block)?;
         }

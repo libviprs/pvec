@@ -112,6 +112,8 @@ pub mod ids {
     pub const BACKGROUND_FILL: CapabilityId = CapabilityId::new(27);
     /// The entity link stream (issue 324).
     pub const ENTITY_LINK: CapabilityId = CapabilityId::new(28);
+    /// The source revision record (issue 346, EPIC E).
+    pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
@@ -676,7 +678,7 @@ impl Registry {
     }
 
     /// The v1 registry: the thirteen capabilities of the semantic profile, the seven component streams, the raster
-    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) and the background fill and link streams 27 and 28 (1.4.0).
+    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) the background fill and link streams 27 and 28 (1.4.0) and the source revision record 29 (1.5.0).
     pub fn v1() -> Registry {
         let g = |id: CapabilityId,
                  name: &'static str,
@@ -902,6 +904,11 @@ impl Registry {
                 ids::ENTITY_LINK,
                 "entity_link",
                 "a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324",
+            ),
+            c(
+                ids::SOURCE_REVISION,
+                "source_revision",
+                "what the artifact was compiled from, as the digest and length of the source, the digest of the conversion parameters and a display label, in one block of kind 12 read at open; embeds no curve; see issue 346",
             ),
         ];
         let mut entries = entries;

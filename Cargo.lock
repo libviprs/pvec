@@ -79,6 +79,7 @@ dependencies = [
  "pvec-geometry",
  "pvec-interchange",
  "pvec-numeric",
+ "pvec-sources",
  "pvec-stream",
  "pvec-testkit",
 ]
@@ -169,6 +170,7 @@ dependencies = [
 name = "pvec-facade"
 version = "0.1.0"
 dependencies = [
+ "pvec-bench",
  "pvec-capabilities",
  "pvec-checks",
  "pvec-codec",
