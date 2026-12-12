@@ -22,7 +22,9 @@ fn oracle(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, Codec
         Codec::None => match stored.len().cmp(&declared) {
             core::cmp::Ordering::Equal => Ok(stored.to_vec()),
             core::cmp::Ordering::Greater => Err(CodecError::Overrun { declared: declared64 }),
-            core::cmp::Ordering::Less => Err(CodecError::Short { declared: declared64, got: stored.len() as u64 }),
+            core::cmp::Ordering::Less => {
+                Err(CodecError::Short { declared: declared64, got: stored.len() as u64 })
+            }
         },
         Codec::Lz4 => {
             let mut out = vec![0u8; declared];
@@ -206,7 +208,9 @@ fn issue_336_every_block_of_the_corpus_reads_back_the_oracles_bytes_under_every_
                 for i in 0..art.entries.len() as u32 {
                     let id = BlockId(i);
                     match r.read_block(id) {
-                        Ok(b) => assert_eq!(b.as_bytes(), expected(&art, id), "{codec:?} block {i} pass {pass}"),
+                        Ok(b) => {
+                            assert_eq!(b.as_bytes(), expected(&art, id), "{codec:?} block {i} pass {pass}")
+                        }
                         Err(ReadError::Layout { .. }) | Err(ReadError::Skipped { .. }) => {}
                         Err(e) => panic!("{codec:?} block {i}: {e}"),
                     }
@@ -246,7 +250,8 @@ fn issue_336_a_stored_block_still_copies_once_into_aligned_storage() {
 #[test]
 fn issue_336_a_read_that_lands_on_a_recycled_buffer_allocates_only_its_fetch() {
     let (art, hot) = fixture(Codec::Lz4);
-    let biggest = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
+    let biggest =
+        hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
     let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
     let r = open(&art, cfg);
     r.read_block(hot[0]).expect("reads");
@@ -263,7 +268,8 @@ fn issue_336_a_read_that_lands_on_a_recycled_buffer_allocates_only_its_fetch() {
 fn issue_336_recycling_is_off_by_default_and_changes_nothing() {
     assert_eq!(ReaderConfig::default().recycle_bytes, 0);
     let (art, hot) = fixture(Codec::Lz4);
-    let biggest = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
+    let biggest =
+        hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
     let r = open(&art, ReaderConfig { cache_bytes: biggest, ..ReaderConfig::default() });
     for id in &hot {
         r.read_block(*id).expect("reads");
@@ -274,7 +280,8 @@ fn issue_336_recycling_is_off_by_default_and_changes_nothing() {
 #[test]
 fn issue_336_the_pool_stays_charged_and_is_bounded_so_live_never_passes_cache_plus_pool() {
     let (art, hot) = fixture(Codec::None);
-    let sizes: Vec<u64> = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).collect();
+    let sizes: Vec<u64> =
+        hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).collect();
     let biggest = *sizes.iter().max().unwrap();
     let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: biggest, ..ReaderConfig::default() };
     let r = open(&art, cfg);
@@ -294,7 +301,8 @@ fn issue_336_the_pool_stays_charged_and_is_bounded_so_live_never_passes_cache_pl
 #[test]
 fn issue_336_a_leased_block_is_never_recycled_under_its_holder() {
     let (art, hot) = fixture(Codec::Lz4);
-    let biggest = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
+    let biggest =
+        hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
     let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
     let r = open(&art, cfg);
     let lease = r.read_block(hot[0]).expect("reads");
@@ -325,13 +333,15 @@ fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was(
             .map(|(i, _)| BlockId(i as u32))
             .collect();
         let entry = art.entries[hot[1].0 as usize];
-        let biggest = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
+        let biggest =
+            hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
         let (mut codec_errors, mut other_errors) = (0, 0);
         for recycle in [0, 4 * biggest] {
             for at in entry.offset as usize..(entry.offset + u64::from(entry.stored_length)) as usize {
                 let mut bytes = art.bytes.clone();
                 bytes[at] ^= 0x5A;
-                let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: recycle, ..ReaderConfig::default() };
+                let cfg =
+                    ReaderConfig { cache_bytes: biggest, recycle_bytes: recycle, ..ReaderConfig::default() };
                 let r = ContainerReader::open(MemorySource::new(bytes), cfg).expect("opens");
                 r.read_block(hot[0]).expect("intact");
                 r.read_block(hot[2]).expect("intact, and the first block's storage goes to the pool");
@@ -339,8 +349,16 @@ fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was(
                 match r.read_block(hot[1]) {
                     Ok(_) => {}
                     Err(e) => {
-                        if matches!(e, ReadError::Codec(_)) { codec_errors += 1 } else { other_errors += 1 }
-                        assert_eq!(r.accountant().live(), before, "sealed {sealed} byte {at} recycle {recycle}: {e}");
+                        if matches!(e, ReadError::Codec(_)) {
+                            codec_errors += 1
+                        } else {
+                            other_errors += 1
+                        }
+                        assert_eq!(
+                            r.accountant().live(),
+                            before,
+                            "sealed {sealed} byte {at} recycle {recycle}: {e}"
+                        );
                     }
                 }
             }

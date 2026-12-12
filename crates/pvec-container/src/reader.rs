@@ -26,7 +26,7 @@ use crate::blocks::arena::ArenaError;
 use crate::blocks::hot::{HotBlockView, HotError};
 use crate::blocks::raster::{IndexError, RasterIndex, Tile};
 use crate::blocks::sniff::{TileRefusal, max_tile_bytes, sniff_tile};
-use crate::compress::{Codec, CodecError};
+use crate::compress::CodecError;
 use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
@@ -75,6 +75,9 @@ pub struct ReaderConfig {
     pub capabilities: ReaderCapabilities,
     /// Refuse a file that carries no block checksum table or no artifact digest.
     pub require_integrity: bool,
+    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into. They stay
+    /// charged to the accountant, so the memory bound is the cache plus this. Zero keeps none.
+    pub recycle_bytes: u64,
 }
 
 impl Default for ReaderConfig {
@@ -86,6 +89,7 @@ impl Default for ReaderConfig {
             max_request_bytes: 16 << 20,
             capabilities: ReaderCapabilities::v1(),
             require_integrity: false,
+            recycle_bytes: 0,
         }
     }
 }
@@ -242,6 +246,11 @@ impl DecodedBlock {
         DecodedBlock { id, entry, bytes, _reservation: reservation }
     }
 
+    /// Gives up the storage and the room it is charged for, so the reader can pool them.
+    pub(crate) fn into_parts(self) -> (AlignedBytes, Reservation) {
+        (self.bytes, self._reservation)
+    }
+
     /// Where the block is in the directory.
     pub fn id(&self) -> BlockId {
         self.id
@@ -346,11 +355,14 @@ pub struct ReadStats {
     pub decoded_bytes: u64,
     /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
     pub copied_source: u64,
-    /// Bytes copied after the codec ran, into the block's aligned storage (0 once #336 lands).
+    /// Bytes copied into a block's aligned storage once the stored bytes were in hand: a block stored as it
+    /// is copies once, and a compressed block's codec writes into the storage itself, so it copies nothing.
     pub copied_decode: u64,
-    /// Buffers the reader allocated for blocks: one per fetch, one per decompression, one per aligned
-    /// block.
+    /// Buffers the reader allocated for blocks: one per fetch and one per aligned block that did not land
+    /// on recycled storage.
     pub buffers: u64,
+    /// Blocks decoded into storage recycled from an evicted block.
+    pub recycled: u64,
 }
 
 /// What a full validation found.
@@ -378,6 +390,7 @@ struct Counters {
     copied_source: AtomicU64,
     copied_decode: AtomicU64,
     buffers: AtomicU64,
+    recycled: AtomicU64,
 }
 
 struct CacheEntry {
@@ -396,11 +409,51 @@ struct Cache {
     bytes: u64,
     budget: u64,
     tick: u64,
+    /// Storage of evicted blocks nobody held, with the room it is still charged for, ready to decode into.
+    pool: Vec<(AlignedBytes, Reservation)>,
+    pool_bytes: u64,
+    recycle_budget: u64,
 }
 
 impl Cache {
-    fn new(budget: u64) -> Cache {
-        Cache { map: HashMap::new(), order: BTreeMap::new(), bytes: 0, budget, tick: 0 }
+    fn new(budget: u64, recycle_budget: u64) -> Cache {
+        Cache {
+            map: HashMap::new(),
+            order: BTreeMap::new(),
+            bytes: 0,
+            budget,
+            tick: 0,
+            pool: Vec::new(),
+            pool_bytes: 0,
+            recycle_budget,
+        }
+    }
+
+    /// Keeps the storage of a block nobody holds, when the pool has room. False when it is let go.
+    fn pool_push(&mut self, bytes: AlignedBytes, room: Reservation) -> bool {
+        let len = bytes.len() as u64;
+        if self.pool_bytes + len > self.recycle_budget {
+            return false;
+        }
+        self.pool_bytes += len;
+        self.pool.push((bytes, room));
+        true
+    }
+
+    /// The smallest pooled storage that holds `len` bytes, with the room it is charged for.
+    fn take_recycled(&mut self, len: usize) -> Option<(AlignedBytes, Reservation)> {
+        let at = (0..self.pool.len())
+            .filter(|i| self.pool[*i].0.fits(len))
+            .min_by_key(|i| self.pool[*i].0.len())?;
+        let taken = self.pool.swap_remove(at);
+        self.pool_bytes -= taken.0.len() as u64;
+        Some(taken)
+    }
+
+    /// Lets go of everything pooled, giving its room back. True when there was something.
+    fn release_pool(&mut self) -> bool {
+        self.pool_bytes = 0;
+        !std::mem::take(&mut self.pool).is_empty()
     }
 
     fn get(&mut self, id: BlockId) -> Option<Arc<DecodedBlock>> {
@@ -417,10 +470,19 @@ impl Cache {
         block.as_bytes().len() as u64
     }
 
-    fn remove(&mut self, id: BlockId) {
-        if let Some(e) = self.map.remove(&id) {
-            self.order.remove(&e.tick);
-            self.bytes -= Cache::cost(&e.block);
+    /// Takes an entry out. Returns the bytes that went back to the accountant: none when somebody still
+    /// holds the block (it stays charged until the lease drops) or when its storage went to the pool.
+    fn remove(&mut self, id: BlockId) -> u64 {
+        let Some(e) = self.map.remove(&id) else { return 0 };
+        self.order.remove(&e.tick);
+        let cost = Cache::cost(&e.block);
+        self.bytes -= cost;
+        match Arc::try_unwrap(e.block) {
+            Ok(block) => {
+                let (bytes, room) = block.into_parts();
+                if self.pool_push(bytes, room) { 0 } else { cost }
+            }
+            Err(_) => 0,
         }
     }
 
@@ -432,12 +494,7 @@ impl Cache {
         let (mut freed, mut evicted) = (0, 0);
         while self.bytes > self.budget {
             let Some(victim) = self.order.values().next().copied() else { break };
-            if let Some(e) = self.map.get(&victim) {
-                if Arc::strong_count(&e.block) == 1 {
-                    freed += Cache::cost(&e.block);
-                }
-            }
-            self.remove(victim);
+            freed += self.remove(victim);
             evicted += 1;
         }
         (freed, evicted)
@@ -510,7 +567,7 @@ enum TilePlan {
 impl Shared {
     fn new(core: Core, config: ReaderConfig, counters: Counters, acct: Accountant) -> Shared {
         Shared {
-            cache: Mutex::new(Cache::new(config.cache_bytes)),
+            cache: Mutex::new(Cache::new(config.cache_bytes, config.recycle_bytes)),
             core,
             config,
             counters,
@@ -731,7 +788,17 @@ impl Shared {
             match self.acct.reserve_as(class, bytes) {
                 Ok(r) => return Ok(r),
                 Err(e) => {
-                    let evicted = self.cache.lock().map(|mut c| c.evict_unreferenced()).unwrap_or(false);
+                    // pooled storage goes first: it is charged and serves nobody until a decode takes it
+                    let evicted = self
+                        .cache
+                        .lock()
+                        .map(|mut c| {
+                            if c.release_pool() {
+                                return false;
+                            }
+                            c.evict_unreferenced()
+                        })
+                        .unwrap_or(false);
                     if !evicted {
                         return Err(ReadError::Limit(e));
                     }
@@ -746,10 +813,10 @@ impl Shared {
     /// refused here, without a request.
     fn admit(&self, id: BlockId) -> Result<(Reservation, Reservation), ReadError> {
         let entry = self.core.check_readable(id)?;
-        let in_flight = self.core.in_flight(entry);
         self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
         let decoded = self.reserve(u64::from(entry.uncompressed_length))?;
-        let transient = self.reserve_as(ByteClass::Encoded, in_flight)?;
+        // the codec writes straight into the decoded block, so only the stored bytes are in flight
+        let transient = self.reserve_as(ByteClass::Encoded, u64::from(entry.stored_length))?;
         Ok((decoded, transient))
     }
 
@@ -760,15 +827,32 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let block = Arc::new(self.core.decode(id, stored, decoded)?);
+        // storage of an evicted block, when one is pooled and big enough: its room stays charged until the
+        // decode has used it, and goes back to the pool when the decode fails
+        let wanted = self.core.check_readable(id)?.uncompressed_length as usize;
+        let pooled = self.cache.lock().ok().and_then(|mut c| c.take_recycled(wanted));
+        let (mut recycled, held) = match pooled {
+            Some((bytes, room)) => (Some(bytes), Some(room)),
+            None => (None, None),
+        };
+        let used = recycled.is_some();
+        let decoded_block = self.core.decode(id, stored, decoded, &mut recycled);
+        if let (Some(bytes), Some(room)) = (recycled, held) {
+            if let Ok(mut c) = self.cache.lock() {
+                c.pool_push(bytes, room);
+            }
+        }
+        let (block, copied, fresh) = decoded_block?;
+        let block = Arc::new(block);
         let entry = block.entry();
         let c = &self.counters;
         c.stored_bytes.fetch_add(u64::from(entry.stored_length), Ordering::Relaxed);
         c.decoded_bytes.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
-        c.copied_decode.fetch_add(u64::from(entry.uncompressed_length), Ordering::Relaxed);
-        // the aligned storage, and the decompressed vector when a codec ran
-        let packed = u64::from(entry.codec != Codec::None.id());
-        c.buffers.fetch_add(1 + packed, Ordering::Relaxed);
+        c.copied_decode.fetch_add(copied, Ordering::Relaxed);
+        c.buffers.fetch_add(fresh, Ordering::Relaxed);
+        if used && fresh == 0 {
+            c.recycled.fetch_add(1, Ordering::Relaxed);
+        }
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
             self.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -789,6 +873,7 @@ impl Shared {
             copied_source: c.copied_source.load(Ordering::Relaxed),
             copied_decode: c.copied_decode.load(Ordering::Relaxed),
             buffers: c.buffers.load(Ordering::Relaxed),
+            recycled: c.recycled.load(Ordering::Relaxed),
         }
     }
 
@@ -809,14 +894,12 @@ impl Shared {
     /// For each request of a plan: the room for what it fetches, reserved before it is asked for.
     fn admit_request(&self, request: &RangeRequest) -> Result<(Vec<Reservation>, Reservation), ReadError> {
         let mut decoded = Vec::with_capacity(request.blocks.len());
-        let mut decoder_room = 0u64;
         for id in &request.blocks {
             let entry = self.core.check_readable(*id)?;
-            decoder_room = decoder_room.max(self.core.in_flight(entry) - u64::from(entry.stored_length));
             self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
             decoded.push(self.reserve(u64::from(entry.uncompressed_length))?);
         }
-        let transient = self.reserve_as(ByteClass::Encoded, u64::from(request.len) + decoder_room)?;
+        let transient = self.reserve_as(ByteClass::Encoded, u64::from(request.len))?;
         Ok((decoded, transient))
     }
 }
@@ -922,7 +1005,11 @@ impl<S: BlockSource> ContainerReader<S> {
 
     /// As [`ContainerReader::open`], counting against `accountant`, which may carry a host budget
     /// ([`Accountant::with_host`]) and may be shared with other readers.
-    pub fn open_with(source: S, config: ReaderConfig, accountant: Accountant) -> Result<ContainerReader<S>, ReadError> {
+    pub fn open_with(
+        source: S,
+        config: ReaderConfig,
+        accountant: Accountant,
+    ) -> Result<ContainerReader<S>, ReadError> {
         config.limits.validate().map_err(ReadError::BadLimits)?;
         let counters = Counters::default();
         let acct = accountant;

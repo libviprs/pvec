@@ -62,3 +62,22 @@ x64 and arm64, the map is not worth its `unsafe` block, and this crate is remove
 `memmap2` stops being maintained, or a release changes what `Mmap::map` requires of its caller, the block is
 re-argued before the lock is updated. A second `unsafe` block in this crate, or one in any other crate, needs
 a new ADR and a panel decision, not a number changed in the check.
+
+## Amendment (#336, E2.1): a fourth block in `aligned.rs`
+
+Decoding a block took two buffers and a copy: the codec wrote into a `Vec<u8>` and `AlignedBytes::from_bytes`
+copied it, eight bytes at a time, into the `Vec<u64>` that holds the block. Writing the codec's output into
+the words themselves needs a writable byte view of them, `AlignedBytes::as_bytes_mut`, which is
+`core::slice::from_raw_parts_mut` over the same storage `as_bytes` already views with `from_raw_parts`. This
+is the fourth `unsafe` block of `aligned.rs`, and `issue_108_unsafe_policy` pins that file at four in the same
+change.
+
+The argument is the one `as_bytes` makes, with exclusivity from `&mut self`: `words` owns at least `len`
+initialised bytes (`zeroed_in` fills every word, so a recycled buffer shows nothing of its old block), `u8`
+has alignment 1 and no invalid bit pattern, and the slice borrows `self` mutably for as long as it lives.
+
+Options weighed: A, this block. B, no new `unsafe`: decompress into one reusable `Vec<u8>` and keep
+`from_bytes`, which removes one allocation and keeps the copy. C, `bytemuck::cast_slice_mut`, which moves the
+same `unsafe` into a dependency this workspace does not have and puts it further from review. The issue adopts
+A only if the copy and the two allocations cost the margin of decode time that #334 (E1.4) sets, and lands B
+otherwise, so this amendment is merged only with that number in `docs/bench/TUNING.md`.

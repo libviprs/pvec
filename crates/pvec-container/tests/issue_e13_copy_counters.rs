@@ -74,13 +74,14 @@ fn issue_333_three_compressed_blocks_cost_three_buffers_each() {
         r.read_block(*id).expect("reads");
     }
     let d = since(r.stats(), before);
-    let (stored, decoded) = (sum(&art, &hot, |e| e.stored_length), sum(&art, &hot, |e| e.uncompressed_length));
+    let (stored, decoded) =
+        (sum(&art, &hot, |e| e.stored_length), sum(&art, &hot, |e| e.uncompressed_length));
     assert!(stored < decoded);
     assert_eq!((d.stored_bytes, d.decoded_bytes), (stored, decoded));
-    // the source copies what is stored; after the codec ran, the aligned storage copies the decoded bytes
-    assert_eq!((d.copied_source, d.copied_decode), (stored, decoded));
-    // per block: source bytes, the decompressed vector, the aligned storage
-    assert_eq!((d.requests, d.buffers), (3, 9));
+    // the source copies what is stored; the codec writes into the aligned storage, so nothing is copied after it
+    assert_eq!((d.copied_source, d.copied_decode), (stored, 0));
+    // per block: source bytes and the aligned storage (#336 took the decompressed vector away)
+    assert_eq!((d.requests, d.buffers), (3, 6));
 }
 
 #[test]

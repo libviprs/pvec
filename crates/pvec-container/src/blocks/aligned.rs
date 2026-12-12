@@ -1,10 +1,10 @@
 //! A byte buffer whose first byte is 8-aligned, and the casts that read it in place.
 //!
-//! This is the only module of the crate that contains `unsafe`, in exactly three places: the
-//! `from_raw_parts` that views the zero-initialised `Vec<u64>` storage as bytes, and the `align_to`
-//! casts to `f64` and `u32`. Each carries a `SAFETY:` comment, and `pvec-checks` fails the build if an
+//! This is the only module of the crate that contains `unsafe`, in exactly four places: the
+//! `from_raw_parts` that views the zero-initialised `Vec<u64>` storage as bytes, the `from_raw_parts_mut`
+//! that views it as writable bytes (ADR 0016, amended by #336), and the `align_to` casts to `f64` and `u32`. Each carries a `SAFETY:` comment, and `pvec-checks` fails the build if an
 //! `unsafe` token appears anywhere else, without a `SAFETY:` comment, or if this file's count grows
-//! past three.
+//! past four.
 //!
 //! There is no safe spelling that yields a `&[f64]` (or `&[u32]`) borrowed from bytes: `std` offers
 //! `from_le_bytes` on copies and nothing that reinterprets a borrowed slice. A safe byte-offset column
@@ -35,12 +35,35 @@ impl AlignedBytes {
         AlignedBytes { words, len: bytes.len() }
     }
 
+    /// Zeroed storage of `len` bytes, reusing the words of `recycled` when its capacity allows. Every byte is
+    /// zero whatever `recycled` held, so nothing of an old block is visible through a short decode.
+    pub fn zeroed_in(len: usize, recycled: Option<AlignedBytes>) -> AlignedBytes {
+        let n = len.div_ceil(8);
+        let mut words = recycled.map(|r| r.words).unwrap_or_default();
+        words.clear();
+        words.resize(n, 0);
+        AlignedBytes { words, len }
+    }
+
+    /// Whether `len` bytes fit in the words this buffer already owns, so [`AlignedBytes::zeroed_in`] would not allocate.
+    pub(crate) fn fits(&self, len: usize) -> bool {
+        self.words.capacity() >= len.div_ceil(8)
+    }
+
     /// The bytes, starting on an 8-byte boundary.
     pub fn as_bytes(&self) -> &[u8] {
         // SAFETY: `words` owns `words.len() * 8 >= len` initialised bytes, `u8` has alignment 1 and no
         // invalid bit pattern, and the returned slice borrows `self`, so the storage outlives it and is
         // not mutated while it exists.
         unsafe { core::slice::from_raw_parts(self.words.as_ptr().cast::<u8>(), self.len) }
+    }
+
+    /// The bytes, writable.
+    pub fn as_bytes_mut(&mut self) -> &mut [u8] {
+        // SAFETY: as for `as_bytes`: `words` owns `words.len() * 8 >= len` initialised bytes, `u8` has
+        // alignment 1 and no invalid bit pattern, and the returned slice borrows `self` mutably, so nothing
+        // else reads or writes the storage while it exists.
+        unsafe { core::slice::from_raw_parts_mut(self.words.as_mut_ptr().cast::<u8>(), self.len) }
     }
 
     /// Number of bytes.
