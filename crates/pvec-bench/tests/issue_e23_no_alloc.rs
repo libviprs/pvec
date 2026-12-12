@@ -4,7 +4,8 @@
 
 use pvec::{Curve, TessScratch, Tessellate, TessellationContext, Transform2};
 use pvec_geometry::{
-    BSpline, Bezier, Circle, Composite, Ellipse, Placement2, Point2, Polyline, RationalBSpline, Trimmed, Vector2,
+    BSpline, Bezier, Circle, Composite, Ellipse, Placement2, Point2, Polyline, RationalBSpline, Trimmed,
+    Vector2,
 };
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -53,8 +54,11 @@ fn frame(x: f64, y: f64) -> Placement2 {
 }
 
 fn spline(controls: usize, degree: usize, rational: bool, k: usize) -> Curve {
-    let points: Vec<Point2> =
-        (0..controls).map(|i| p(i as f64 * 5.0 + k as f64, if (i + k) % 3 == 0 { 0.0 } else { 60.0 - 7.0 * (i % 4) as f64 })).collect();
+    let points: Vec<Point2> = (0..controls)
+        .map(|i| {
+            p(i as f64 * 5.0 + k as f64, if (i + k) % 3 == 0 { 0.0 } else { 60.0 - 7.0 * (i % 4) as f64 })
+        })
+        .collect();
     let spans = controls - degree;
     let mut knots = vec![0.0; degree + 1];
     knots.extend((1..spans).map(|i| i as f64 / spans as f64));
@@ -72,40 +76,74 @@ fn kinds() -> Vec<(&'static str, Vec<Curve>)> {
     let variants = |make: &dyn Fn(usize) -> Curve| (0..4).map(make).collect::<Vec<_>>();
     let circle = |k: usize| Curve::Circle(Circle::new(frame(k as f64, 5.0), 400.0 + k as f64).unwrap());
     vec![
-        ("line", variants(&|k| {
-            let l = pvec_geometry::Line::new(p(0.0, k as f64), Vector2::new(3.0, 1.0)).unwrap();
-            Curve::Trimmed(Trimmed::new(Curve::Line(l), 0.0, 100.0, true).unwrap())
-        })),
-        ("polyline", variants(&|k| {
-            let kf = k as f64;
-            Curve::Polyline(Polyline::new(vec![p(0.0, kf), p(30.0, 40.0), p(60.0, 5.0), p(90.0, 70.0), p(120.0, kf)]).unwrap())
-        })),
+        (
+            "line",
+            variants(&|k| {
+                let l = pvec_geometry::Line::new(p(0.0, k as f64), Vector2::new(3.0, 1.0)).unwrap();
+                Curve::Trimmed(Trimmed::new(Curve::Line(l), 0.0, 100.0, true).unwrap())
+            }),
+        ),
+        (
+            "polyline",
+            variants(&|k| {
+                let kf = k as f64;
+                Curve::Polyline(
+                    Polyline::new(vec![p(0.0, kf), p(30.0, 40.0), p(60.0, 5.0), p(90.0, 70.0), p(120.0, kf)])
+                        .unwrap(),
+                )
+            }),
+        ),
         ("circle", variants(&circle)),
-        ("ellipse", variants(&|k| Curve::Ellipse(Ellipse::new(frame(k as f64, 5.0), 600.0, 200.0 + k as f64).unwrap()))),
+        (
+            "ellipse",
+            variants(&|k| {
+                Curve::Ellipse(Ellipse::new(frame(k as f64, 5.0), 600.0, 200.0 + k as f64).unwrap())
+            }),
+        ),
         ("trimmed conic", variants(&|k| Curve::trimmed_conic(circle(k), 0.3, 4.0, true).unwrap())),
-        ("bezier", variants(&|k| {
-            let kf = k as f64;
-            Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(900.0 + kf, 1200.0), p(-300.0, 1200.0), p(600.0, kf)]).unwrap())
-        })),
+        (
+            "bezier",
+            variants(&|k| {
+                let kf = k as f64;
+                Curve::Bezier(
+                    Bezier::new(vec![p(0.0, 0.0), p(900.0 + kf, 1200.0), p(-300.0, 1200.0), p(600.0, kf)])
+                        .unwrap(),
+                )
+            }),
+        ),
         ("bspline", variants(&|k| spline(60, 3, false, k))),
         ("rational bspline", variants(&|k| spline(40, 5, true, k))),
-        ("composite", variants(&|k| {
-            Curve::Composite(
-                Composite::new(vec![
-                    Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, 0.0)]).unwrap()),
-                    {
-                        let pts: Vec<Point2> = [(300.0, 0.0), (400.0 + k as f64, -300.0), (600.0, -200.0), (800.0, 100.0), (900.0, 0.0)]
+        (
+            "composite",
+            variants(&|k| {
+                Curve::Composite(
+                    Composite::new(vec![
+                        Curve::Bezier(
+                            Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, 0.0)])
+                                .unwrap(),
+                        ),
+                        {
+                            let pts: Vec<Point2> = [
+                                (300.0, 0.0),
+                                (400.0 + k as f64, -300.0),
+                                (600.0, -200.0),
+                                (800.0, 100.0),
+                                (900.0, 0.0),
+                            ]
                             .iter()
                             .map(|&(x, y)| p(x, y))
                             .collect();
-                        let knots = vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0];
-                        Curve::BSpline(BSpline::new(3, pts, knots).unwrap())
-                    },
-                    Curve::Polyline(Polyline::new(vec![p(900.0, 0.0), p(950.0, 50.0), p(1000.0, 0.0)]).unwrap()),
-                ])
-                .unwrap(),
-            )
-        })),
+                            let knots = vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0];
+                            Curve::BSpline(BSpline::new(3, pts, knots).unwrap())
+                        },
+                        Curve::Polyline(
+                            Polyline::new(vec![p(900.0, 0.0), p(950.0, 50.0), p(1000.0, 0.0)]).unwrap(),
+                        ),
+                    ])
+                    .unwrap(),
+                )
+            }),
+        ),
     ]
 }
 

@@ -2,7 +2,7 @@
 //! rewrite, and `tessellate_into` gives the same bits as `tessellate` for each of them. The table was taken from the
 //! old algorithm (main at 0ccc6a1). Set `PVEC_PRINT_GOLDEN` to print it instead of checking it.
 
-use pvec::{PvecError, PvecReader, Tessellate, Tessellation, TessellationContext, Transform2};
+use pvec::{PvecError, PvecReader, TessScratch, Tessellate, Tessellation, TessellationContext, Transform2};
 use pvec_bench::Spec;
 
 const ENTRIES: [&str; 3] = ["architectural-1e3", "pathological-1e3", "spline-heavy-1e5"];
@@ -82,5 +82,37 @@ fn issue_338_the_corpus_tessellates_as_it_did_before_the_rewrite() {
     assert_eq!(got.len(), GOLDEN.len(), "the entries and the table disagree");
     for (g, w) in got.iter().zip(GOLDEN) {
         assert_eq!(g, w, "{} under context {}", w.0, w.1);
+    }
+}
+
+#[test]
+fn issue_338_tessellate_into_gives_the_bits_of_tessellate_on_the_corpus() {
+    let (mut scratch, mut out) = (TessScratch::default(), Vec::new());
+    for name in ENTRIES {
+        let curves =
+            PvecReader::open(Spec::named(name).unwrap().artifact().unwrap()).unwrap().entities().unwrap();
+        for ctx in contexts() {
+            for (id, curve) in &curves {
+                out.clear();
+                match (curve.tessellate(&ctx), curve.tessellate_into(&ctx, &mut scratch, &mut out)) {
+                    (Ok(t), Ok(r)) => {
+                        let bits = |v: &[[f64; 2]]| {
+                            v.iter().map(|q| [q[0].to_bits(), q[1].to_bits()]).collect::<Vec<_>>()
+                        };
+                        assert_eq!(bits(&t.vertices), bits(&out), "{name} entity {id:?}");
+                        assert_eq!(
+                            r.achieved_screen_error_px.to_bits(),
+                            t.achieved_screen_error_px.to_bits()
+                        );
+                        assert_eq!(r.achieved_world_error.to_bits(), t.achieved_world_error.to_bits());
+                    }
+                    (Err(a), Err(b)) => {
+                        assert_eq!(format!("{a:?}"), format!("{b:?}"), "{name} entity {id:?}");
+                        assert!(out.is_empty() && scratch.is_empty());
+                    }
+                    (a, b) => panic!("{name} entity {id:?}: {a:?} against {b:?}"),
+                }
+            }
+        }
     }
 }

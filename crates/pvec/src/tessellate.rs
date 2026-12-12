@@ -220,7 +220,8 @@ pub(crate) fn tessellate_with(
     evals: &std::cell::Cell<usize>,
 ) -> Result<Tessellation, PvecError> {
     let mut vertices = Vec::new();
-    let r = tessellate_into_with(curve, ctx, split_at_breaks, evals, &mut TessScratch::default(), &mut vertices)?;
+    let r =
+        tessellate_into_with(curve, ctx, split_at_breaks, evals, &mut TessScratch::default(), &mut vertices)?;
     Ok(Tessellation {
         vertices,
         achieved_screen_error_px: r.achieved_screen_error_px,
@@ -321,7 +322,12 @@ fn run(
         (i >= d && i < cps.len() && b <= knots[i + 1]).then_some(i)
     };
     // The Bezier control points over `a` to `b` in a slot of their own, and its number.
-    let bezier = |ctrl: &mut Vec<[f64; 3]>, free: &mut Vec<usize>, row: &mut Vec<[f64; 3]>, i: usize, a: f64, b: f64| {
+    let bezier = |ctrl: &mut Vec<[f64; 3]>,
+                  free: &mut Vec<usize>,
+                  row: &mut Vec<[f64; 3]>,
+                  i: usize,
+                  a: f64,
+                  b: f64| {
         let (d, cps, knots, ws) = spline?;
         let slot = take_slot(ctrl, free, stride);
         for j in 0..=d {
@@ -479,7 +485,8 @@ fn run(
             // Nothing more can be split: the answer is the worst of what is left.
             let mut left = m;
             for s in stack.iter() {
-                let o = measure(s, s.ctrl.map(|c| &ctrl[c * stride..(c + 1) * stride])).map(|r| (r.0, r.1))?;
+                let o =
+                    measure(s, s.ctrl.map(|c| &ctrl[c * stride..(c + 1) * stride])).map(|r| (r.0, r.1))?;
                 left = (left.0.max(o.0), left.1.max(o.1));
             }
             return Err(unmet(left));

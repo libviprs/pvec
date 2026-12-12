@@ -3,8 +3,8 @@
 
 use pvec::{Curve, PvecError, Tessellation, TessellationContext, Transform2};
 use pvec_geometry::{
-    BSpline, Bezier, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, RationalBSpline, Trimmed,
-    Vector2,
+    BSpline, Bezier, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, RationalBSpline,
+    Trimmed, Vector2,
 };
 
 pub fn p(x: f64, y: f64) -> Point2 {
@@ -24,7 +24,8 @@ pub fn bspline(points: &[(f64, f64)], degree: usize) -> BSpline {
 }
 
 pub fn zigzag(controls: usize) -> Curve {
-    let points: Vec<Point2> = (0..controls).map(|i| p(i as f64 * 3.0, if i % 2 == 0 { 0.0 } else { 40.0 })).collect();
+    let points: Vec<Point2> =
+        (0..controls).map(|i| p(i as f64 * 3.0, if i % 2 == 0 { 0.0 } else { 40.0 })).collect();
     let spans = controls - 3;
     let mut knots = vec![0.0; 4];
     knots.extend((1..spans).map(|i| i as f64 / spans as f64));
@@ -34,8 +35,9 @@ pub fn zigzag(controls: usize) -> Curve {
 
 pub fn rational() -> Curve {
     let controls = 30;
-    let points: Vec<Point2> =
-        (0..controls).map(|i| p(i as f64 * 7.0, if i % 3 == 0 { 0.0 } else { 90.0 - 11.0 * (i % 5) as f64 })).collect();
+    let points: Vec<Point2> = (0..controls)
+        .map(|i| p(i as f64 * 7.0, if i % 3 == 0 { 0.0 } else { 90.0 - 11.0 * (i % 5) as f64 }))
+        .collect();
     let weights: Vec<f64> = (0..controls).map(|i| 0.6 + 0.2 * (i % 7) as f64).collect();
     let spans = controls - 7;
     let mut knots = vec![0.0; 8];
@@ -67,11 +69,16 @@ pub fn curves() -> Vec<(&'static str, Curve)> {
         ("trimmed conic reversed", Curve::trimmed_conic(circle, 0.3, 4.0, false).unwrap()),
         (
             "bezier",
-            Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(900.0, 1200.0), p(-300.0, 1200.0), p(600.0, 0.0)]).unwrap()),
+            Curve::Bezier(
+                Bezier::new(vec![p(0.0, 0.0), p(900.0, 1200.0), p(-300.0, 1200.0), p(600.0, 0.0)]).unwrap(),
+            ),
         ),
         (
             "bspline",
-            Curve::BSpline(bspline(&[(0.0, 0.0), (100.0, 500.0), (300.0, 700.0), (500.0, 100.0), (800.0, 600.0), (1000.0, 0.0)], 3)),
+            Curve::BSpline(bspline(
+                &[(0.0, 0.0), (100.0, 500.0), (300.0, 700.0), (500.0, 100.0), (800.0, 600.0), (1000.0, 0.0)],
+                3,
+            )),
         ),
         ("big bspline", zigzag(400)),
         ("rational quarter", Curve::RationalBSpline(quarter)),
@@ -80,9 +87,17 @@ pub fn curves() -> Vec<(&'static str, Curve)> {
             "composite",
             Curve::Composite(
                 Composite::new(vec![
-                    Curve::Bezier(Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, 0.0)]).unwrap()),
-                    Curve::BSpline(bspline(&[(300.0, 0.0), (400.0, -300.0), (600.0, -200.0), (800.0, 100.0), (900.0, 0.0)], 3)),
-                    Curve::Polyline(Polyline::new(vec![p(900.0, 0.0), p(950.0, 50.0), p(1000.0, 0.0)]).unwrap()),
+                    Curve::Bezier(
+                        Bezier::new(vec![p(0.0, 0.0), p(100.0, 300.0), p(200.0, 300.0), p(300.0, 0.0)])
+                            .unwrap(),
+                    ),
+                    Curve::BSpline(bspline(
+                        &[(300.0, 0.0), (400.0, -300.0), (600.0, -200.0), (800.0, 100.0), (900.0, 0.0)],
+                        3,
+                    )),
+                    Curve::Polyline(
+                        Polyline::new(vec![p(900.0, 0.0), p(950.0, 50.0), p(1000.0, 0.0)]).unwrap(),
+                    ),
                 ])
                 .unwrap(),
             ),
@@ -117,7 +132,6 @@ pub fn contexts() -> Vec<TessellationContext> {
 pub fn bits(v: &[[f64; 2]]) -> Vec<[u64; 2]> {
     v.iter().map(|q| [q[0].to_bits(), q[1].to_bits()]).collect()
 }
-
 
 /// FNV-1a over everything a tessellation claims (the vertex bits and the two errors), or over the error it gave.
 pub fn digest(r: &Result<Tessellation, PvecError>) -> u64 {

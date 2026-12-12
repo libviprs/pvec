@@ -5,7 +5,8 @@
 mod support;
 
 use pvec::{
-    Conformance, Curve, PvecError, TessScratch, Tessellate, Tessellation, TessellationContext, TessellationReport,
+    Conformance, Curve, PvecError, TessScratch, Tessellate, Tessellation, TessellationContext,
+    TessellationReport,
 };
 use pvec_geometry::{Line, Point2, Vector2};
 use support::{bits, contexts, curves};
@@ -28,7 +29,11 @@ fn issue_338_every_curve_and_context_gives_the_same_vertices_and_the_same_errors
                 (Ok(t), Ok(r)) => {
                     assert_eq!(bits(&t.vertices), bits(&out), "{name}: vertices differ");
                     assert_eq!(r.vertices, t.vertices.len(), "{name}");
-                    assert_eq!(r.achieved_screen_error_px.to_bits(), t.achieved_screen_error_px.to_bits(), "{name}");
+                    assert_eq!(
+                        r.achieved_screen_error_px.to_bits(),
+                        t.achieved_screen_error_px.to_bits(),
+                        "{name}"
+                    );
                     assert_eq!(r.achieved_world_error.to_bits(), t.achieved_world_error.to_bits(), "{name}");
                     assert_eq!(r.conformance, Conformance::DisplayFidelity);
                     compared += 1;
