@@ -670,7 +670,7 @@
       "on_demand_only": true,
       "generation": [
         {"platform": "linux-x86_64", "host": "mars", "sha256": "8a3709deea3250194c9b973f5ae027f56d6e4552076a9a604b4a14620fcf9387"},
-        {"platform": "linux-aarch64", "host": "mercury", "sha256": "8a3709deea3250194c9b973f5ae027f56d6e4552076a9a604b4a14620fcf9387"}
+        {"platform": "linux-aarch64", "host": "mercury", "millis": 1170754, "peak_rss_kib": 372460, "sha256": "8a3709deea3250194c9b973f5ae027f56d6e4552076a9a604b4a14620fcf9387"}
       ],
       "baseline_eligible": true
     },

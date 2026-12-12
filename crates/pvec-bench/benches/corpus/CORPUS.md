@@ -128,8 +128,8 @@ libviprs/libviprs#1832 can price the instanced form from the same seed.
 `gen_corpus -- digest` and `measure` draw it one shape at a time into the spill writer, with no spatial directory (the cells are runs of
 32,768 consecutive shapes), and hash the bytes as they are laid out. It is `on_demand_only` and `writer_only` in the lock, and opening it
 under `Limits::BROWSER` is refused with the entity limit named (the ignored test checks that). The digest is the same on arm64 (mercury)
-and x86_64 (MARS), and the lock carries no time or memory for it yet: those come from the queued MERCURY run (`tools/e12-1e8-writer.sh`,
-job `pvec-e12-1e8-writer`).
+and x86_64 (MARS). The MERCURY run (`tools/e12-1e8-writer.sh`, job `pvec-e12-1e8-writer`, linux-aarch64) took 1,170,754 ms (about 19.5 minutes)
+with a peak resident set of 372,460 KiB (363.7 MiB). The bound in pvec#332 is the 256 MiB spill budget plus the writer's flat cost of about 85 MiB, 341 MiB, so the run is about 23 MiB over it. I have not split that excess; the likely part is the small record the spill writer keeps in memory for each advanced curve (933,755 splines in this entry), which the writer's own documentation lists as the bookkeeping it cannot spill.
 
 ### revisions
 
