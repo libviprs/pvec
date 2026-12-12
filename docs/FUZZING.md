@@ -37,6 +37,8 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 `fuzz_scene_plan` is the fourteenth (issue 300, `pvec-scene`). Its seeds are pages with a valid paint order payload, a valid clip payload over rings that are fine, missing, short and NaN, and about ten mutants of each: a count past the page, a kind tag past its range, a run that overlaps, a batch limit of 0 and of 1, a split in the middle of a payload and the payloads cut or extended by a byte. The seeds run in `cargo test -p pvec-fuzz --test targets` and reach `ok`, `too_many_batches`, `clip_unbuildable` and COMP rules. It runs in `tools/fuzz.sh` with the others. It has not run under libFuzzer yet.
 
+`fuzz_vector_plan` is the fifteenth (pvec#345, `pvec-stream`). The input is a 64 byte frame (a viewport, a scale, a prefetch margin, a tier budget and a decoded budget) and then a container with a spatial directory. It plans the viewport tiered and untiered and holds the plan to the contract: `decoded_bytes` of each request is the sum over its blocks, the classes add up to the requests, and a plan under a decoded budget is under it unless it is one request holding one block. Its seeds are two small drawings (with and without Tier 0 blocks) behind six frames each, plus a hurt file, a cut one, a NaN viewport and a short input. They run in `cargo test -p pvec-fuzz --test targets`. It has not run under libFuzzer yet.
+
 ## Seed corpus
 
 `cargo run --release -p pvec-fuzz --bin seed-corpus -- <dir>` writes it, per target, as libFuzzer wants it:

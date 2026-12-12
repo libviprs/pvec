@@ -226,6 +226,10 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         // not made of artifacts: fill paint payloads (a gradient of each kind, a tiling, assignments) and mutants
         return fill_paint_inputs();
     }
+    if target == "fuzz_vector_plan" {
+        // not a bare artifact: a frame (viewport, scale, margin, two budgets) in front of one that has a directory
+        return vector_plan_inputs();
+    }
     if target == "fuzz_scene_plan" {
         // not made of artifacts: a page's counts, then a paint order payload and a clip payload, and mutants
         return scene_plan_inputs();
@@ -944,6 +948,117 @@ fn fill_paint_inputs() -> Vec<Vec<u8>> {
         out.push(long);
         out.push(b);
     }
+    out
+}
+
+/// The inputs of `fuzz_vector_plan` (pvec#345): two small drawings with a spatial directory (one with a Tier 0
+/// block per leaf, one without), each behind frames for a full view, a window, a tiny one, a wide margin, a tight
+/// tier budget and a tight decoded budget, then a frame with a NaN, a frame over a cut file and short inputs.
+fn vector_plan_inputs() -> Vec<Vec<u8>> {
+    use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
+    use pvec_container::{Bounds, LengthUnit, Metadata};
+    use pvec_entity::EntityId;
+    use pvec_stream::{
+        Aabb, EntityBox, Preview, PreviewForm, Tier0Builder, Tier0Params, build_directory, tier0_blocks,
+    };
+    let eid = |i: u32| EntityId::new(i).expect("an id");
+    let bounds_of = |b: Aabb| Bounds { min: b.min(), max: b.max() };
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let entities: Vec<EntityBox> = (0..400u32)
+        .map(|i| {
+            let (ox, oy, w, h) = (next() * 900.0, next() * 900.0, next() * 40.0, next() * 40.0);
+            let b = Aabb::new([ox, oy], [ox + w, oy + h]).expect("a box");
+            EntityBox { id: eid(i), bounds: b }
+        })
+        .collect();
+    let artifact = |tier0: bool| -> Vec<u8> {
+        let built = build_directory(&entities, 16).expect("a directory");
+        let config = WriterConfig {
+            unit: LengthUnit::Millimetre,
+            metadata: Metadata {
+                producer_id: "pvec-fuzz".into(),
+                producer_version: "vector".into(),
+                corpus_revision: None,
+            },
+            bounds: None,
+            capabilities: Vec::new(),
+        };
+        let mut w = ContainerWriter::new(config);
+        for (e, cell) in entities.iter().zip(&built.cells) {
+            let meta = EntityMeta { id: e.id, style: 0, cell: cell.get(), bounds: bounds_of(e.bounds) };
+            w.push_line(meta, e.bounds.min(), e.bounds.max()).expect("a line");
+        }
+        w.set_spatial_directory(built.nodes, bounds_of(built.bounds), built.bytes.clone())
+            .expect("a directory");
+        if tier0 {
+            let total = entities.len() as u32;
+            let mut b = Tier0Builder::new(total, Tier0Params { max_error: 5.0 }).expect("a plan");
+            for i in 0..total {
+                if i % 10 == 3 {
+                    let v = vec![[0.0, 0.0], [1.5, 2.5], [4.0, 4.0]];
+                    let p = Preview::new(eid(i), PreviewForm::ChordPolyline, 0.5, [f64::from(i), 7.0], v);
+                    b.add_preview(p.expect("a preview")).expect("added");
+                } else {
+                    b.add_exact(eid(i)).expect("added");
+                }
+            }
+            let plan = b.finish().expect("a plan");
+            for blk in tier0_blocks(&plan, &entities, &built.cells).expect("blocks") {
+                w.push_tier0_leaf(blk.cell.get(), blk.count, bounds_of(blk.bounds), blk.bytes)
+                    .expect("a leaf");
+            }
+        }
+        w.finish().expect("an artifact")
+    };
+    // (min x, min y, max x, max y, scale, margin px, tier budget, decoded budget)
+    let frames: [[f64; 4]; 6] = [
+        [0.0, 0.0, 1000.0, 1000.0],
+        [200.0, 200.0, 500.0, 500.0],
+        [400.0, 400.0, 410.0, 410.0],
+        [0.0, 0.0, 300.0, 300.0],
+        [0.0, 0.0, 1000.0, 1000.0],
+        [100.0, 100.0, 900.0, 900.0],
+    ];
+    let rest: [(f64, f64, u64, u64); 6] = [
+        (1.0, 128.0, u64::MAX, 0),
+        (3.0, 128.0, u64::MAX, 0),
+        (50.0, 0.0, u64::MAX, 0),
+        (3.0, 2000.0, u64::MAX, 0),
+        (1.0, 128.0, 1, 0),
+        (1.0, 500.0, u64::MAX, 4096),
+    ];
+    let frame = |v: [f64; 4], r: (f64, f64, u64, u64)| -> Vec<u8> {
+        let mut f = Vec::with_capacity(crate::VECTOR_PLAN_FRAME);
+        for n in v {
+            f.extend(n.to_le_bytes());
+        }
+        f.extend(r.0.to_le_bytes());
+        f.extend(r.1.to_le_bytes());
+        f.extend(r.2.to_le_bytes());
+        f.extend(r.3.to_le_bytes());
+        f
+    };
+    let mut out = Vec::new();
+    for tier0 in [true, false] {
+        let file = artifact(tier0);
+        for (v, r) in frames.iter().zip(rest) {
+            out.push([frame(*v, r), file.clone()].concat());
+        }
+        // a flipped byte in the directory area, and the file cut short
+        let mut hurt = file.clone();
+        let at = hurt.len() / 2;
+        hurt[at] ^= 0x55;
+        out.push([frame(frames[0], rest[0]), hurt].concat());
+        out.push([frame(frames[0], rest[0]), file[..file.len() / 2].to_vec()].concat());
+    }
+    out.push([frame([f64::NAN, 0.0, 1.0, 1.0], rest[0]), artifact(true)].concat());
+    out.push(vec![0; 10]);
     out
 }
 
