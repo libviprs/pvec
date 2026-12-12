@@ -76,6 +76,10 @@ pub struct ReaderConfig {
     pub capabilities: ReaderCapabilities,
     /// Refuse a file that carries no block checksum table or no artifact digest.
     pub require_integrity: bool,
+    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest
+    /// scratch buffer it keeps between decompressions. The storage stays charged to the accountant, so the
+    /// memory bound is the cache plus this; the scratch is not charged, and at most this big. Zero keeps none.
+    pub recycle_bytes: u64,
 }
 
 impl Default for ReaderConfig {
@@ -87,6 +91,7 @@ impl Default for ReaderConfig {
             max_request_bytes: 16 << 20,
             capabilities: ReaderCapabilities::v1(),
             require_integrity: false,
+            recycle_bytes: 0,
         }
     }
 }
@@ -247,6 +252,11 @@ impl DecodedBlock {
         DecodedBlock { id, entry, bytes, _reservation: reservation }
     }
 
+    /// Gives up the storage and the room it is charged for, so the reader can pool them.
+    pub(crate) fn into_parts(self) -> (AlignedBytes, Reservation) {
+        (self.bytes, self._reservation)
+    }
+
     /// Where the block is in the directory.
     pub fn id(&self) -> BlockId {
         self.id
@@ -351,11 +361,13 @@ pub struct ReadStats {
     pub decoded_bytes: u64,
     /// Bytes copied out of the source: every range fetched after open, since every source copies (ADR 0016).
     pub copied_source: u64,
-    /// Bytes copied after the codec ran, into the block's aligned storage (0 once #336 lands).
+    /// Bytes copied after the codec ran, into the block's aligned storage.
     pub copied_decode: u64,
-    /// Buffers the reader allocated for blocks: one per fetch, one per decompression, one per aligned
-    /// block.
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to
+    /// grow, one per aligned block that did not land on recycled storage.
     pub buffers: u64,
+    /// Blocks decoded into storage recycled from an evicted block.
+    pub recycled: u64,
 }
 
 /// What a full validation found.
@@ -383,6 +395,7 @@ struct Counters {
     copied_source: AtomicU64,
     copied_decode: AtomicU64,
     buffers: AtomicU64,
+    recycled: AtomicU64,
 }
 
 struct CacheEntry {
@@ -401,11 +414,51 @@ struct Cache {
     bytes: u64,
     budget: u64,
     tick: u64,
+    /// Storage of evicted blocks nobody held, with the room it is still charged for, ready to decode into.
+    pool: Vec<(AlignedBytes, Reservation)>,
+    pool_bytes: u64,
+    recycle_budget: u64,
 }
 
 impl Cache {
-    fn new(budget: u64) -> Cache {
-        Cache { map: HashMap::new(), order: BTreeMap::new(), bytes: 0, budget, tick: 0 }
+    fn new(budget: u64, recycle_budget: u64) -> Cache {
+        Cache {
+            map: HashMap::new(),
+            order: BTreeMap::new(),
+            bytes: 0,
+            budget,
+            tick: 0,
+            pool: Vec::new(),
+            pool_bytes: 0,
+            recycle_budget,
+        }
+    }
+
+    /// Keeps the storage of a block nobody holds, when the pool has room. False when it is let go.
+    fn pool_push(&mut self, bytes: AlignedBytes, room: Reservation) -> bool {
+        let len = bytes.len() as u64;
+        if self.pool_bytes + len > self.recycle_budget {
+            return false;
+        }
+        self.pool_bytes += len;
+        self.pool.push((bytes, room));
+        true
+    }
+
+    /// The smallest pooled storage that holds `len` bytes, with the room it is charged for.
+    fn take_recycled(&mut self, len: usize) -> Option<(AlignedBytes, Reservation)> {
+        let at = (0..self.pool.len())
+            .filter(|i| self.pool[*i].0.fits(len))
+            .min_by_key(|i| self.pool[*i].0.len())?;
+        let taken = self.pool.swap_remove(at);
+        self.pool_bytes -= taken.0.len() as u64;
+        Some(taken)
+    }
+
+    /// Lets go of everything pooled, giving its room back. True when there was something.
+    fn release_pool(&mut self) -> bool {
+        self.pool_bytes = 0;
+        !std::mem::take(&mut self.pool).is_empty()
     }
 
     fn get(&mut self, id: BlockId) -> Option<Arc<DecodedBlock>> {
@@ -422,10 +475,19 @@ impl Cache {
         block.as_bytes().len() as u64
     }
 
-    fn remove(&mut self, id: BlockId) {
-        if let Some(e) = self.map.remove(&id) {
-            self.order.remove(&e.tick);
-            self.bytes -= Cache::cost(&e.block);
+    /// Takes an entry out. Returns the bytes that went back to the accountant: none when somebody still
+    /// holds the block (it stays charged until the lease drops) or when its storage went to the pool.
+    fn remove(&mut self, id: BlockId) -> u64 {
+        let Some(e) = self.map.remove(&id) else { return 0 };
+        self.order.remove(&e.tick);
+        let cost = Cache::cost(&e.block);
+        self.bytes -= cost;
+        match Arc::try_unwrap(e.block) {
+            Ok(block) => {
+                let (bytes, room) = block.into_parts();
+                if self.pool_push(bytes, room) { 0 } else { cost }
+            }
+            Err(_) => 0,
         }
     }
 
@@ -436,12 +498,7 @@ impl Cache {
         let (mut freed, mut evicted) = (0, 0);
         while self.bytes > self.budget {
             let Some(victim) = self.order.values().next().copied() else { break };
-            if let Some(e) = self.map.get(&victim) {
-                if Arc::strong_count(&e.block) == 1 {
-                    freed += Cache::cost(&e.block);
-                }
-            }
-            self.remove(victim);
+            freed += self.remove(victim);
             evicted += 1;
         }
         (freed, evicted)
@@ -496,6 +553,8 @@ struct Shared {
     acct: Accountant,
     cache: Mutex<Cache>,
     counters: Counters,
+    /// The buffer a compressed block is decompressed into, kept between decodes up to `recycle_bytes`.
+    scratch: Mutex<Vec<u8>>,
     /// The raster indexes read so far, parsed and checked, each with the room it holds in the budget.
     rasters: Mutex<HashMap<u32, (Arc<RasterIndex>, Reservation)>>,
     /// The raster placements, read from the component set the first time a raster is asked for.
@@ -515,7 +574,8 @@ enum TilePlan {
 impl Shared {
     fn new(core: Core, config: ReaderConfig, counters: Counters, acct: Accountant) -> Shared {
         Shared {
-            cache: Mutex::new(Cache::new(config.cache_bytes)),
+            cache: Mutex::new(Cache::new(config.cache_bytes, config.recycle_bytes)),
+            scratch: Mutex::new(Vec::new()),
             core,
             config,
             counters,
@@ -740,7 +800,15 @@ impl Shared {
             match self.acct.reserve_as(class, bytes) {
                 Ok(r) => return Ok(r),
                 Err(e) => {
-                    let evicted = self.cache.lock().map(|mut c| c.evict_unreferenced()).unwrap_or(false);
+                    // pooled storage goes first: it is charged and serves nobody until a decode takes it
+                    let evicted = self
+                        .cache
+                        .lock()
+                        .map(|mut c| {
+                            // room came back: try the reserve again before evicting anything
+                            c.release_pool() || c.evict_unreferenced()
+                        })
+                        .unwrap_or(false);
                     if !evicted {
                         return Err(ReadError::Limit(e));
                     }
@@ -755,9 +823,9 @@ impl Shared {
     /// refused here, without a request.
     fn admit(&self, id: BlockId) -> Result<(Reservation, Reservation), ReadError> {
         let entry = self.core.check_readable(id)?;
-        let in_flight = self.core.in_flight(entry);
         self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
         let decoded = self.reserve(u64::from(entry.uncompressed_length))?;
+        let in_flight = self.core.in_flight(entry);
         let transient = self.reserve_as(ByteClass::Encoded, in_flight)?;
         Ok((decoded, transient))
     }
@@ -769,12 +837,41 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let (block, copied, buffers) = self.core.decode(id, stored, decoded)?;
+        // storage of an evicted block, when one is pooled and big enough: its room stays charged until the
+        // decode has used it, and goes back to the pool when the decode fails
+        let wanted = self.core.check_readable(id)?.uncompressed_length as usize;
+        let pooled = self.cache.lock().ok().and_then(|mut c| c.take_recycled(wanted));
+        let (mut recycled, held) = match pooled {
+            Some((bytes, room)) => (Some(bytes), Some(room)),
+            None => (None, None),
+        };
+        let used = recycled.is_some();
+        let keep = self.config.recycle_bytes as usize;
+        let mut scratch = if keep > 0 {
+            self.scratch.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let decoded_block = self.core.decode(id, stored, decoded, &mut recycled, &mut scratch);
+        if keep > 0 && scratch.capacity() <= keep {
+            if let Ok(mut s) = self.scratch.lock() {
+                *s = scratch;
+            }
+        }
+        if let (Some(bytes), Some(room)) = (recycled, held) {
+            if let Ok(mut c) = self.cache.lock() {
+                c.pool_push(bytes, room);
+            }
+        }
+        let (block, copied, fresh) = decoded_block?;
         let c = &self.counters;
         c.stored_bytes.fetch_add(stored.len() as u64, Ordering::Relaxed);
         c.decoded_bytes.fetch_add(block.as_bytes().len() as u64, Ordering::Relaxed);
         c.copied_decode.fetch_add(copied, Ordering::Relaxed);
-        c.buffers.fetch_add(buffers, Ordering::Relaxed);
+        c.buffers.fetch_add(fresh, Ordering::Relaxed);
+        if used {
+            c.recycled.fetch_add(1, Ordering::Relaxed);
+        }
         let block = Arc::new(block);
         if let Ok(mut c) = self.cache.lock() {
             let evicted = c.insert(Arc::clone(&block));
@@ -796,6 +893,7 @@ impl Shared {
             copied_source: c.copied_source.load(Ordering::Relaxed),
             copied_decode: c.copied_decode.load(Ordering::Relaxed),
             buffers: c.buffers.load(Ordering::Relaxed),
+            recycled: c.recycled.load(Ordering::Relaxed),
         }
     }
 
