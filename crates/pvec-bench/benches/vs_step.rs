@@ -15,9 +15,9 @@
 //! not the writer's. Peak memory is `VmHWM` and exists on Linux only; elsewhere the cell is empty.
 
 use pvec_bench::dump::{digest, dump};
+use pvec_bench::harness::measure;
 use pvec_bench::part21;
 use pvec_bench::shape::from_artifact;
-use pvec_bench::harness::measure;
 use pvec_bench::step_bench::{HEADER, Row, parse_rows, percentile, verdicts};
 use pvec_bench::{bounds, build_with};
 use pvec_container::compress::{Codec, CodecPolicy};

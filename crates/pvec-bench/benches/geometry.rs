@@ -13,8 +13,8 @@
 
 use pvec::{Tessellate, TessellationContext};
 use pvec_bench::Spec;
-use pvec_bench::harness::{Summary, measure};
 use pvec_bench::geometry_bench::{HEADER, Row, parse_rows, verdicts};
+use pvec_bench::harness::{Summary, measure};
 use pvec_corpus::json::{self, Value};
 use pvec_geometry::{
     BSpline, Bezier, Circle, Composite, Curve, Curve2d, Ellipse, Line, Placement2, Point2, Polyline,

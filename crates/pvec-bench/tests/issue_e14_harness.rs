@@ -3,8 +3,7 @@
 #![allow(missing_docs)]
 
 use pvec_bench::harness::{
-    PIN_COLUMNS, Pins, RUNS, SESSIONS, Summary, WARMUPS, aa_rules, measure, pin_csv, strip_pins,
-    summarize,
+    PIN_COLUMNS, Pins, RUNS, SESSIONS, Summary, WARMUPS, aa_rules, measure, pin_csv, strip_pins, summarize,
 };
 use pvec_bench::progressive_bench::{Arm, LINKS, SHORT_EVERY, completions, completions_short};
 
@@ -117,7 +116,6 @@ fn a_short_answer_costs_one_more_round_trip_and_the_rest_of_the_bytes() {
     assert_eq!(completions_short(&arm, 0.25, &sizes, 0), completions(&arm, 0.25, &sizes));
     const { assert!(SHORT_EVERY > 1) };
 }
-
 
 #[test]
 fn the_aa_rules_take_the_widest_over_all_the_reports() {

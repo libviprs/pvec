@@ -132,7 +132,8 @@ fn triples(csv: &str) -> Vec<(String, String, f64)> {
     let header: Vec<&str> = lines.next().unwrap_or("").split(',').collect();
     let at = |name: &str| header.iter().position(|h| *h == name);
     let tidy = at("metric").zip(at("value"));
-    let keys: Vec<usize> = ["table", "entry", "platform", "arm", "param", "host"].iter().filter_map(|k| at(k)).collect();
+    let keys: Vec<usize> =
+        ["table", "entry", "platform", "arm", "param", "host"].iter().filter_map(|k| at(k)).collect();
     let mut out = Vec::new();
     for line in lines {
         let f: Vec<&str> = line.split(',').collect();
