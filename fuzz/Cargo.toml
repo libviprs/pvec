@@ -109,6 +109,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "fuzz_budget_walk"
+path = "fuzz_targets/fuzz_budget_walk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "fuzz_source_revision"
 path = "fuzz_targets/fuzz_source_revision.rs"
 test = false
