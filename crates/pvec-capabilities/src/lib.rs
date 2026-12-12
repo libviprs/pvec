@@ -112,6 +112,10 @@ pub mod ids {
     pub const BACKGROUND_FILL: CapabilityId = CapabilityId::new(27);
     /// The entity link stream (issue 324).
     pub const ENTITY_LINK: CapabilityId = CapabilityId::new(28);
+    /// The source revision record (issue 346, EPIC E).
+    pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
+    /// The stable entity id section (issue 347, EPIC E).
+    pub const IDENTITY: CapabilityId = CapabilityId::new(30);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
@@ -676,7 +680,7 @@ impl Registry {
     }
 
     /// The v1 registry: the thirteen capabilities of the semantic profile, the seven component streams, the raster
-    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) and the background fill and link streams 27 and 28 (1.4.0).
+    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) the background fill and link streams 27 and 28 (1.4.0) the source revision record 29 and the identity section 30 (1.5.0).
     pub fn v1() -> Registry {
         let g = |id: CapabilityId,
                  name: &'static str,
@@ -902,6 +906,16 @@ impl Registry {
                 ids::ENTITY_LINK,
                 "entity_link",
                 "a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324",
+            ),
+            c(
+                ids::SOURCE_REVISION,
+                "source_revision",
+                "what the artifact was compiled from, as the digest and length of the source, the digest of the conversion parameters and a display label, in one block of kind 12 read at open; embeds no curve; see issue 346",
+            ),
+            c(
+                ids::IDENTITY,
+                "identity",
+                "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14; embeds no curve; see issue 347",
             ),
         ];
         let mut entries = entries;

@@ -16,11 +16,11 @@
 //! progressive report CSV                         the verdict lines the document records
 //! ```
 
+use pvec_bench::harness::{SESSIONS, summarize};
 use pvec_bench::layout_bench::{HEADER, Row, parse_rows};
 use pvec_bench::progressive_bench::{
     ARMS, Arm, LINKS, PREVIEW_BUDGET_PX, SCREEN_PX, SHORT_EVERY, completions_short, coverage, verdicts,
 };
-use pvec_bench::harness::{SESSIONS, summarize};
 use pvec_bench::shape::Shape;
 use pvec_bench::{Spec, viewports};
 use pvec_container::source::{ReadAt, ReadAtSource, Recording, SourceError};
@@ -372,8 +372,7 @@ fn run(entry: &str, dir: &Path, platform: &str, sessions: usize) {
         warm.push(stage_times(&arms, &hot));
         last = samples;
     }
-    let note =
-        "network modelled, CPU measured; p95 over the 200 recorded viewports, median of the sessions";
+    let note = "network modelled, CPU measured; p95 over the 200 recorded viewports, median of the sessions";
     let pooled_note = "every viewport of every session pooled: median, p95, p99 and spread";
     for (a, (name, _, _)) in arms.iter().enumerate() {
         let name = name.as_str();
@@ -391,7 +390,14 @@ fn run(entry: &str, dir: &Path, platform: &str, sessions: usize) {
                 o.row("stage", name, "pooled", &k, v, pooled_note);
             }
             let warm_runs: Vec<f64> = warm.iter().map(|t| p95(&mut t[a][m].clone())).collect();
-            o.row("stage_warm", name, "p95", metric, median(&mut warm_runs.clone()), "warm: one reader that has run the script once, cache full; otherwise as the cold rows");
+            o.row(
+                "stage_warm",
+                name,
+                "p95",
+                metric,
+                median(&mut warm_runs.clone()),
+                "warm: one reader that has run the script once, cache full; otherwise as the cold rows",
+            );
             let warm_pooled: Vec<f64> = warm.iter().flat_map(|t| t[a][m].iter().copied()).collect();
             for (k, v) in summarize(&warm_pooled).metrics(metric) {
                 o.row("stage_warm", name, "pooled", &k, v, pooled_note);

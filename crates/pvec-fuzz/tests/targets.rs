@@ -10,7 +10,7 @@ use support::*;
 #[global_allocator]
 static ALLOCATOR: counting_alloc::Counting = counting_alloc::Counting;
 
-const NAMES: [&str; 14] = [
+const NAMES: [&str; 17] = [
     "fuzz_header",
     "fuzz_directory_traversal",
     "fuzz_immediate_blocks",
@@ -25,6 +25,9 @@ const NAMES: [&str; 14] = [
     "fuzz_calibration",
     "fuzz_fill_paint",
     "fuzz_scene_plan",
+    "fuzz_vector_plan",
+    "fuzz_source_revision",
+    "fuzz_budget_walk",
 ];
 
 #[test]
@@ -241,6 +244,24 @@ fn the_calibration_target_reaches_its_parser_and_each_rule_it_is_for() {
 }
 
 #[test]
+fn the_source_revision_target_reaches_its_parser_and_each_rule_it_is_for() {
+    // issue 346 (E3.6): the record of kind 12, read at open
+    let seeds = corpus();
+    let inputs = for_target("fuzz_source_revision", &seeds);
+    assert!(inputs.len() >= 20, "only {} seeds", inputs.len());
+    let words: std::collections::BTreeSet<String> =
+        inputs.iter().map(|i| pvec_fuzz::fuzz_source_revision(i)).collect();
+    for want in ["ok", "SRC-01", "SRC-02", "SRC-03", "SRC-04", "SRC-05", "LIMIT-19"] {
+        assert!(words.contains(want), "no seed reaches {want}: {words:?}");
+    }
+    let ok = inputs.iter().filter(|i| pvec_fuzz::fuzz_source_revision(i) == "ok").count();
+    assert!(ok >= 3, "only {ok} seeds parse");
+    for input in &inputs {
+        assert_eq!(panics(|| drop(pvec_fuzz::fuzz_source_revision(input))), None);
+    }
+}
+
+#[test]
 fn the_fill_paint_target_reaches_its_parser_and_each_rule_it_is_for() {
     let seeds = corpus();
     let inputs = for_target("fuzz_fill_paint", &seeds);
@@ -269,5 +290,20 @@ fn the_scene_plan_target_reaches_the_plan_the_tree_and_the_rules_it_is_for() {
     assert!(words.iter().any(|w| w.starts_with("COMP-")), "no seed reaches a COMP rule: {words:?}");
     for input in &inputs {
         assert_eq!(panics(|| drop(pvec_fuzz::fuzz_scene_plan(input))), None);
+    }
+}
+
+#[test]
+fn the_vector_plan_target_plans_a_directory_under_both_budgets_and_refuses_a_hurt_one() {
+    let seeds = corpus();
+    let inputs = for_target("fuzz_vector_plan", &seeds);
+    assert!(inputs.len() >= 14, "only {} seeds", inputs.len());
+    let words: std::collections::BTreeSet<String> =
+        inputs.iter().map(|i| pvec_fuzz::fuzz_vector_plan(i)).collect();
+    for want in ["ok", "short", "bad_box"] {
+        assert!(words.contains(want), "no seed reaches {want}: {words:?}");
+    }
+    for input in &inputs {
+        assert_eq!(panics(|| drop(pvec_fuzz::fuzz_vector_plan(input))), None);
     }
 }

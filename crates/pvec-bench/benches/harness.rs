@@ -58,7 +58,8 @@ impl Out<'_> {
 fn artifact(dir: &Path, entry: &str) -> PathBuf {
     let file = dir.join(format!("{entry}.pvec"));
     if !file.exists() {
-        fs::write(&file, pvec_bench::build(entry).unwrap_or_else(|e| panic!("{e}"))).expect("write the entry");
+        fs::write(&file, pvec_bench::build(entry).unwrap_or_else(|e| panic!("{e}")))
+            .expect("write the entry");
     }
     file
 }
@@ -100,7 +101,11 @@ fn viewport<S: BlockSource>(r: &ContainerReader<S>, window: [f64; 4]) {
 }
 
 /// The script over fresh readers (cold) or over `warm`, which has run it once already.
-fn script<S: BlockSource>(open: &dyn Fn() -> ContainerReader<S>, warm: Option<&ContainerReader<S>>, wins: &[[f64; 4]]) -> f64 {
+fn script<S: BlockSource>(
+    open: &dyn Fn() -> ContainerReader<S>,
+    warm: Option<&ContainerReader<S>>,
+    wins: &[[f64; 4]],
+) -> f64 {
     let t = Instant::now();
     for w in wins {
         match warm {
@@ -111,7 +116,12 @@ fn script<S: BlockSource>(open: &dyn Fn() -> ContainerReader<S>, warm: Option<&C
     t.elapsed().as_secs_f64()
 }
 
-fn arm<S: BlockSource>(o: &Out, name: &str, open: &dyn Fn() -> ContainerReader<S>, wins: &[[f64; 4]]) -> [f64; 2] {
+fn arm<S: BlockSource>(
+    o: &Out,
+    name: &str,
+    open: &dyn Fn() -> ContainerReader<S>,
+    wins: &[[f64; 4]],
+) -> [f64; 2] {
     let mut medians = [0.0; 2];
     for (i, state) in ["cold", "warm"].into_iter().enumerate() {
         let reader = open();
@@ -120,7 +130,11 @@ fn arm<S: BlockSource>(o: &Out, name: &str, open: &dyn Fn() -> ContainerReader<S
             &reader
         });
         let s = measure(|| script(open, warm, wins));
-        let note = format!("{} viewports a run, {} of the reader; the same script on both sources", wins.len(), state);
+        let note = format!(
+            "{} viewports a run, {} of the reader; the same script on both sources",
+            wins.len(),
+            state
+        );
         for (metric, v) in s.metrics("script_s") {
             o.row("mmap", name, state, &metric, v, &note);
         }
@@ -143,7 +157,14 @@ fn mmap(entry: &str, dir: &Path, platform: &str) {
     let read_at = arm(&o, "read-at", &positional, &wins);
     let map = arm(&o, "mmap", &mapped, &wins);
     for (i, state) in ["cold", "warm"].into_iter().enumerate() {
-        o.row("mmap", "mmap-over-read-at", state, "script_s_ratio", map[i] / read_at[i], "ADR 0016: below 1 means the map is faster; #342 decides on it");
+        o.row(
+            "mmap",
+            "mmap-over-read-at",
+            state,
+            "script_s_ratio",
+            map[i] / read_at[i],
+            "ADR 0016: below 1 means the map is faster; #342 decides on it",
+        );
     }
 }
 
@@ -167,7 +188,14 @@ fn memory(entry: &str, dir: &Path, platform: &str) {
         ("cache_misses", s.cache_misses),
         ("evictions", s.evictions),
     ] {
-        o.row("memory", "reader-stats", "", metric, v as f64, "the reader's own counters over the 200 viewports on one warm reader");
+        o.row(
+            "memory",
+            "reader-stats",
+            "",
+            metric,
+            v as f64,
+            "the reader's own counters over the 200 viewports on one warm reader",
+        );
     }
     // the cgroup's own peak: memory.peak (v2) or memory.max_usage_in_bytes (v1); `max` and absent files are no number
     let cgroup = ["/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes"]
@@ -184,7 +212,11 @@ fn main() {
     let read = |i: usize| fs::read_to_string(&a[i]).unwrap_or_else(|e| panic!("{}: {e}", a[i]));
     match a.first().map(String::as_str) {
         Some("header") => println!("{HEADER}"),
-        Some("pin") => print!("{}", pin_csv(&read(1), &Pins::from_env().unwrap_or_else(|e| panic!("{e}"))).unwrap_or_else(|e| panic!("{e}"))),
+        Some("pin") => print!(
+            "{}",
+            pin_csv(&read(1), &Pins::from_env().unwrap_or_else(|e| panic!("{e}")))
+                .unwrap_or_else(|e| panic!("{e}"))
+        ),
         Some("strip") => print!("{}", strip_pins(&read(1))),
         Some("aa-rules") => {
             let texts: Vec<String> = (1..a.len()).map(read).collect();
@@ -193,6 +225,9 @@ fn main() {
         }
         Some("mmap") => mmap(&a[1], Path::new(&a[2]), &a[3]),
         Some("memory") => memory(&a[1], Path::new(&a[2]), &a[3]),
-        _ => eprintln!("usage: harness pin|strip CSV | aa-rules A B | mmap|memory ENTRY OUT PLATFORM | header ({} pin columns)", PIN_COLUMNS.len()),
+        _ => eprintln!(
+            "usage: harness pin|strip CSV | aa-rules A B | mmap|memory ENTRY OUT PLATFORM | header ({} pin columns)",
+            PIN_COLUMNS.len()
+        ),
     }
 }
