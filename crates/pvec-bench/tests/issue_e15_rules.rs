@@ -37,7 +37,13 @@ fn rules() -> String {
 fn the_adopt_table_has_the_four_numbers_and_the_hard_list() {
     let text = rules();
     let adopt = table(&text, "adopt");
-    let get = |k: &str| adopt.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("[adopt] has no {k}"));
+    let get = |k: &str| {
+        adopt
+            .iter()
+            .find(|(n, _)| n == k)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| panic!("[adopt] has no {k}"))
+    };
     for (k, want) in [("primary_gain", 0.15), ("max_regression", 0.05), ("resolve", 3.0)] {
         let v: f64 = get(k).parse().unwrap_or_else(|_| panic!("[adopt] {k} is not a number"));
         assert_eq!(v, want, "[adopt] {k}");
@@ -81,6 +87,10 @@ fn the_adopt_table_comes_first_so_a_regenerated_spread_table_cannot_replace_it()
         assert!(a < s, "[adopt] must come before [spread]");
     }
     assert_eq!(text.matches("[adopt]").count(), 1);
-    assert!(fs::read_to_string(bench_dir().join("../../tools/aa-rules.sh")).expect("aa-rules.sh").contains("[adopt]"),
-        "tools/aa-rules.sh must keep the [adopt] table when it rewrites rules.toml");
+    assert!(
+        fs::read_to_string(bench_dir().join("../../tools/aa-rules.sh"))
+            .expect("aa-rules.sh")
+            .contains("[adopt]"),
+        "tools/aa-rules.sh must keep the [adopt] table when it rewrites rules.toml"
+    );
 }
