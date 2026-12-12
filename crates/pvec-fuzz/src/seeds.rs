@@ -222,6 +222,10 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         // not made of artifacts: the calibration blocks the panel named on #263, and mutants of them
         return calibration_inputs();
     }
+    if target == "fuzz_source_revision" {
+        // not made of artifacts: source revision records of each shape, and mutants of them
+        return source_revision_inputs();
+    }
     if target == "fuzz_fill_paint" {
         // not made of artifacts: fill paint payloads (a gradient of each kind, a tiling, assignments) and mutants
         return fill_paint_inputs();
@@ -665,6 +669,56 @@ fn spill_inputs() -> Vec<Vec<u8>> {
         }
         out.push(v);
     }
+    out.push(Vec::new());
+    out
+}
+
+/// The inputs of `fuzz_source_revision` (issue 346): a record with a file name, one with no label, one with a
+/// 255 byte label and one of multi-byte text, then mutants of each: the version, the label length (short, long, past
+/// the cap), a byte of the label set to 0xff, a byte left over, the record cut short and a record over 1 KiB.
+fn source_revision_inputs() -> Vec<Vec<u8>> {
+    use pvec_components::{SourceRevision, encode_source_revision};
+    let record = |seed: u8, label: &str| SourceRevision {
+        source_digest: [seed; 32],
+        source_length: u64::from(seed) * 4_096,
+        producer_params: [seed ^ 0x55; 32],
+        source_kind: u16::from(seed),
+        label: label.to_string(),
+    };
+    let valid = [
+        record(1, "plan-r1.dwg"),
+        record(2, ""),
+        record(3, &"x".repeat(255)),
+        record(4, "caf\u{e9} \u{4e2d}\u{6587}.pdf"),
+    ];
+    let mut out = Vec::new();
+    for r in &valid {
+        let b = encode_source_revision(r).expect("a seed the writer accepts");
+        let label_len_at = 76;
+        let mutant = |at: usize, bytes: &[u8]| {
+            let mut m = b.clone();
+            m[at..at + bytes.len()].copy_from_slice(bytes);
+            m
+        };
+        out.push(b.clone());
+        out.push(mutant(0, &0u16.to_le_bytes()));
+        out.push(mutant(0, &2u16.to_le_bytes()));
+        out.push(mutant(label_len_at, &(r.label.len() as u16 + 1).to_le_bytes()));
+        out.push(mutant(label_len_at, &256u16.to_le_bytes()));
+        out.push(mutant(label_len_at, &u16::MAX.to_le_bytes()));
+        out.push(b[..b.len() - 1].to_vec());
+        out.push(b[..label_len_at].to_vec());
+        out.push([b.clone(), vec![0]].concat());
+        if !r.label.is_empty() {
+            out.push(mutant(b.len() - 1, &[0xff]));
+            out.push(mutant(label_len_at + 2, &[0xc0]));
+        }
+        let mut long = b.clone();
+        long[label_len_at..label_len_at + 2].copy_from_slice(&256u16.to_le_bytes());
+        long.resize(78 + 256, b'a');
+        out.push(long);
+    }
+    out.push(vec![0; 1025]);
     out.push(Vec::new());
     out
 }

@@ -4,7 +4,7 @@ This is the hardening report for issue P7.8 (pvec#59), and how to rerun it. The 
 
 ## What is fuzzed
 
-The fourteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> String`, the string being the rule that refused the input or `ok`), so the same code runs under libFuzzer, under the stable-Rust smoke driver and in `cargo test`. The libFuzzer entry points are in `fuzz/fuzz_targets/`, a workspace of its own because `libfuzzer-sys` builds C++ and the root `Cargo.lock` is kept free of native source.
+The fifteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> String`, the string being the rule that refused the input or `ok`), so the same code runs under libFuzzer, under the stable-Rust smoke driver and in `cargo test`. The libFuzzer entry points are in `fuzz/fuzz_targets/`, a workspace of its own because `libfuzzer-sys` builds C++ and the root `Cargo.lock` is kept free of native source.
 
 | target | input | what it holds the reader to |
 |---|---|---|
@@ -22,6 +22,7 @@ The fourteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> St
 | `fuzz_fill_paint` | one fill paint payload (capability 25, `docs/PAINT.md` section 2.4) | a payload that parses encodes back to the same bytes; stops ascend and a gradient is not degenerate; a tiling holds at most 8,192 points; assignments ascend and index real gradients and tilings |
 | `fuzz_scene_plan` | seven bytes (strokes, fills, texts, rasters, raster bands, batch limit, split), then a paint order payload and a clip payload (capabilities 23 and 26, `docs/PAINT.md` sections 2.2 and 5.3) | the plan names every item once; a plan that gave up equals the legacy plan; the clip tree has parents before children, depths 1 to 8 with the bits that follow, runs inside their batches, and every item is in a run or counted in a `ClipUnbuildable`; building twice gives the same answer |
 | `fuzz_calibration` | one calibration block (kind 11, `docs/CALIBRATION.md`, ADR 0019) | a block that parses encodes back to the same bytes; it has a scale or a georeference; an accepted affine passes NP-19; the point count is inside its cap and was checked before the tail was sized; a georeference names a CRS id or carries a definition; the residual check of `pvec validate` runs without panicking |
+| `fuzz_source_revision` | one source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346) | a record that parses encodes back to the same bytes; its label is inside 255 bytes and is UTF-8; the size is held to `LIMIT-19` before anything is read |
 
 Each target asserts these, so a parser that accepts something it should have refused is a crash, as well as one that panics.
 
@@ -37,6 +38,7 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 `fuzz_scene_plan` is the fourteenth (issue 300, `pvec-scene`). Its seeds are pages with a valid paint order payload, a valid clip payload over rings that are fine, missing, short and NaN, and about ten mutants of each: a count past the page, a kind tag past its range, a run that overlaps, a batch limit of 0 and of 1, a split in the middle of a payload and the payloads cut or extended by a byte. The seeds run in `cargo test -p pvec-fuzz --test targets` and reach `ok`, `too_many_batches`, `clip_unbuildable` and COMP rules. It runs in `tools/fuzz.sh` with the others. It has not run under libFuzzer yet.
 
+`fuzz_source_revision` is the fifteenth (issue 346). Its seeds are records with a file name, no label, a 255 byte label and multi-byte text, and about ten mutants of each: the version, the label length short, long and past the cap, a byte of the label set to 0xff, a byte left over, the record cut short, and one of 1,025 bytes. The seeds run in `cargo test -p pvec-fuzz --test targets` and reach `ok`, SRC-01 to SRC-05 and LIMIT-19. It runs in `tools/fuzz.sh` with the others. It has not run under libFuzzer yet.
 `fuzz_vector_plan` is the fifteenth (pvec#345, `pvec-stream`). The input is a 64 byte frame (a viewport, a scale, a prefetch margin, a tier budget and a decoded budget) and then a container with a spatial directory. It plans the viewport tiered and untiered and holds the plan to the contract: `decoded_bytes` of each request is the sum over its blocks, the classes add up to the requests, and a plan under a decoded budget is under it unless it is one request holding one block. Its seeds are two small drawings (with and without Tier 0 blocks) behind six frames each, plus a hurt file, a cut one, a NaN viewport and a short input. They run in `cargo test -p pvec-fuzz --test targets`. It has not run under libFuzzer yet.
 
 ## Seed corpus

@@ -14,7 +14,7 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 
 ## What may change within v1.x
 
-* New optional blocks and new capabilities added through the extension rules, which an older reader skips or refuses by name. 1.1.0 is the first such step: capability 21 `raster` (ADR 0018) with block kinds 9 and 10, optional, so a 1.0.0 reader opens the file degraded and the container stays 1.0. 1.2.0 is the second: capability 22 `calibration` (ADR 0019) with block kind 11, a scale and a georeference for the whole artifact, optional, so a 1.0.0 or 1.1.0 reader opens the file degraded with `Effect::Uncalibrated`. A file without a calibration is byte for byte what 1.1.0 wrote. 1.3.0 is the third: the paint model (ADR 0021) starts with component streams 23 `paint_order`, 24 `stroke_paint`, 25 `fill_paint` and 26 `clip`, optional, so any older reader opens the file degraded and draws it as it always did. 1.4.0 is the fourth: component streams 27 `background_fill` and 28 `entity_link` (issue 324), optional, so any older reader opens the file degraded, draws a wipeout as the white hatch record the producer wrote, and shows no links.
+* New optional blocks and new capabilities added through the extension rules, which an older reader skips or refuses by name. 1.1.0 is the first such step: capability 21 `raster` (ADR 0018) with block kinds 9 and 10, optional, so a 1.0.0 reader opens the file degraded and the container stays 1.0. 1.2.0 is the second: capability 22 `calibration` (ADR 0019) with block kind 11, a scale and a georeference for the whole artifact, optional, so a 1.0.0 or 1.1.0 reader opens the file degraded with `Effect::Uncalibrated`. A file without a calibration is byte for byte what 1.1.0 wrote. 1.3.0 is the third: the paint model (ADR 0021) starts with component streams 23 `paint_order`, 24 `stroke_paint`, 25 `fill_paint` and 26 `clip`, optional, so any older reader opens the file degraded and draws it as it always did. 1.4.0 is the fourth: component streams 27 `background_fill` and 28 `entity_link` (issue 324), optional, so any older reader opens the file degraded, draws a wipeout as the white hatch record the producer wrote, and shows no links. 1.5.0 is the fifth: capability 29 `source_revision` (issue 346) with block kind 12, what the artifact was compiled from, optional, so any older reader opens the file degraded and reads the same geometry. A file without a record is byte for byte what 1.4.0 wrote.
 * A new minor container version that only adds optional fields after the existing header.
 * Writer defaults that do not change what a reader must accept (codec choice, block packing, index tuning).
 * Tightened limits in the browser preset, and faster or smaller readers behind the same behaviour.
@@ -22,6 +22,12 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
   change). A file between the two presets is now refused by the module, and nothing else moves. `docs/WASM_ABI.md`
   (the Limits section) lists every value before and after: for example `max_block_bytes` 256 MiB to 64 MiB,
   `max_expansion_ratio` 64 to 32, `max_alloc_bytes` 2 GiB to 256 MiB and `max_nesting_depth` 4 to 3.
+
+## Breaks that come with 0.2.0 (issue 346)
+
+* `pvec_container::limits::Limits` gains the public field `max_source_revision_bytes` (LIMIT-19). `Limits` is not `non_exhaustive`, so a struct literal that names every field stops compiling: add the field, or build from `Limits::DEFAULT` with `..`.
+* `LimitKind` gains the variant `SourceRevisionBytes`, so an exhaustive `match` needs an arm and `LimitKind::ALL` is 18 long, not 17.
+* `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
 
 ## WASM exports that need a version 2 module
 
