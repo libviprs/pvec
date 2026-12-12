@@ -213,7 +213,7 @@ fn issue_e31_the_sealed_manifest_carries_the_union_and_not_the_box_the_caller_ga
     let shape = Shape { capacity: 16, tier0: Some(MAX_ERROR), n: 240, composite: true };
     for given in [
         wrong(),
-        Bounds2 { min: [-5e6, -5e6], max: [5e6, 5e6] },
+        Bounds2 { min: [-5_000_000.0, -5_000_000.0], max: [5_000_000.0, 5_000_000.0] },
         Bounds2 { min: [f64::NAN; 2], max: [1.0; 2] },
     ] {
         let mut w =
