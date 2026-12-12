@@ -145,7 +145,7 @@ fn issue_369_a_spline_that_cannot_meet_a_tiny_bound_is_treated_as_it_is_in_a_dra
     // a bound no preview meets: the curve is declared infeasible for Tier 0 and stays exact, which is not a refusal,
     // so the answer must be the same with and without a polyline beside it
     for keeps in BOTH {
-        for tiny in [1e-12, 1e-300] {
+        for tiny in [10f64.powi(-12), 10f64.powi(-300)] {
             let a = write(keeps, Some(tiny), &splines(&[0, 1]));
             let b = write(keeps, Some(tiny), &with_polyline(&[0, 1]));
             assert_eq!(a.is_ok(), b.is_ok(), "{keeps:?} bound {tiny}: {a:?} {b:?}");
