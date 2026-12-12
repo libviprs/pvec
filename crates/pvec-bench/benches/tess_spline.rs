@@ -71,5 +71,3 @@ fn main() {
         println!("{name},{platform},{host},10000,{vertices},{fresh:.4},{kept:.4},{:.3}", kept / fresh);
     }
 }
-
-[exited with code 0]
