@@ -18,7 +18,7 @@ use crate::blocks::AlignedBytes;
 use crate::blocks::advanced::{AdvancedView, BlockSlices, CurveView};
 use crate::blocks::arena::ArenaError;
 use crate::blocks::raster;
-use crate::compress::{Codec, decompress};
+use crate::compress::{Codec, decompress_into};
 use crate::directory::{BLOCK_ENTRY_FIELDS, BlockEntry, BlockKind, ENTRY_LEN, parse_directory_checked};
 use crate::header::Header;
 use crate::integrity::{DigestStatus, DigestStream, IntegrityError, block_checksum};
@@ -510,30 +510,21 @@ impl Core {
         (from..next.0 as usize).any(|i| self.skipped.get(i).copied().unwrap_or(false))
     }
 
-    /// The room a block needs while it is fetched and decoded, beyond the decoded block itself: its
-    /// stored bytes, and for a compressed block the buffer the decoder writes into before the bytes are
-    /// copied into aligned memory.
-    pub fn in_flight(&self, entry: &BlockEntry) -> u64 {
-        // the deflate decoder grows its buffer by doubling, so it can hold half again the declared length
-        let declared = u64::from(entry.uncompressed_length);
-        let packed = if entry.codec == Codec::None.id() { 0 } else { declared + declared / 2 };
-        u64::from(entry.stored_length) + packed
-    }
-
     /// Decodes the stored bytes of block `id` into aligned memory held against `reservation`.
     ///
     /// The order is the point: the bytes are checked against their checksum first, so a corrupt block
-    /// never reaches the decompressor, and the decompressor is given the declared length and stops there,
-    /// so what comes out is never parsed before it is known to be the length the directory said.
-    ///
-    /// Next to the block it returns what it did to get it: the bytes it copied into aligned storage after
-    /// the codec ran, and the buffers it allocated (the decompressed vector, when a codec ran, and the
-    /// aligned storage). They are read off the buffers themselves, for `ReadStats`.
+    /// never reaches the decompressor, and the decompressor writes straight into storage of the declared
+    /// length and stops there, so what comes out is never parsed before it is known to be the length the
+    /// directory said. `recycled` is storage the reader offers for reuse; it is taken when it is used and
+    /// left in place when the decode fails, so the caller can pool it again. Returns the block, the bytes
+    /// copied into the storage after the stored bytes were in hand (only a block stored as it is copies),
+    /// and the storage buffers allocated for it (0 when `recycled` was big enough).
     pub fn decode(
         &self,
         id: BlockId,
         stored: &[u8],
         reservation: Reservation,
+        recycled: &mut Option<AlignedBytes>,
     ) -> Result<(DecodedBlock, u64, u64), ReadError> {
         let entry = *self.check_readable(id)?;
         if stored.len() as u64 != u64::from(entry.stored_length) {
@@ -554,16 +545,19 @@ impl Core {
             }
         }
         let codec = Codec::from_id(entry.codec).ok_or_else(internal)?;
-        let (bytes, copied, buffers) = match codec {
-            Codec::None => (AlignedBytes::from_bytes(stored), stored.len() as u64, 1),
-            packed => {
-                let decoded = decompress(packed, stored, entry.uncompressed_length as usize)
-                    .map_err(ReadError::Codec)?;
-                (AlignedBytes::from_bytes(&decoded), decoded.len() as u64, 2)
-            }
-        };
-        precheck_counts(&entry, bytes.as_bytes(), &self.limits)?;
-        Ok((DecodedBlock::new(id, entry, bytes, reservation), copied, buffers))
+        let len = if codec == Codec::None { stored.len() } else { entry.uncompressed_length as usize };
+        let fresh = u64::from(!recycled.as_ref().is_some_and(|r| r.fits(len)));
+        let mut bytes = AlignedBytes::zeroed_in(len, recycled.take());
+        if let Err(e) = decompress_into(codec, stored, bytes.as_bytes_mut()) {
+            *recycled = Some(bytes);
+            return Err(ReadError::Codec(e));
+        }
+        if let Err(e) = precheck_counts(&entry, bytes.as_bytes(), &self.limits) {
+            *recycled = Some(bytes);
+            return Err(e);
+        }
+        let copied = if codec == Codec::None { len as u64 } else { 0 };
+        Ok((DecodedBlock::new(id, entry, bytes, reservation), copied, fresh))
     }
 
     /// The block of kind `kind` in cell `cell` with subtype `subtype`, by the canonical order of the directory

@@ -88,7 +88,9 @@ blocks/advanced.rs: AdvancedView<'a>::declared_counts(&self, index: usize) -> Re
 blocks/advanced.rs: pub fn render_chapter() -> String
 blocks/aligned.rs: #[derive(Clone, Debug, Default, PartialEq, Eq)] pub struct AlignedBytes
 blocks/aligned.rs: AlignedBytes::from_bytes(bytes: &[u8]) -> AlignedBytes
+blocks/aligned.rs: AlignedBytes::zeroed_in(len: usize, recycled: Option<AlignedBytes>) -> AlignedBytes
 blocks/aligned.rs: AlignedBytes::as_bytes(&self) -> &[u8]
+blocks/aligned.rs: AlignedBytes::as_bytes_mut(&mut self) -> &mut [u8]
 blocks/aligned.rs: AlignedBytes::len(&self) -> usize
 blocks/aligned.rs: AlignedBytes::is_empty(&self) -> bool
 blocks/arena.rs: pub const ARENA_MAGIC: [u8; 4]
@@ -377,6 +379,7 @@ compress.rs: pub const CODEC_RULES: &[(&str, &str)]
 compress.rs: impl core::fmt::Display for CodecError
 compress.rs: impl std::error::Error for CodecError {}
 compress.rs: pub fn compress(codec: Codec, bytes: &[u8]) -> Vec<u8>
+compress.rs: pub fn decompress_into(codec: Codec, stored: &[u8], out: &mut [u8]) -> Result<(), CodecError>
 compress.rs: pub fn decompress(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, CodecError>
 compress.rs: pub fn pack(codec: Codec, bytes: Vec<u8>) -> (Codec, Vec<u8>)
 compress.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct CodecPolicy
@@ -451,8 +454,7 @@ engine.rs: Core::check_readable(&self, id: BlockId) -> Result<&BlockEntry, ReadE
 engine.rs: Core::range_of(&self, id: BlockId) -> Result<(u64, u32), ReadError>
 engine.rs: Core::slice_of<'a>(&self, id: BlockId, request_offset: u64, bytes: &'a [u8]) -> Result<&'a [u8], ReadError>
 engine.rs: Core::plan(&self, ids: &[BlockId], gap: u32, max: u32) -> Result<Vec<RangeRequest>, ReadError>
-engine.rs: Core::in_flight(&self, entry: &BlockEntry) -> u64
-engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation) -> Result<(DecodedBlock, u64, u64), ReadError>
+engine.rs: Core::decode(&self, id: BlockId, stored: &[u8], reservation: Reservation, recycled: &mut Option<AlignedBytes>) -> Result<(DecodedBlock, u64, u64), ReadError>
 engine.rs: Core::raster_index_block(&self, raster: u32) -> Option<BlockId>
 engine.rs: Core::raster_chunk_block(&self, raster: u32, level: u32, chunk: u32) -> Option<BlockId>
 engine.rs: Core::raster_ids(&self) -> Vec<u32>
@@ -771,6 +773,7 @@ reader.rs: ReaderConfig.gap_threshold: u32
 reader.rs: ReaderConfig.max_request_bytes: u32
 reader.rs: ReaderConfig.capabilities: ReaderCapabilities
 reader.rs: ReaderConfig.require_integrity: bool
+reader.rs: ReaderConfig.recycle_bytes: u64
 reader.rs: impl Default for ReaderConfig
 reader.rs: #[derive(Clone, Debug, PartialEq)] #[non_exhaustive] pub enum ReadError
 reader.rs: ReadError::Source(SourceError)
@@ -821,6 +824,7 @@ reader.rs: ReadStats.decoded_bytes: u64
 reader.rs: ReadStats.copied_source: u64
 reader.rs: ReadStats.copied_decode: u64
 reader.rs: ReadStats.buffers: u64
+reader.rs: ReadStats.recycled: u64
 reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct Validated
 reader.rs: Validated.blocks: usize
 reader.rs: Validated.entities: u64

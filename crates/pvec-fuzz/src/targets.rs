@@ -310,6 +310,7 @@ pub fn decompress_boundary(data: &[u8]) -> Boundary {
 /// What a decompress boundary does with the stream: see [`decompress_boundary`]. It asserts the expansion
 /// ratio, so a bomb that is decoded is a crash and not a slow input.
 pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
+    into_slice_ignores_what_the_output_held(data);
     match decompress_boundary(data) {
         Boundary::NotFramed => "short".to_string(),
         Boundary::Refused(rule) => rule,
@@ -323,6 +324,27 @@ pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
             let _ = Codec::from_id(data[0]).expect("a known codec decoded");
             "ok".to_string()
         }
+    }
+}
+
+/// The into-slice entry of the codecs (#336): the same stream decompressed into a slice of zeros and into one
+/// of 0xFF gives the same verdict and, when it decodes, the same bytes, so what the output held before never
+/// shows through. The declared length is held to the expansion ratio first, as the reader does.
+fn into_slice_ignores_what_the_output_held(data: &[u8]) {
+    let Some((head, stored)) = data.split_at_checked(5) else { return };
+    let Some(codec) = Codec::from_id(head[0]) else { return };
+    let declared = u32::from_le_bytes([head[1], head[2], head[3], head[4]]) as usize;
+    if declared as u64 > stored.len() as u64 * u64::from(Limits::DEFAULT.max_expansion_ratio)
+        || declared > 1 << 22
+    {
+        return;
+    }
+    let (mut zeros, mut ones) = (vec![0u8; declared], vec![0xFFu8; declared]);
+    let a = pvec_container::compress::decompress_into(codec, stored, &mut zeros);
+    let b = pvec_container::compress::decompress_into(codec, stored, &mut ones);
+    assert_eq!(a, b, "the verdict depends on what the output held");
+    if a.is_ok() {
+        assert_eq!(zeros, ones, "a decoded block shows what the output held");
     }
 }
 

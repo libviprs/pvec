@@ -9,7 +9,7 @@
 use pvec_checks::*;
 use std::fs;
 
-const ALIGNED: (&str, usize) = ("crates/pvec-container/src/blocks/aligned.rs", 3);
+const ALIGNED: (&str, usize) = ("crates/pvec-container/src/blocks/aligned.rs", 4);
 const MAP: (&str, usize) = ("crates/pvec-mmap/src/map.rs", 1);
 
 /// Zero-based line numbers of every `unsafe` token outside `//` comments, on word boundaries. The same
