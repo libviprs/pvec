@@ -8,7 +8,9 @@
 #![cfg(feature = "unstable-stream")]
 
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecError, PvecReader, PvecWriter};
-use pvec_geometry::{BSpline, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, Trimmed, Vector2};
+use pvec_geometry::{
+    BSpline, Circle, Composite, Ellipse, Line, Placement2, Point2, Polyline, Trimmed, Vector2,
+};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -102,11 +104,9 @@ fn frame(x: f64, y: f64, ax: f64, ay: f64) -> Option<Placement2> {
 /// skipped: what the model will not build never reaches a writer.
 fn hostile() -> Vec<(String, Curve)> {
     let mut out: Vec<(String, Curve)> = Vec::new();
-    let mut add = |name: &str, c: Option<Curve>| {
-        match c {
-            Some(c) => out.push((name.to_string(), c)),
-            None => eprintln!("hostile: the model does not build {name}"),
-        }
+    let mut add = |name: &str, c: Option<Curve>| match c {
+        Some(c) => out.push((name.to_string(), c)),
+        None => eprintln!("hostile: the model does not build {name}"),
     };
     let poly = |pts: Vec<Point2>| Polyline::new(pts).ok().map(Curve::Polyline);
     add("polyline", poly(vec![p(0.0, 0.0), p(3.0, 4.0)]));
@@ -117,7 +117,10 @@ fn hostile() -> Vec<(String, Curve)> {
     add("polyline 1e12", poly(vec![p(0.0, 0.0), p(1e12, 1e12)]));
     add("polyline repeated in the middle", poly(vec![p(0.0, 0.0), p(2.0, 0.0), p(2.0, 0.0), p(4.0, 1.0)]));
     add("polyline negative zero", poly(vec![p(-0.0, -0.0), p(1.0, 1.0)]));
-    add("polyline 5000 vertices", poly((0..5000).map(|i| p(f64::from(i), (f64::from(i) * 0.1).sin())).collect()));
+    add(
+        "polyline 5000 vertices",
+        poly((0..5000).map(|i| p(f64::from(i), (f64::from(i) * 0.1).sin())).collect()),
+    );
     add("unbounded line", Line::new(p(0.0, 0.0), Vector2::new(1.0, 1.0)).ok().map(Curve::Line));
     for (name, r) in [("tiny", 1e-12), ("small", 1e-3), ("unit", 1.0), ("large", 1e9), ("huge", 1e300)] {
         let f = frame(10.0, 10.0, 1.0, 0.0);
@@ -128,9 +131,15 @@ fn hostile() -> Vec<(String, Curve)> {
     let limit = 1_099_511_627_776.0; // 2^40, the largest coordinate the model takes
     let f = frame(0.9 * limit, 0.9 * limit, 1.0, 0.0);
     add("circle far from the origin", f.and_then(|f| Circle::new(f, 1.0).ok()).map(Curve::Circle));
-    add("circle whose box leaves the range", f.and_then(|f| Circle::new(f, 0.5 * limit).ok()).map(Curve::Circle));
+    add(
+        "circle whose box leaves the range",
+        f.and_then(|f| Circle::new(f, 0.5 * limit).ok()).map(Curve::Circle),
+    );
     let f = frame(0.9 * limit, 0.0, 0.6, 0.8);
-    add("rotated ellipse whose box leaves the range", f.and_then(|f| Ellipse::new(f, 0.3 * limit, 1.0).ok()).map(Curve::Ellipse));
+    add(
+        "rotated ellipse whose box leaves the range",
+        f.and_then(|f| Ellipse::new(f, 0.3 * limit, 1.0).ok()).map(Curve::Ellipse),
+    );
     let f = frame(0.0, 0.0, 1.0, 0.0);
     add("ellipse at the limit", f.and_then(|f| Ellipse::new(f, 0.9 * limit, 0.5).ok()).map(Curve::Ellipse));
     let joined = poly(vec![p(0.0, 0.0), p(5.0, 0.0)]).zip(poly(vec![p(5.0, 0.0), p(5.0, 5.0)]));
@@ -143,16 +152,24 @@ fn hostile() -> Vec<(String, Curve)> {
     add("ellipse arc", ell.and_then(|c| Trimmed::new(c, 0.1, 2.0, false).ok()).map(Curve::Trimmed));
     let seg = Line::new(p(0.0, 0.0), Vector2::new(1.0, 0.0)).ok().map(Curve::Line);
     add("segment", seg.clone().and_then(|c| Trimmed::new(c, 0.0, 10.0, false).ok()).map(Curve::Trimmed));
-    add("segment shorter than the tolerance", seg.clone().and_then(|c| Trimmed::new(c, 0.0, 1e-15, false).ok()).map(Curve::Trimmed));
+    add(
+        "segment shorter than the tolerance",
+        seg.clone().and_then(|c| Trimmed::new(c, 0.0, 1e-15, false).ok()).map(Curve::Trimmed),
+    );
     add("segment of 1e300", seg.and_then(|c| Trimmed::new(c, 0.0, 1e300, false).ok()).map(Curve::Trimmed));
     let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
     let spline = |scale: f64| {
-        BSpline::new(2, vec![p(0.0, 0.0), p(scale, 2.0 * scale), p(2.0 * scale, 0.0)], knots.clone()).ok().map(Curve::BSpline)
+        BSpline::new(2, vec![p(0.0, 0.0), p(scale, 2.0 * scale), p(2.0 * scale, 0.0)], knots.clone())
+            .ok()
+            .map(Curve::BSpline)
     };
     add("spline", spline(10.0));
     add("spline 1e300", spline(1e300));
     add("spline subnormal", spline(1e-310));
-    add("trimmed spline", spline(10.0).and_then(|c| Trimmed::new(c, 0.1, 0.5, false).ok()).map(Curve::Trimmed));
+    add(
+        "trimmed spline",
+        spline(10.0).and_then(|c| Trimmed::new(c, 0.1, 0.5, false).ok()).map(Curve::Trimmed),
+    );
     out
 }
 
@@ -163,18 +180,24 @@ fn generated(seed: u64) -> Option<Curve> {
     let (x, y) = ((r.unit() - 0.5) * scale, (r.unit() - 0.5) * scale);
     let (dx, dy) = ((r.unit() - 0.5) * scale, (r.unit() - 0.5) * scale);
     match r.below(6) {
-        0 => Polyline::new(vec![p(x, y), p(x + dx, y + dy), p(x + 2.0 * dx, y - dy)]).ok().map(Curve::Polyline),
-        1 => frame(x, y, 1.0, 0.0).and_then(|f| Circle::new(f, dx.abs() + scale * 1e-3).ok()).map(Curve::Circle),
+        0 => {
+            Polyline::new(vec![p(x, y), p(x + dx, y + dy), p(x + 2.0 * dx, y - dy)]).ok().map(Curve::Polyline)
+        }
+        1 => frame(x, y, 1.0, 0.0)
+            .and_then(|f| Circle::new(f, dx.abs() + scale * 1e-3).ok())
+            .map(Curve::Circle),
         2 => frame(x, y, 0.6, 0.8)
             .and_then(|f| Ellipse::new(f, dx.abs() + scale * 1e-3, dy.abs() + scale * 1e-4).ok())
             .map(Curve::Ellipse),
         3 => {
             let c = frame(x, y, 1.0, 0.0).and_then(|f| Circle::new(f, dx.abs() + scale * 1e-3).ok())?;
-            Trimmed::new(Curve::Circle(c), r.unit() * 3.0, r.unit() * 3.0 + 0.1, r.below(2) == 0).ok().map(Curve::Trimmed)
+            Trimmed::new(Curve::Circle(c), r.unit() * 3.0, r.unit() * 3.0 + 0.1, r.below(2) == 0)
+                .ok()
+                .map(Curve::Trimmed)
         }
-        4 => Line::new(p(x, y), Vector2::new(dx, dy)).ok().and_then(|l| {
-            Trimmed::new(Curve::Line(l), 0.0, r.unit() * 4.0, false).ok().map(Curve::Trimmed)
-        }),
+        4 => Line::new(p(x, y), Vector2::new(dx, dy))
+            .ok()
+            .and_then(|l| Trimmed::new(Curve::Line(l), 0.0, r.unit() * 4.0, false).ok().map(Curve::Trimmed)),
         _ => BSpline::new(
             2,
             vec![p(x, y), p(x + dx, y + 2.0 * dy), p(x + 2.0 * dx, y)],
@@ -233,14 +256,20 @@ fn issue_e31_accepts_agrees_with_push_on_generated_curves_of_every_scale() {
             if said.is_ok() { taken += 1 } else { refused += 1 }
         }
     }
-    assert!(taken > 100 && refused > 10, "the generator reaches both sides: {taken} taken, {refused} refused");
+    assert!(
+        taken > 100 && refused > 10,
+        "the generator reaches both sides: {taken} taken, {refused} refused"
+    );
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]
 fn issue_e31_the_answer_is_a_function_of_the_curve_alone() {
     let tmp = root("pure");
-    let curves: Vec<(String, Curve)> = hostile().into_iter().chain((0..300).filter_map(|s| generated(s).map(|c| (format!("seed {s}"), c)))).collect();
+    let curves: Vec<(String, Curve)> = hostile()
+        .into_iter()
+        .chain((0..300).filter_map(|s| generated(s).map(|c| (format!("seed {s}"), c))))
+        .collect();
     for kind in KINDS {
         let empty = writer(kind, &tmp);
         let mut busy = writer(kind, &tmp);
@@ -249,7 +278,11 @@ fn issue_e31_the_answer_is_a_function_of_the_curve_alone() {
         }
         for (name, c) in &curves {
             let a = empty.accepts(c).map_err(|e| rule(&e));
-            assert_eq!(a, busy.accepts(c).map_err(|e| rule(&e)), "{name}: what the writer holds changes the answer");
+            assert_eq!(
+                a,
+                busy.accepts(c).map_err(|e| rule(&e)),
+                "{name}: what the writer holds changes the answer"
+            );
             assert_eq!(a, empty.accepts(c).map_err(|e| rule(&e)), "{name}: asking twice changes the answer");
         }
     }
@@ -303,7 +336,11 @@ fn issue_e31_a_producer_that_asks_first_never_sees_a_refusal_and_gets_dense_ids(
                 kept.push(c);
             }
         }
-        assert!(next > 100 && (next as usize) < stream.len(), "the stream has both: {next} of {}", stream.len());
+        assert!(
+            next > 100 && (next as usize) < stream.len(),
+            "the stream has both: {next} of {}",
+            stream.len()
+        );
         let mut out = Vec::new();
         w.finish_to(&mut out).expect("the seal after every curve passed accepts");
         assert_eq!(entries(&tmp), 0);

@@ -185,7 +185,8 @@ fn issue_e31_streaming_gives_the_bytes_new_indexed_gives_with_the_true_bounds_fo
     for shape in shapes() {
         for seed in [7u64] {
             let bounds = true_bounds(shape.n, seed, shape.composite);
-            let mut reference = PvecWriter::new_indexed(manifest(bounds), shape.capacity, shape.tier0).unwrap();
+            let mut reference =
+                PvecWriter::new_indexed(manifest(bounds), shape.capacity, shape.tier0).unwrap();
             push_drawing(&mut reference, shape.n, seed, shape.composite);
             let expect = reference.finish().unwrap();
             for budget in BUDGETS {
@@ -193,7 +194,11 @@ fn issue_e31_streaming_gives_the_bytes_new_indexed_gives_with_the_true_bounds_fo
                 push_drawing(&mut w, shape.n, seed, shape.composite);
                 let mut out = Vec::new();
                 let n = w.finish_to(&mut out).unwrap();
-                assert_eq!(n as usize, out.len(), "{shape:?} budget {budget}: the count is the bytes written");
+                assert_eq!(
+                    n as usize,
+                    out.len(),
+                    "{shape:?} budget {budget}: the count is the bytes written"
+                );
                 assert!(out == expect, "{shape:?} seed {seed} budget {budget}: differs from new_indexed");
                 assert_eq!(entries(&tmp), 0, "{shape:?} budget {budget}: the spill is gone after finish_to");
             }
@@ -206,7 +211,11 @@ fn issue_e31_streaming_gives_the_bytes_new_indexed_gives_with_the_true_bounds_fo
 fn issue_e31_the_sealed_manifest_carries_the_union_and_not_the_box_the_caller_gave() {
     let tmp = root("union");
     let shape = Shape { capacity: 16, tier0: Some(MAX_ERROR), n: 240, composite: true };
-    for given in [wrong(), Bounds2 { min: [-5e6, -5e6], max: [5e6, 5e6] }, Bounds2 { min: [f64::NAN; 2], max: [1.0; 2] }] {
+    for given in [
+        wrong(),
+        Bounds2 { min: [-5e6, -5e6], max: [5e6, 5e6] },
+        Bounds2 { min: [f64::NAN; 2], max: [1.0; 2] },
+    ] {
         let mut w =
             PvecWriter::new_streaming(manifest(given), shape.capacity, shape.tier0, &tmp, 4096).unwrap();
         push_drawing(&mut w, shape.n, 5, true);
@@ -270,10 +279,11 @@ fn issue_e31_the_refusals_are_the_ones_new_indexed_gives() {
                 w.push(id(*i), &curve_of(*i, 8, 1, false)).unwrap();
             }
         };
-        let mut a = PvecWriter::new_indexed(manifest(Bounds2 { min: [0.0; 2], max: [1000.0; 2] }), capacity, tier0)
-            .unwrap()
-            .with_spill(&tmp, 4096)
-            .unwrap();
+        let mut a =
+            PvecWriter::new_indexed(manifest(Bounds2 { min: [0.0; 2], max: [1000.0; 2] }), capacity, tier0)
+                .unwrap()
+                .with_spill(&tmp, 4096)
+                .unwrap();
         fill(&mut a);
         let mut b = PvecWriter::new_streaming(manifest(wrong()), capacity, tier0, &tmp, 4096).unwrap();
         fill(&mut b);
@@ -359,7 +369,8 @@ fn issue_e31_identity_holds_at_one_million_entities() {
         .unwrap()
         .with_spill(&tmp, 64 << 20)
         .unwrap();
-    let mut w = PvecWriter::new_streaming(manifest(wrong()), 32_768, Some(MAX_ERROR), &tmp, 64 << 20).unwrap();
+    let mut w =
+        PvecWriter::new_streaming(manifest(wrong()), 32_768, Some(MAX_ERROR), &tmp, 64 << 20).unwrap();
     for i in 0..n {
         let c = curve_of(i, n, 4, false);
         reference.push(id(i), &c).unwrap();

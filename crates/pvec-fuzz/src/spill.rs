@@ -157,15 +157,17 @@ fn push(
     // a writer given only this entity: what a producer asks first, and what the push and the seal then must not refuse
     let alone = || -> Option<Result<(), WriteError>> {
         let mut one = ContainerWriter::new(cfg(None));
-        Some(match kind {
-            0 => one.push_line(meta, a, c),
-            1 => one.push_polyline(meta, &[a, c, [c[0] + 1.0, c[1]]]),
-            2 => one.push_circle_arc(meta, a, w, [0.0, 1.5]),
-            3 => one.push_ellipse_arc(meta, a, [w + 1.0, w], [0.0, 0.0, 3.0]),
-            4 => one.push_spline(meta, spec()),
-            _ => return None,
-        }
-        .and_then(|()| one.finish().map(drop)))
+        Some(
+            match kind {
+                0 => one.push_line(meta, a, c),
+                1 => one.push_polyline(meta, &[a, c, [c[0] + 1.0, c[1]]]),
+                2 => one.push_circle_arc(meta, a, w, [0.0, 1.5]),
+                3 => one.push_ellipse_arc(meta, a, [w + 1.0, w], [0.0, 0.0, 3.0]),
+                4 => one.push_spline(meta, spec()),
+                _ => return None,
+            }
+            .and_then(|()| one.finish().map(drop)),
+        )
     };
     let alone = alone();
     seen.clean &= alone.as_ref().is_some_and(Result::is_ok);
@@ -285,7 +287,9 @@ pub fn fuzz_spill_writer(data: &[u8]) -> String {
         assert!(same.as_ref() == Some(bytes), "the bounds worked out at the seal are not the true bounds");
     }
     if seen.clean && ["WRT-06", "WRT-08", "WRT-09", "WRT-10"].contains(&word.as_str()) {
-        panic!("{word}: a rule of an entity refused at the seal after the one-entity check took every entity");
+        panic!(
+            "{word}: a rule of an entity refused at the seal after the one-entity check took every entity"
+        );
     }
     word
 }
