@@ -212,7 +212,7 @@ manifest, which comes first, and covers the whole file, so the layout is run twi
 and once onto the sink. Nothing reaches the sink unless every block was built and every rule of section 4.5 was \
 checked, so a refusal writes nothing, and a sink that fails is an error of its own (the files are removed all the \
 same).\n\n\
-What is held at once is: up to the budget of records in the sort buffers (a record counts as its bytes and 64 more), \
+What is held at once is: up to a quarter of the budget of records in each of the two sorters the pushes feed (the ids and the advanced curves), and at the finish up to the whole budget in the sorter that orders the hot entities while the curve sorter still holds its quarter, so at most one and a quarter times the budget in all (a record counts as its bytes and 64 more), \
 16 KiB for each of at most 64 runs open in a merge, the entities of the biggest block being built, a record for each \
 composite curve, a directory entry for each block, and a table entry for each raster tile. The biggest block is a \
 leaf of the spatial directory for an indexed writer (at most `cell_capacity` entities), and every entity of one \
