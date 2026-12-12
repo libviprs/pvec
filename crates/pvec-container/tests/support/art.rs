@@ -112,7 +112,7 @@ impl Art {
     }
 }
 
-fn unit_meta(id: u32, cell: u32) -> EntityMeta {
+pub fn unit_meta(id: u32, cell: u32) -> EntityMeta {
     EntityMeta { id: eid(id), style: 0, cell, bounds: Bounds { min: [0.0, 0.0], max: [8.0, 8.0] } }
 }
 

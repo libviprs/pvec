@@ -518,6 +518,73 @@ header.rs: Header::const MAJOR: u16
 header.rs: Header::const MINOR: u16
 header.rs: Header::parse(prefix: &[u8], artifact_len: u64) -> Result<Header, ContainerError>
 header.rs: Header::encode(&self) -> [u8; Header::LEN]
+identity.rs: pub const IDENTITY_CAPABILITY: CapabilityId
+identity.rs: pub const IDENTITY_HEADER_KIND: u16
+identity.rs: pub const IDENTITY_IDS_KIND: u16
+identity.rs: pub const MAX_IDENTITY_HEADER_BYTES: u32
+identity.rs: pub const IDS_PER_PAGE: u32
+identity.rs: pub const MAX_KEY_BYTES: usize
+identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum IdentityError
+identity.rs: IdentityError::TooLarge { declared: u64 }
+identity.rs: IdentityError::Contradiction
+identity.rs: IdentityError::BadId
+identity.rs: IdentityError::Pages
+identity.rs: IdentityError::ChangedAt
+identity.rs: IdentityError::Key
+identity.rs: IdentityError::WrongMap
+identity.rs: IdentityError::Malformed
+identity.rs: IdentityError::Directory
+identity.rs: IdentityError::Overflow
+identity.rs: IdentityError::rule(&self) -> &'static str
+identity.rs: impl fmt::Display for IdentityError
+identity.rs: impl std::error::Error for IdentityError {}
+identity.rs: #[derive(Clone, Debug, PartialEq, Eq)] #[non_exhaustive] pub struct IdentityHeader
+identity.rs: IdentityHeader.lineage: [u8; 16]
+identity.rs: IdentityHeader.ordinal: u32
+identity.rs: IdentityHeader.parent: [u8; 32]
+identity.rs: IdentityHeader.next_id: u64
+identity.rs: IdentityHeader.scheme: u16
+identity.rs: IdentityHeader.id_map: [u8; 32]
+identity.rs: pub fn encode_header(h: &IdentityHeader) -> Vec<u8>
+identity.rs: pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError>
+identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum Resolution
+identity.rs: Resolution::Exact(EntityId)
+identity.rs: Resolution::Changed(EntityId)
+identity.rs: Resolution::Successor(StableId)
+identity.rs: Resolution::Gone
+identity.rs: Resolution::Unknown
+identity.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct IdentityTable
+identity.rs: IdentityTable.header: IdentityHeader
+identity.rs: IdentityTable::new(header: IdentityHeader, ids: Vec<StableId>, changed_at: Vec<u32>) -> Result<IdentityTable, IdentityError>
+identity.rs: IdentityTable::first(header: IdentityHeader, count: u32) -> Result<IdentityTable, IdentityError>
+identity.rs: IdentityTable::len(&self) -> usize
+identity.rs: IdentityTable::is_empty(&self) -> bool
+identity.rs: IdentityTable::stable_id(&self, entity: EntityId) -> Option<StableId>
+identity.rs: IdentityTable::changed_at(&self, entity: EntityId) -> Option<u32>
+identity.rs: IdentityTable::resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Resolution
+identity.rs: #[derive(Clone, Copy, Debug)] pub struct Keyed<'a>
+identity.rs: Keyed.key: &'a [u8]
+identity.rs: Keyed.digest: u64
+identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct IdMapRecord
+identity.rs: IdMapRecord.id: StableId
+identity.rs: IdMapRecord.digest: u64
+identity.rs: IdMapRecord.changed_at: u32
+identity.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct IdMap
+identity.rs: IdMap.scheme: u16
+identity.rs: IdMap.ordinal: u32
+identity.rs: IdMap.next_id: u64
+identity.rs: IdMap.lineage: [u8; 16]
+identity.rs: IdMap::decode(b: &[u8]) -> Result<IdMap, IdentityError>
+identity.rs: IdMap::to_bytes(&self) -> Vec<u8>
+identity.rs: IdMap::len(&self) -> usize
+identity.rs: IdMap::is_empty(&self) -> bool
+identity.rs: IdMap::get(&self, key: &[u8]) -> Option<IdMapRecord>
+identity.rs: pub fn id_map(header: &IdentityHeader, entities: &[Keyed<'_>], table: &IdentityTable) -> Result<Vec<u8>, IdentityError>
+identity.rs: #[derive(Clone, Copy, Debug)] pub struct Previous<'a>
+identity.rs: Previous.header: &'a IdentityHeader
+identity.rs: Previous.artifact_digest: [u8; 32]
+identity.rs: Previous.map: &'a [u8]
+identity.rs: pub fn carry(scheme: u16, seed: &[u8], previous: Option<Previous<'_>>, entities: &[Keyed<'_>]) -> Result<(IdentityTable, Vec<u8>), IdentityError>
 integrity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Integrity
 integrity.rs: Integrity::None
 integrity.rs: Integrity::Checksums
@@ -552,6 +619,7 @@ lib.rs: pub mod compress
 lib.rs: pub mod directory
 lib.rs: pub mod error
 lib.rs: pub mod header
+lib.rs: pub mod identity
 lib.rs: pub mod integrity
 lib.rs: pub mod limits
 lib.rs: pub mod manifest
@@ -587,7 +655,8 @@ limits.rs: LimitKind::PlanDecodedBytes
 limits.rs: LimitKind::CalibrationBytes
 limits.rs: LimitKind::HostBudget
 limits.rs: LimitKind::SourceRevisionBytes
-limits.rs: LimitKind::const ALL: [LimitKind; 19]
+limits.rs: LimitKind::IdentityHeaderBytes
+limits.rs: LimitKind::const ALL: [LimitKind; 20]
 limits.rs: LimitKind::rule(self) -> &'static str
 limits.rs: LimitKind::field(self) -> &'static str
 limits.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct LimitExceeded
@@ -621,6 +690,7 @@ limits.rs: Limits.max_tile_bytes: u32
 limits.rs: Limits.max_plan_decoded_bytes: u64
 limits.rs: Limits.max_calibration_bytes: u32
 limits.rs: Limits.max_source_revision_bytes: u32
+limits.rs: Limits.max_identity_header_bytes: u32
 limits.rs: Limits::const DEFAULT: Limits
 limits.rs: Limits::const BROWSER: Limits
 limits.rs: Limits::get(&self, kind: LimitKind) -> u64
@@ -714,7 +784,7 @@ negotiate.rs: Refusal::UndeclaredBlockCapability { block: BlockId, capability: u
 negotiate.rs: Refusal::OwnedKindMismatch { block: BlockId, kind: u16, capability: u16 }
 negotiate.rs: Refusal::rule(&self) -> &'static str
 negotiate.rs: pub const NEGOTIATE_RULES: &[(&str, &str)]
-negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 4]
+negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 6]
 negotiate.rs: impl fmt::Display for Refusal
 negotiate.rs: impl std::error::Error for Refusal {}
 negotiate.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SkipReason
@@ -795,6 +865,7 @@ reader.rs: ReadError::Tile(TileRefusal)
 reader.rs: ReadError::Placement(RasterError)
 reader.rs: ReadError::Calibration(CalibrationError)
 reader.rs: ReadError::SourceRevision(SourceRevisionError)
+reader.rs: ReadError::Identity(IdentityError)
 reader.rs: ReadError::Skipped { id: u32 }
 reader.rs: ReadError::NoSuchBlock { id: u32, blocks: usize }
 reader.rs: ReadError::rule(&self) -> String
@@ -847,6 +918,8 @@ reader.rs: ContainerReader<S>::read_stored(&self, id: BlockId) -> Result<Bytes, 
 reader.rs: ContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>, ReadError>
 reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
+reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
+reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
 reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
@@ -1058,6 +1131,7 @@ spill_writer.rs: SpillWriter::new(config: WriterConfig, store: Store, budget: us
 spill_writer.rs: SpillWriter::with_options(config: WriterConfig, options: WriterOptions, store: Store, budget: usize) -> SpillResult<SpillWriter>
 spill_writer.rs: SpillWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError>
+spill_writer.rs: SpillWriter::identity(&mut self, table: &IdentityTable) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::store(&self) -> Store
 spill_writer.rs: SpillWriter::budget(&self) -> usize
 spill_writer.rs: SpillWriter::hot_count(&self) -> u64
@@ -1133,6 +1207,7 @@ writer.rs: WriteError::Placement(RasterError)
 writer.rs: WriteError::Tile { raster: u32, level: u32, col: u32, row: u32, refusal: TileRefusal }
 writer.rs: WriteError::Calibration { rule: &'static str }
 writer.rs: WriteError::SourceRevision { rule: &'static str }
+writer.rs: WriteError::Identity { rule: &'static str }
 writer.rs: WriteError::rule(&self) -> &'static str
 writer.rs: pub const WRITE_RULES: &[(&str, &str)]
 writer.rs: impl fmt::Display for WriteError
@@ -1174,6 +1249,7 @@ writer.rs: ContainerWriter::skip_tile_checks(&mut self)
 writer.rs: ContainerWriter::push_raster_tiles(&mut self, raster: RasterId, tiles: Vec<TileIn>) -> Result<(), WriteError>
 writer.rs: ContainerWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError>
 writer.rs: ContainerWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError>
+writer.rs: ContainerWriter::identity(&mut self, table: &IdentityTable) -> Result<(), WriteError>
 writer.rs: ContainerWriter::finish(mut self) -> Result<Vec<u8>, WriteError>
 writer.rs: impl<E> From<WriteError> for RasterFail<E>
 writer.rs: pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteError>

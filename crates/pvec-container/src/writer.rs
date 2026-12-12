@@ -25,6 +25,7 @@ use crate::directory::{
 };
 use crate::error::ContainerError;
 use crate::header::{ChecksumAlgorithm, Header};
+use crate::identity::{IDENTITY_CAPABILITY, IdentityError, IdentityTable};
 use crate::integrity::{Integrity, artifact_digest, block_checksum};
 use crate::limits::Limits;
 use crate::manifest::{Bounds, ByteRange, DirectoryPointer, LengthUnit, Manifest, Metadata};
@@ -366,6 +367,11 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
+    /// The identity table is one a reader would refuse (`docs/IDENTITY.md`): `rule` is its `IDENT-NN` rule.
+    Identity {
+        /// The rule.
+        rule: &'static str,
+    },
 }
 
 impl WriteError {
@@ -391,6 +397,7 @@ impl WriteError {
             WriteError::Tile { .. } => "WRT-17",
             WriteError::Calibration { .. } => "WRT-18",
             WriteError::SourceRevision { .. } => "WRT-19",
+            WriteError::Identity { .. } => "WRT-20",
         }
     }
 }
@@ -431,6 +438,10 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "WRT-19",
         "the source revision record is one a reader would refuse (the error carries its SRC rule, `docs/SOURCE_REVISION.md`)",
     ),
+    (
+        "WRT-20",
+        "the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`)",
+    ),
 ];
 
 impl fmt::Display for WriteError {
@@ -468,6 +479,9 @@ impl fmt::Display for WriteError {
             WriteError::Calibration { rule: cal } => write!(f, "{rule}: the calibration is refused ({cal})"),
             WriteError::SourceRevision { rule: src } => {
                 write!(f, "{rule}: the source revision is refused ({src})")
+            }
+            WriteError::Identity { rule: ident } => {
+                write!(f, "{rule}: the identity table is refused ({ident})")
             }
         }
     }
@@ -607,6 +621,7 @@ pub struct ContainerWriter {
     sniff_tiles: bool,
     calibration: Option<RawBlock>,
     source_revision: Option<RawBlock>,
+    identity: Option<IdentityTable>,
 }
 
 /// A stored number the caller did not hand over: the writer derived it, within `bound` of the exact
@@ -726,6 +741,7 @@ impl ContainerWriter {
             sniff_tiles: true,
             calibration: None,
             source_revision: None,
+            identity: None,
         }
     }
 
@@ -1022,8 +1038,17 @@ impl ContainerWriter {
         Ok(())
     }
 
-    /// The capabilities to declare: the caller's, those of the streams, the calibration's and the source
-    /// revision's, each once, in id order.
+    /// Sets the identity of the artifact (issue 347), replacing one set before: the kind 13 header and, from the second
+    /// revision of the lineage, one kind 14 page for each 32,768 entities, naming capability 30, which the manifest
+    /// declares. They are written after the source revision and before the calibration. A table that does not hold one
+    /// id for each entity is refused at `finish` as `WRT-20` with its `IDENT-NN` rule.
+    pub fn identity(&mut self, table: &IdentityTable) -> Result<(), WriteError> {
+        self.identity = Some(table.clone());
+        Ok(())
+    }
+
+    /// The capabilities to declare: the caller's, those of the streams, the calibration's, the source
+    /// revision's and the identity's, each once, in id order.
     ///
     /// The minimum reader is the highest `min_reader` over the required capabilities only: an optional one is
     /// skippable by definition, and raising the version for it would make an older reader refuse the file at
@@ -1035,7 +1060,8 @@ impl ContainerWriter {
                 .iter()
                 .map(|(_, s)| s.capability)
                 .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
-                .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY)),
+                .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY))
+                .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY)),
             self.sorts(SortKey::CapabilityId),
             registry,
         )
@@ -1243,6 +1269,13 @@ impl ContainerWriter {
         // kind 12 after those, and kind 11 after it: the calibration is always the last block, so a re-calibration
         // moves nothing else
         raw.extend(self.source_revision.take());
+        if let Some(t) = self.identity.take() {
+            // dense ids 0..n, one row for each: a table over another number of entities is not this file's
+            if t.len() != ids.len() || ids.last().is_some_and(|l| *l as usize + 1 != ids.len()) {
+                return Err(WriteError::Identity { rule: IdentityError::Pages.rule() });
+            }
+            raw.extend(t.blocks());
+        }
         raw.extend(self.calibration.take());
         let manifest = Manifest {
             unit: self.config.unit,
