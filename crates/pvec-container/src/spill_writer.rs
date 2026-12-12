@@ -27,6 +27,7 @@ use crate::blocks::raster::{TileIn, TileMeta};
 use crate::compress::CodecPolicy;
 use crate::directory::BlockKind;
 use crate::header::Header;
+use crate::identity::{IDENTITY_CAPABILITY, IdentityError, IdentityTable};
 use crate::integrity::{DigestStream, Integrity, block_checksum};
 use crate::manifest::{Bounds, Manifest};
 use crate::spec::m::ARTIFACT_DIGEST;
@@ -572,6 +573,7 @@ pub struct SpillWriter {
     derived: Vec<Derived>,
     calibration: Option<RawBlock>,
     source_revision: Option<RawBlock>,
+    identity: Option<IdentityTable>,
 }
 
 impl SpillWriter {
@@ -613,6 +615,7 @@ impl SpillWriter {
             derived: Vec::new(),
             calibration: None,
             source_revision: None,
+            identity: None,
             store,
             budget,
         })
@@ -627,6 +630,13 @@ impl SpillWriter {
     /// Sets the source revision of the artifact, as [`crate::writer::ContainerWriter::source_revision`] does.
     pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError> {
         self.source_revision = Some(crate::writer::source_revision_block(revision)?);
+        Ok(())
+    }
+
+    /// Sets the identity of the artifact, as [`crate::writer::ContainerWriter::identity`] does. A table over another
+    /// number of entities than were pushed is refused at `finish_to` as `WRT-20`.
+    pub fn identity(&mut self, table: &IdentityTable) -> Result<(), FinishError> {
+        self.identity = Some(table.clone());
         Ok(())
     }
 
@@ -937,7 +947,8 @@ impl SpillWriter {
             .iter()
             .map(|s| s.capability)
             .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
-            .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY));
+            .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY))
+            .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY));
         let (capabilities, min_reader) = declare(&self.config.capabilities, declared, true, &Registry::v1())?;
         let source_bounds = match self.config.bounds {
             Some(b) => checked_bounds(b).ok_or(WriteError::BadBounds { id: None })?,
@@ -961,6 +972,16 @@ impl SpillWriter {
         // the source revision, then the calibration as the last block, as `ContainerWriter::finish` writes them
         if let Some(block) = self.source_revision.take() {
             self.spool.push(block)?;
+        }
+        if let Some(t) = self.identity.take() {
+            if summary.count != t.len() as u64
+                || summary.max.is_some_and(|m| u64::from(m) + 1 != t.len() as u64)
+            {
+                return Err(WriteError::Identity { rule: IdentityError::Pages.rule() }.into());
+            }
+            for block in t.blocks() {
+                self.spool.push(block)?;
+            }
         }
         if let Some(block) = self.calibration.take() {
             self.spool.push(block)?;

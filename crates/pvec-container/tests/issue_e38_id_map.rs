@@ -51,7 +51,11 @@ fn with_no_previous_map_the_ids_are_the_entity_ids_and_the_same_inputs_give_the_
     assert_eq!((t1.header.ordinal, t1.header.parent, t1.header.next_id), (0, [0; 32], 300));
     assert_eq!(t1.header.id_map, sha256(&m1), "the header names the map by its SHA-256");
     for e in 0..300 {
-        assert_eq!(id(&t1, e), u64::from(e), "an artifact with no identity and one with it agree on every id");
+        assert_eq!(
+            id(&t1, e),
+            u64::from(e),
+            "an artifact with no identity and one with it agree on every id"
+        );
     }
     let (other, _) = carry(3, b"another seed", None, &keyed(&k, &d)).unwrap();
     assert_ne!(other.header.lineage, t1.header.lineage, "the seed makes the lineage");
@@ -66,7 +70,10 @@ fn editing_one_entity_keeps_every_id_and_moves_exactly_one_changed_at() {
     let (t0, m0) = carry(1, b"s", None, &keyed(&k, &d)).unwrap();
     d[77] = 2;
     let (t1, m1) = next(&t0, &m0, &keyed(&k, &d)).unwrap();
-    assert_eq!((t1.header.ordinal, t1.header.parent, t1.header.lineage), (1, digest_of(7, &t0), t0.header.lineage));
+    assert_eq!(
+        (t1.header.ordinal, t1.header.parent, t1.header.lineage),
+        (1, digest_of(7, &t0), t0.header.lineage)
+    );
     assert_eq!(t1.header.next_id, 200, "nothing was allocated");
     for e in 0..200 {
         assert_eq!(id(&t1, e), id(&t0, e));
@@ -76,7 +83,11 @@ fn editing_one_entity_keeps_every_id_and_moves_exactly_one_changed_at() {
     assert_eq!(t1.changed_at(EntityId::new(77).unwrap()), Some(1));
     let lineage = t1.header.lineage;
     for e in 0..200u32 {
-        let want = if e == 77 { Resolution::Changed(EntityId::new(e).unwrap()) } else { Resolution::Exact(EntityId::new(e).unwrap()) };
+        let want = if e == 77 {
+            Resolution::Changed(EntityId::new(e).unwrap())
+        } else {
+            Resolution::Exact(EntityId::new(e).unwrap())
+        };
         assert_eq!(t1.resolve(&lineage, 0, StableId::new(u64::from(e))), want, "read at revision 0");
     }
     assert_eq!(t1.resolve(&lineage, 1, StableId::new(77)), Resolution::Exact(EntityId::new(77).unwrap()));
@@ -90,7 +101,7 @@ fn a_retired_id_is_never_handed_out_again_in_the_lineage() {
     let (t0, m0) = carry(1, b"s", None, &keyed(&k, &d)).unwrap();
     // revision 1: handle 4 is deleted
     let k1: Vec<Vec<u8>> = k.iter().enumerate().filter(|(i, _)| *i != 4).map(|(_, k)| k.clone()).collect();
-    let (t1, m1) = next(&t0, &m0, &keyed(&k1, &vec![9; 9])).unwrap();
+    let (t1, m1) = next(&t0, &m0, &keyed(&k1, &[9; 9])).unwrap();
     assert_eq!(t1.header.next_id, 10, "next_id never falls");
     let lineage = t0.header.lineage;
     assert_eq!(t1.resolve(&lineage, 0, StableId::new(4)), Resolution::Gone);
@@ -103,7 +114,11 @@ fn a_retired_id_is_never_handed_out_again_in_the_lineage() {
     for seen in [0, 1, 2] {
         assert_eq!(t2.resolve(&lineage, seen, StableId::new(4)), Resolution::Gone, "the old id answers Gone");
     }
-    assert_eq!(t2.changed_at(EntityId::new(4).unwrap()), Some(2), "a new id is born at the ordinal it was allocated at");
+    assert_eq!(
+        t2.changed_at(EntityId::new(4).unwrap()),
+        Some(2),
+        "a new id is born at the ordinal it was allocated at"
+    );
 }
 
 #[test]
@@ -116,7 +131,11 @@ fn resolve_answers_unknown_for_another_lineage_a_future_id_and_a_future_revision
     assert_eq!(t1.resolve(&other, 0, StableId::new(1)), Resolution::Unknown, "another lineage");
     assert_eq!(t1.resolve(&lineage, 0, StableId::new(5)), Resolution::Unknown, "at next_id");
     assert_eq!(t1.resolve(&lineage, 0, StableId::new(u64::MAX)), Resolution::Unknown);
-    assert_eq!(t1.resolve(&lineage, 2, StableId::new(1)), Resolution::Unknown, "a revision this artifact has not reached");
+    assert_eq!(
+        t1.resolve(&lineage, 2, StableId::new(1)),
+        Resolution::Unknown,
+        "a revision this artifact has not reached"
+    );
     assert_eq!(t1.resolve(&lineage, 1, StableId::new(1)), Resolution::Exact(EntityId::new(1).unwrap()));
 }
 
@@ -170,7 +189,11 @@ fn a_key_given_twice_or_over_the_limit_is_refused_with_ident_06() {
     let edge = vec![vec![b'x'; MAX_KEY_BYTES]];
     carry(1, b"s", None, &keyed(&edge, &[0])).expect("exactly 1 KiB is allowed");
     let empty = vec![Vec::new()];
-    assert_eq!(carry(1, b"s", None, &keyed(&empty, &[0])).unwrap_err().rule(), "IDENT-06", "an empty key is no key");
+    assert_eq!(
+        carry(1, b"s", None, &keyed(&empty, &[0])).unwrap_err().rule(),
+        "IDENT-06",
+        "an empty key is no key"
+    );
 }
 
 #[test]
@@ -183,7 +206,7 @@ fn the_map_round_trips_and_a_lost_one_is_rebuilt_from_the_keys_and_the_artifact_
     let d1: Vec<u64> = (0..k1.len() as u64).collect();
     let (t1, m1) = next(&t0, &m0, &keyed(&k1, &d1)).unwrap();
     let map = IdMap::decode(&m1).unwrap();
-    assert_eq!((map.len(), map.header().ordinal, map.header().next_id), (k1.len(), 1, 50));
+    assert_eq!((map.len(), map.ordinal, map.next_id), (k1.len(), 1, 50));
     assert_eq!(map.to_bytes(), m1, "decode then encode is the identity");
     let rebuilt = id_map(&t1.header, &keyed(&k1, &d1), &t1).unwrap();
     assert_eq!(rebuilt, m1, "the keys are a function of the source and the ids are in the artifact");

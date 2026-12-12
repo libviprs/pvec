@@ -14,6 +14,7 @@ pub mod directory;
 mod engine;
 pub mod error;
 pub mod header;
+pub mod identity;
 pub mod integrity;
 pub mod limits;
 pub mod manifest;

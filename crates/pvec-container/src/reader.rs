@@ -30,6 +30,10 @@ use crate::compress::CodecError;
 use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
+use crate::identity::{
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IdentityError, IdentityHeader, IdentityTable, decode_header,
+    entity_count,
+};
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
@@ -137,6 +141,8 @@ pub enum ReadError {
     Calibration(CalibrationError),
     /// The source revision record is refused (`SRC-nn`, `LIMIT-19`). The record is, the file is not.
     SourceRevision(SourceRevisionError),
+    /// The identity section is refused (`IDENT-nn`, LIMIT-20, `docs/IDENTITY.md`). The section is, the file is not.
+    Identity(IdentityError),
     /// The block was skipped when the file was opened, so its payload is not read.
     Skipped {
         /// The block.
@@ -174,6 +180,7 @@ impl ReadError {
             ReadError::Placement(e) => e.rule().to_string(),
             ReadError::Calibration(e) => e.rule().to_string(),
             ReadError::SourceRevision(e) => e.rule().to_string(),
+            ReadError::Identity(e) => e.rule().to_string(),
             ReadError::Skipped { .. } => "SKIPPED".to_string(),
         }
     }
@@ -208,6 +215,7 @@ impl fmt::Display for ReadError {
             ReadError::Placement(e) => write!(f, "{e}"),
             ReadError::Calibration(e) => write!(f, "{e}"),
             ReadError::SourceRevision(e) => write!(f, "{e}"),
+            ReadError::Identity(e) => write!(f, "{e}"),
             ReadError::Skipped { id } => write!(f, "block {id} was skipped when the file was opened"),
         }
     }
@@ -1106,6 +1114,51 @@ impl<S: BlockSource> ContainerReader<S> {
             .check(LimitKind::SourceRevisionBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
         let block = self.read_block(id)?;
         decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
+    }
+
+    /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader
+    /// skipped it at open. It is read the first time it is asked for, never at open, and its entry's lengths are held
+    /// to LIMIT-20 before the block is fetched. A refusal is an error for the section only: the file stays open.
+    pub fn identity(&self) -> Result<Option<IdentityHeader>, ReadError> {
+        let entries = self.entries();
+        let mut headers = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_HEADER_KIND);
+        let Some((i, e)) = headers.next() else {
+            return Ok(None);
+        };
+        if headers.next().is_some() || e.cell != 0 || e.subtype != 0 || e.flags != 0 {
+            return Err(ReadError::Identity(IdentityError::Directory));
+        }
+        let id = BlockId(i as u32);
+        if self.partial_open().is_some_and(|p| p.blocks.iter().any(|b| b.block == id)) {
+            return Ok(None);
+        }
+        let limits = &self.shared.config.limits;
+        limits
+            .check(LimitKind::IdentityHeaderBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
+        let block = self.read_block(id)?;
+        decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
+    }
+
+    /// The stable id and revision of last change of every entity (issue 347): the header and, from the second
+    /// revision of the lineage, every id page, checked against the file (IDENT-01 to IDENT-04). `None` when the
+    /// section is absent or skipped. A refusal is an error for the section only, and every id of the artifact is then
+    /// unknown. Nothing here is in a read plan.
+    pub fn identity_table(&self) -> Result<Option<IdentityTable>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        let mut pages = Vec::new();
+        for (i, e) in entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_IDS_KIND) {
+            if e.subtype != 0 || e.flags != 0 {
+                return Err(ReadError::Identity(IdentityError::Directory));
+            }
+            pages.push((e.cell, e.count, self.read_block(BlockId(i as u32))?));
+        }
+        let views: Vec<(u32, u32, &[u8])> = pages.iter().map(|(c, n, b)| (*c, *n, b.as_bytes())).collect();
+        IdentityTable::from_pages(header, entity_count(entries), &views)
+            .map(Some)
+            .map_err(ReadError::Identity)
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued

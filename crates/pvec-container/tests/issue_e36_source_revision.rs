@@ -215,7 +215,7 @@ fn limit_18_is_held_from_the_directory_before_the_block_is_fetched() {
     assert_eq!(LimitKind::SourceRevisionBytes.field(), "max_source_revision_bytes");
     assert_eq!(Limits::DEFAULT.max_source_revision_bytes, 1024);
     assert_eq!(Limits::BROWSER.max_source_revision_bytes, 1024);
-    assert_eq!(LimitKind::ALL.len(), 19);
+    assert_eq!(LimitKind::ALL.len(), 20);
     let file = with_block(Requirement::Optional, 29, vec![0u8; 2048]);
     let r = open(file.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     let e = r.source_revision().unwrap_err();

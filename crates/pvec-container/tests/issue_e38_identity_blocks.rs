@@ -7,12 +7,14 @@ mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, FORMAT_VERSION, Requirement, Version};
 use pvec_container::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDS_PER_PAGE, IdentityHeader, IdentityTable, Keyed, MAX_IDENTITY_HEADER_BYTES,
-    Previous, Resolution, carry, decode_header, encode_header,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDS_PER_PAGE, IdentityHeader, IdentityTable, Keyed,
+    MAX_IDENTITY_HEADER_BYTES, Previous, Resolution, carry, decode_header, encode_header,
 };
 use pvec_container::integrity::Integrity;
 use pvec_container::limits::{LimitKind, Limits};
-use pvec_container::negotiate::{CAPABILITY_OWNED_KINDS, Effect, Outcome, ReaderCapabilities, SkipReason, negotiate};
+use pvec_container::negotiate::{
+    CAPABILITY_OWNED_KINDS, Effect, Outcome, ReaderCapabilities, SkipReason, negotiate,
+};
 use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};
 use pvec_container::source::MemorySource;
 use pvec_container::writer::{ContainerWriter, RawBlock, WriteError};
@@ -35,9 +37,15 @@ fn keys(n: u32) -> Vec<Vec<u8>> {
 fn revisions(n: u32) -> ((IdentityTable, Vec<u8>), (IdentityTable, Vec<u8>)) {
     let k0 = keys(n);
     let d0 = vec![1u64; n as usize];
-    let first = carry(5, b"plan", None, &k0.iter().zip(&d0).map(|(k, d)| Keyed { key: k, digest: *d }).collect::<Vec<_>>())
-        .unwrap();
-    let mut k1: Vec<Vec<u8>> = k0.iter().enumerate().filter(|(i, _)| *i != 3).map(|(_, k)| k.clone()).collect();
+    let first = carry(
+        5,
+        b"plan",
+        None,
+        &k0.iter().zip(&d0).map(|(k, d)| Keyed { key: k, digest: *d }).collect::<Vec<_>>(),
+    )
+    .unwrap();
+    let mut k1: Vec<Vec<u8>> =
+        k0.iter().enumerate().filter(|(i, _)| *i != 3).map(|(_, k)| k.clone()).collect();
     k1.push(b"new-one".to_vec());
     let d1: Vec<u64> = k1.iter().map(|k| if k == b"h9" { 2 } else { 1 }).collect();
     let e1: Vec<Keyed<'_>> = k1.iter().zip(&d1).map(|(k, d)| Keyed { key: k, digest: *d }).collect();
@@ -91,7 +99,11 @@ fn block(kind: u16, cell: u32, count: u32, stored: Vec<u8>) -> RawBlock {
 fn crafted(blocks: Vec<RawBlock>) -> Art {
     let base = art::from_input_with(&mixed(), SEALED);
     rebuild(&base, Integrity::Full, |m, all| {
-        m.capabilities.push(Declared { id: cap(30), requirement: Requirement::Optional, version: Version::new(1, 0, 0) });
+        m.capabilities.push(Declared {
+            id: cap(30),
+            requirement: Requirement::Optional,
+            version: Version::new(1, 0, 0),
+        });
         m.capabilities.sort_by_key(|d| d.id);
         all.extend(blocks);
     })
@@ -106,7 +118,10 @@ fn the_first_revision_writes_the_header_and_nothing_else_with_30_declared_option
     let e = h[0];
     assert_eq!((e.capability, e.cell, e.subtype, e.count, e.flags, e.codec), (30, 0, 0, 1, 0, 0));
     assert!(e.stored_length <= 200, "under 200 bytes ({})", e.stored_length);
-    assert!(a.entries.iter().all(|e| e.kind != 14), "the first revision has no id pages: the id is the entity id");
+    assert!(
+        a.entries.iter().all(|e| e.kind != 14),
+        "the first revision has no id pages: the id is the entity id"
+    );
     let d = a.manifest.capabilities.iter().find(|d| d.id == cap(30)).expect("30 is declared");
     assert_eq!((d.requirement, d.version), (Requirement::Optional, Version::new(1, 0, 0)));
     assert_eq!(a.manifest.min_reader, Version::new(1, 0, 0), "an optional 30 does not raise min_reader");
@@ -128,7 +143,11 @@ fn a_later_revision_writes_one_id_page_per_32768_ids_in_entity_order() {
     let pages: Vec<_> = a.entries.iter().filter(|e| e.kind == 14).collect();
     assert_eq!(pages.len(), 1);
     assert_eq!((pages[0].capability, pages[0].cell, pages[0].count), (30, 0, ENTITIES));
-    assert_eq!(pages[0].uncompressed_length, ENTITIES * 12, "twelve bytes an entity: a u64 id and a u32 changed_at");
+    assert_eq!(
+        pages[0].uncompressed_length,
+        ENTITIES * 12,
+        "twelve bytes an entity: a u64 id and a u32 changed_at"
+    );
     let r = open(a.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     let read = r.identity_table().unwrap().unwrap();
     assert_eq!(read, t);
@@ -160,7 +179,8 @@ fn a_big_artifact_splits_its_pages_at_32768_entities() {
     }
     w.identity(&t).unwrap();
     let a = Art::new(w.finish().unwrap());
-    let pages: Vec<(u32, u32)> = a.entries.iter().filter(|e| e.kind == 14).map(|e| (e.cell, e.count)).collect();
+    let pages: Vec<(u32, u32)> =
+        a.entries.iter().filter(|e| e.kind == 14).map(|e| (e.cell, e.count)).collect();
     assert_eq!(pages, [(0, IDS_PER_PAGE), (1, IDS_PER_PAGE), (2, 5)]);
     let r = open(a.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     assert_eq!(r.identity_table().unwrap().unwrap(), t);
@@ -171,7 +191,12 @@ fn kinds_13_and_14_are_owned_by_capability_30() {
     assert!(CAPABILITY_OWNED_KINDS.contains(&(13, "identity_header", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
     assert!(CAPABILITY_OWNED_KINDS.contains(&(14, "identity_ids", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
     assert_eq!((IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND), (13, 14));
-    let wrong = crafted(vec![RawBlock { capability: 21, ..block(13, 0, 1, vec![0; 8]) }]);
+    let base = crafted(vec![RawBlock { capability: 21, ..block(13, 0, 1, vec![0; 8]) }]);
+    // 21 is declared too, so the block names a capability the file has, and the wrong owner is the only fault
+    let wrong = rebuild(&base, Integrity::Full, |m, _| {
+        m.capabilities.push(Declared { id: cap(21), requirement: Requirement::Optional, version: Version::new(1, 0, 0) });
+        m.capabilities.sort_by_key(|d| d.id);
+    });
     let Outcome::Refuse(r) = negotiate(&wrong.manifest, &wrong.entries, &ReaderCapabilities::v1()) else {
         panic!("kind 13 naming 21 is refused")
     };
@@ -185,14 +210,26 @@ fn resolve_through_the_file_answers_exact_changed_gone_and_unknown() {
     let table = r.identity_table().unwrap().unwrap();
     let lineage = t0.header.lineage;
     // entity 9 was edited at revision 1, entity 3 was deleted, entity 141 is new
-    assert_eq!(table.resolve(&lineage, 0, StableId::new(9)), Resolution::Changed(EntityId::new(8).unwrap()), "ids move down one place after the delete");
+    assert_eq!(
+        table.resolve(&lineage, 0, StableId::new(9)),
+        Resolution::Changed(EntityId::new(8).unwrap()),
+        "ids move down one place after the delete"
+    );
     assert_eq!(table.resolve(&lineage, 1, StableId::new(9)), Resolution::Exact(EntityId::new(8).unwrap()));
     assert_eq!(table.resolve(&lineage, 0, StableId::new(3)), Resolution::Gone);
     assert_eq!(table.resolve(&lineage, 0, StableId::new(10)), Resolution::Exact(EntityId::new(9).unwrap()));
     let born = StableId::new(u64::from(ENTITIES));
-    assert_eq!(table.resolve(&lineage, 0, born), Resolution::Changed(EntityId::new(ENTITIES - 1).unwrap()), "born at revision 1, so it changed after revision 0");
+    assert_eq!(
+        table.resolve(&lineage, 0, born),
+        Resolution::Changed(EntityId::new(ENTITIES - 1).unwrap()),
+        "born at revision 1, so it changed after revision 0"
+    );
     assert_eq!(table.resolve(&lineage, 1, born), Resolution::Exact(EntityId::new(ENTITIES - 1).unwrap()));
-    assert_eq!(table.resolve(&lineage, 0, StableId::new(u64::from(ENTITIES) + 1)), Resolution::Unknown, "at next_id");
+    assert_eq!(
+        table.resolve(&lineage, 0, StableId::new(u64::from(ENTITIES) + 1)),
+        Resolution::Unknown,
+        "at next_id"
+    );
     assert_eq!(table.resolve(&[7; 16], 0, StableId::new(9)), Resolution::Unknown);
 }
 
@@ -212,7 +249,10 @@ fn an_old_capability_set_skips_both_kinds_reports_30_and_reads_the_same_geometry
     let skipped: Vec<_> = p.blocks.iter().map(|b| (b.kind, b.reason, b.capability)).collect();
     assert_eq!(
         skipped,
-        [(13, SkipReason::UnknownBlockKind, Some(cap(30))), (14, SkipReason::UnknownBlockKind, Some(cap(30)))]
+        [
+            (13, SkipReason::UnknownBlockKind, Some(cap(30))),
+            (14, SkipReason::UnknownBlockKind, Some(cap(30)))
+        ]
     );
     let other = open(plain, ReaderCapabilities::v1(), Limits::DEFAULT);
     let geometry = |r: &ContainerReader<MemorySource<Vec<u8>>>| {
@@ -277,8 +317,10 @@ fn header_bytes(f: impl FnOnce(&mut IdentityHeader)) -> Vec<u8> {
 
 fn ids_page(f: impl FnOnce(&mut Vec<u64>, &mut Vec<u32>)) -> Vec<u8> {
     let (_, (t, _)) = revisions(ENTITIES);
-    let mut ids: Vec<u64> = (0..ENTITIES).map(|e| t.stable_id(EntityId::new(e).unwrap()).unwrap().get()).collect();
-    let mut changed: Vec<u32> = (0..ENTITIES).map(|e| t.changed_at(EntityId::new(e).unwrap()).unwrap()).collect();
+    let mut ids: Vec<u64> =
+        (0..ENTITIES).map(|e| t.stable_id(EntityId::new(e).unwrap()).unwrap().get()).collect();
+    let mut changed: Vec<u32> =
+        (0..ENTITIES).map(|e| t.changed_at(EntityId::new(e).unwrap()).unwrap()).collect();
     f(&mut ids, &mut changed);
     page(&ids, &changed)
 }
@@ -300,20 +342,48 @@ fn refused(art: Art, expect: &str) {
 fn the_five_reader_rules_each_skip_the_section_and_name_the_rule() {
     let pg = |p: Vec<u8>| block(14, 0, ENTITIES, p);
     // IDENT-01: a parent at ordinal 0
-    refused(crafted(vec![block(13, 0, 1, header_bytes(|h| { h.ordinal = 0; h.parent = [1; 32]; }))]), "IDENT-01");
+    refused(
+        crafted(vec![block(
+            13,
+            0,
+            1,
+            header_bytes(|h| {
+                h.ordinal = 0;
+                h.parent = [1; 32];
+            }),
+        )]),
+        "IDENT-01",
+    );
     // IDENT-01: next_id below the live count
-    refused(crafted(vec![block(13, 0, 1, header_bytes(|h| h.next_id = 10)), pg(ids_page(|_, _| {}))]), "IDENT-01");
+    refused(
+        crafted(vec![block(13, 0, 1, header_bytes(|h| h.next_id = 10)), pg(ids_page(|_, _| {}))]),
+        "IDENT-01",
+    );
     // IDENT-02: an id at or above next_id
     refused(crafted(vec![block(13, 0, 1, good_header()), pg(ids_page(|i, _| i[5] = 10_000))]), "IDENT-02");
     // IDENT-02: an id held by two entities
     refused(crafted(vec![block(13, 0, 1, good_header()), pg(ids_page(|i, _| i[6] = i[5]))]), "IDENT-02");
     // IDENT-03: the pages say fewer entities than the file holds
     refused(
-        crafted(vec![block(13, 0, 1, good_header()), block(14, 0, 100, ids_page(|i, c| { i.truncate(100); c.truncate(100); }))]),
+        crafted(vec![
+            block(13, 0, 1, good_header()),
+            block(
+                14,
+                0,
+                100,
+                ids_page(|i, c| {
+                    i.truncate(100);
+                    c.truncate(100);
+                }),
+            ),
+        ]),
         "IDENT-03",
     );
     // IDENT-03: a page whose cell is not its index
-    refused(crafted(vec![block(13, 0, 1, good_header()), block(14, 4, ENTITIES, ids_page(|_, _| {}))]), "IDENT-03");
+    refused(
+        crafted(vec![block(13, 0, 1, good_header()), block(14, 4, ENTITIES, ids_page(|_, _| {}))]),
+        "IDENT-03",
+    );
     // IDENT-04: a changed_at above the header's ordinal
     refused(crafted(vec![block(13, 0, 1, good_header()), pg(ids_page(|_, c| c[2] = 9))]), "IDENT-04");
 }
@@ -339,7 +409,10 @@ fn hostile_bytes_and_a_second_header_are_refused_by_rule_and_never_panic() {
         b[n] ^= 0xff;
         let _ = decode_header(&b);
     }
-    let twice = crafted(vec![block(13, 0, 1, good.clone()), RawBlock { subtype: 1, ..block(13, 0, 1, good.clone()) }]);
+    let twice = crafted(vec![
+        block(13, 0, 1, good.clone()),
+        RawBlock { subtype: 1, ..block(13, 0, 1, good.clone()) },
+    ]);
     refused(twice, "IDENT-10");
     let cell = crafted(vec![block(13, 3, 1, good)]);
     refused(cell, "IDENT-10");
@@ -349,7 +422,10 @@ fn hostile_bytes_and_a_second_header_are_refused_by_rule_and_never_panic() {
 fn limit_20_is_held_from_the_directory_before_the_block_is_fetched() {
     assert_eq!(LimitKind::IdentityHeaderBytes.rule(), "LIMIT-20");
     assert_eq!(LimitKind::IdentityHeaderBytes.field(), "max_identity_header_bytes");
-    assert_eq!((Limits::DEFAULT.max_identity_header_bytes, Limits::BROWSER.max_identity_header_bytes), (1024, 1024));
+    assert_eq!(
+        (Limits::DEFAULT.max_identity_header_bytes, Limits::BROWSER.max_identity_header_bytes),
+        (1024, 1024)
+    );
     assert_eq!(LimitKind::ALL.len(), 20);
     let big = crafted(vec![block(13, 0, 1, vec![0u8; 2048])]);
     let r = open(big.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
