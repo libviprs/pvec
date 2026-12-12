@@ -12,6 +12,7 @@
 #![allow(unsafe_code)]
 
 use pvec_bench::Spec;
+use pvec_bench::harness::{Summary, measure};
 use pvec_bench::geometry_bench::{HEADER, Row, parse_rows, verdicts};
 use pvec_corpus::json::{self, Value};
 use pvec_geometry::{
@@ -178,23 +179,19 @@ fn arm(name: &str) -> Transform2 {
     }
 }
 
-/// The median of seven timings of `f`, each long enough to last 30 ms, in nanoseconds per op (`ops` per call).
-fn ns_per_op(ops: usize, mut f: impl FnMut() -> f64) -> f64 {
-    let mut runs: Vec<f64> = (0..7)
-        .map(|_| {
-            let mut reps = 0u32;
-            let start = Instant::now();
-            let mut acc = 0.0;
-            while start.elapsed().as_millis() < 30 {
-                acc += f();
-                reps += 1;
-            }
-            black_box(acc);
-            start.elapsed().as_nanos() as f64 / (f64::from(reps) * ops as f64)
-        })
-        .collect();
-    runs.sort_by(f64::total_cmp);
-    runs[3]
+/// Five warm-ups and thirty timings of `f`, each long enough to last 30 ms, in nanoseconds per op (`ops` per call).
+fn ns_per_op(ops: usize, mut f: impl FnMut() -> f64) -> Summary {
+    measure(|| {
+        let mut reps = 0u32;
+        let start = Instant::now();
+        let mut acc = 0.0;
+        while start.elapsed().as_millis() < 30 {
+            acc += f();
+            reps += 1;
+        }
+        black_box(acc);
+        start.elapsed().as_nanos() as f64 / (f64::from(reps) * ops as f64)
+    })
 }
 
 fn params(c: &Curve, n: usize, seed: u64) -> Vec<f64> {
@@ -231,7 +228,7 @@ impl Out {
 }
 
 /// `point_at`, `derivative` and `bounds` on a set of curves, in nanoseconds per call.
-fn eval_costs(curves: &[Curve]) -> (f64, f64, f64) {
+fn eval_costs(curves: &[Curve]) -> (Summary, Summary, Summary) {
     let ps: Vec<Vec<f64>> =
         curves.iter().enumerate().map(|(i, c)| params(c, PARAMS, 99 + i as u64)).collect();
     let ops = curves.len() * PARAMS;
@@ -296,15 +293,17 @@ fn eval_table(out: &Out, prototype: Option<f64>) -> BTreeMap<String, f64> {
                 Ok(cs) => {
                     let (at, der, bd) = eval_costs(&cs);
                     if t == "identity" {
-                        at_identity.insert(kind.to_string(), at);
+                        at_identity.insert(kind.to_string(), at.median);
                     }
-                    row(
-                        "point_at_ns",
-                        Some(at),
-                        "mean over 64 images of the base curve, 256 parameters each",
-                    );
-                    row("derivative_ns", Some(der), "first derivative from the right");
-                    row("bounds_ns", Some(bd), "");
+                    for (m, v) in at.metrics("point_at_ns") {
+                        row(&m, Some(v), "mean over 64 images of the base curve, 256 parameters each");
+                    }
+                    for (m, v) in der.metrics("derivative_ns") {
+                        row(&m, Some(v), "first derivative from the right");
+                    }
+                    for (m, v) in bd.metrics("bounds_ns") {
+                        row(&m, Some(v), "");
+                    }
                 }
                 Err(why) => {
                     for metric in ["point_at_ns", "derivative_ns", "bounds_ns"] {
@@ -321,26 +320,25 @@ fn eval_table(out: &Out, prototype: Option<f64>) -> BTreeMap<String, f64> {
     let d = reference.domain();
     let ps: Vec<f64> =
         (0..200_000).map(|_| d.lo() + (d.hi() - d.lo()) * (0.001 + 0.998 * lcg(&mut s))).collect();
-    let mut runs: Vec<f64> = (0..15)
-        .map(|_| {
-            let start = Instant::now();
-            let mut acc = 0.0;
-            for &t in &ps {
-                acc += reference.eval(black_box(t)).map_or(0.0, |q| q.x);
-            }
-            black_box(acc);
-            start.elapsed().as_nanos() as f64 / ps.len() as f64
-        })
-        .collect();
-    runs.sort_by(f64::total_cmp);
+    let cubic = measure(|| {
+        let start = Instant::now();
+        let mut acc = 0.0;
+        for &t in &ps {
+            acc += reference.eval(black_box(t)).map_or(0.0, |q| q.x);
+        }
+        black_box(acc);
+        start.elapsed().as_nanos() as f64 / ps.len() as f64
+    });
     let r = ["eval", "synthetic", "bspline3", "identity"];
-    out.row(
-        r,
-        None,
-        "point_at_ns",
-        Some(runs[7]),
-        "the reference cubic alone, 200,000 parameters, median of 15, as the prototype is measured",
-    );
+    for (m, v) in cubic.metrics("point_at_ns") {
+        out.row(
+            r,
+            None,
+            &m,
+            Some(v),
+            "the reference cubic alone, 200,000 parameters, median of 30 after 5 warm-ups, as the prototype is measured",
+        );
+    }
     out.row(
         r,
         None,
@@ -403,14 +401,14 @@ fn huge_entry(out: &Out) {
             ["eval", e, "mixed", "chain-offset"],
             None,
             "point_at_ns",
-            Some(eval_costs(&there).0),
+            Some(eval_costs(&there).0.median),
             &format!("{} curves of the entry at their own coordinates", there.len()),
         );
         out.row(
             ["eval", e, "mixed", "identity"],
             None,
             "point_at_ns",
-            Some(eval_costs(&near).0),
+            Some(eval_costs(&near).0.median),
             "the same curves moved to the origin by an exact translation",
         );
     } else {
