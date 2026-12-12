@@ -2,12 +2,13 @@
 //! that the peak resident set is its own.
 //!
 //! ```text
-//! cargo run --release -p pvec-facade --features unstable-stream --example writer_memory -- <memory|spill> <plain|indexed> <entities> [budget MiB] [spill root]
+//! cargo run --release -p pvec-facade --features unstable-stream --example writer_memory -- <memory|spill> <plain|indexed|streaming> <entities> [budget MiB] [spill root]
 //! ```
 //!
 //! `memory` is `PvecWriter::finish`, which keeps the pushes and returns the artifact. `spill` is
 //! `with_spill` and `finish_to`, into a sink that only hashes. The entities are two-point polylines, ids from 0, the
-//! shape the libviprs harness uses. `indexed` is `new_indexed` with the default leaf and a Tier 0 bound. The line
+//! shape the libviprs harness uses. `indexed` is `new_indexed` with the default leaf and a Tier 0 bound. `streaming` is
+//! `new_streaming` with the same leaf and bound, spilled (it needs mode `spill`), with a manifest box that is ignored. The line
 //! it prints has the peak resident set (Linux `VmHWM`), the artifact's length and SHA-256, and the seconds spent
 //! pushing and finishing.
 use pvec::unstable::CELL_CAPACITY;
@@ -58,9 +59,14 @@ fn main() {
     };
     let mut w = match shape {
         "indexed" => PvecWriter::new_indexed(manifest, CELL_CAPACITY, Some(0.05)).unwrap(),
+        "streaming" => {
+            assert_eq!(mode, "spill", "the streaming writer is always spilled");
+            let root = std::path::Path::new(&root);
+            PvecWriter::new_streaming(manifest, CELL_CAPACITY, Some(0.05), root, budget_mib << 20).unwrap()
+        }
         _ => PvecWriter::new(manifest).unwrap(),
     };
-    if mode == "spill" {
+    if mode == "spill" && shape != "streaming" {
         w = w.with_spill(std::path::Path::new(&root), budget_mib << 20).unwrap();
     }
     let started = Instant::now();
