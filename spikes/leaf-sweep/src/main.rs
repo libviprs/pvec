@@ -75,7 +75,10 @@ fn decompress(codec: &str, data: &[u8], raw: usize) -> Vec<u8> {
         "deflate6" => miniz_oxide::inflate::decompress_to_vec(data).expect("inflate"),
         _ => {
             let mut out = Vec::with_capacity(raw);
-            ruzstd::decoding::StreamingDecoder::new(data).expect("zstd frame").read_to_end(&mut out).expect("zstd");
+            ruzstd::decoding::StreamingDecoder::new(data)
+                .expect("zstd frame")
+                .read_to_end(&mut out)
+                .expect("zstd");
             out
         }
     }
@@ -149,8 +152,12 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
     }
     for &leaf in &LEAVES {
         let leaves: Vec<(usize, usize)> = (0..n).step_by(leaf).map(|a| (a, (a + leaf).min(n))).collect();
-        let mut levels: Vec<Vec<[f64; 4]>> =
-            vec![leaves.iter().map(|&(a, b)| bbox[a..b].iter().copied().reduce(|x, y| union(&x, &y)).unwrap()).collect()];
+        let mut levels: Vec<Vec<[f64; 4]>> = vec![
+            leaves
+                .iter()
+                .map(|&(a, b)| bbox[a..b].iter().copied().reduce(|x, y| union(&x, &y)).unwrap())
+                .collect(),
+        ];
         while levels.last().unwrap().len() > 1 {
             let next = levels
                 .last()
@@ -190,8 +197,10 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                 }
                 blocks.push((s, b, li));
             }
-            let bbs: Vec<[f64; 4]> =
-                blocks.iter().map(|&(a, b, _)| bbox[a..b].iter().copied().reduce(|x, y| union(&x, &y)).unwrap()).collect();
+            let bbs: Vec<[f64; 4]> = blocks
+                .iter()
+                .map(|&(a, b, _)| bbox[a..b].iter().copied().reduce(|x, y| union(&x, &y)).unwrap())
+                .collect();
             let rawlen: Vec<u64> = blocks.iter().map(|&(a, b, _)| (off[b] - off[a]) as u64).collect();
             // Per-leaf sub-block tables (none when there are no sub-blocks), in leaf order.
             let mut tab_off = vec![0u64; leaves.len() + 1];
@@ -205,6 +214,7 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
             }
             let tables = tab_off[leaves.len()];
             // What each viewport touches, which no codec or request rule changes.
+            #[allow(clippy::type_complexity)]
             let touched: Vec<(Vec<usize>, Vec<usize>, Vec<Vec<usize>>)> = rects
                 .iter()
                 .map(|r| {
@@ -214,7 +224,9 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                         .collect();
                     // Directory pages (the children of one node) read top down: pages[l] at level l.
                     let pages: Vec<Vec<usize>> = (0..depth - 1)
-                        .map(|l| (0..levels[l + 1].len()).filter(|&p| overlaps(&levels[l + 1][p], r)).collect())
+                        .map(|l| {
+                            (0..levels[l + 1].len()).filter(|&p| overlaps(&levels[l + 1][p], r)).collect()
+                        })
                         .collect();
                     (tl, tb, pages)
                 })
@@ -234,12 +246,18 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                     .iter()
                     .map(|c| {
                         let (blocks, raw, off) = (&blocks, &raw, &off);
-                        s.spawn(move || blocks.iter().map(|&(a, b, _)| compress_bytes(c, &raw[off[a]..off[b]])).collect::<Vec<_>>())
+                        s.spawn(move || {
+                            blocks
+                                .iter()
+                                .map(|&(a, b, _)| compress_bytes(c, &raw[off[a]..off[b]]))
+                                .collect::<Vec<_>>()
+                        })
                     })
                     .collect();
                 hs.into_iter().map(|h| h.join().expect("codec thread")).collect()
             });
-            let comp: Vec<Vec<u64>> = packed.iter().map(|p| p.iter().map(|b| b.len() as u64).collect()).collect();
+            let comp: Vec<Vec<u64>> =
+                packed.iter().map(|p| p.iter().map(|b| b.len() as u64).collect()).collect();
             // Decode time, one thread, one codec at a time so nothing else runs beside the timing: best of 3 for each block
             // some viewport touches, then the mean over the viewports of the sum over the blocks it touches.
             let dsec: Vec<String> = (0..CODECS.len())
@@ -248,7 +266,9 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                         return String::new();
                     }
                     let mut dt = vec![0.0f64; blocks.len()];
-                    for i in (0..blocks.len()).filter(|&i| touched.iter().any(|t| t.1.binary_search(&i).is_ok())) {
+                    for i in
+                        (0..blocks.len()).filter(|&i| touched.iter().any(|t| t.1.binary_search(&i).is_ok()))
+                    {
                         let want = &raw[off[blocks[i].0]..off[blocks[i].1]];
                         dt[i] = (0..3)
                             .map(|_| {
@@ -277,9 +297,13 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                             let (mut bytes, mut ranges, mut rounds) = (Vec::new(), Vec::new(), 0.0);
                             let (mut dpeak, mut dtotal, mut dvp) = (0u64, 0u64, Vec::new());
                             for (tl, tb, pages) in &touched {
-                                let (pr, pb) = merge(tb.iter().map(|&i| (boff[i], comp[ci][i])).collect(), gap_b, cap_b);
+                                let (pr, pb) =
+                                    merge(tb.iter().map(|&i| (boff[i], comp[ci][i])).collect(), gap_b, cap_b);
                                 let (tr, tby) = merge(
-                                    tl.iter().map(|&i| (tab_off[i], tab_off[i + 1] - tab_off[i])).filter(|r| r.1 > 0).collect(),
+                                    tl.iter()
+                                        .map(|&i| (tab_off[i], tab_off[i + 1] - tab_off[i]))
+                                        .filter(|r| r.1 > 0)
+                                        .collect(),
                                     gap_b,
                                     cap_b,
                                 );
@@ -289,8 +313,12 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                                     let mut rs = Vec::new();
                                     for l in 0..depth - 1 {
                                         for &p in &pages[l] {
-                                            let (a, b) = (p * FANOUT, ((p + 1) * FANOUT).min(levels[l].len()));
-                                            rs.push((level_off[l] + a as u64 * ENTRY, (b - a) as u64 * ENTRY));
+                                            let (a, b) =
+                                                (p * FANOUT, ((p + 1) * FANOUT).min(levels[l].len()));
+                                            rs.push((
+                                                level_off[l] + a as u64 * ENTRY,
+                                                (b - a) as u64 * ENTRY,
+                                            ));
                                         }
                                     }
                                     (dr, db) = merge(rs, gap_b, cap_b);
@@ -303,7 +331,8 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                                 ranges.push((pr + tr + dr) as f64);
                                 rounds += ((pr).div_ceil(PARALLEL)
                                     + u64::from(tr > 0)
-                                    + if dir == "paged" { (depth - 1) as u64 } else { 0 }) as f64;
+                                    + if dir == "paged" { (depth - 1) as u64 } else { 0 })
+                                    as f64;
                             }
                             let tot = |v: &[f64]| v.iter().sum::<f64>();
                             let (btot, rtot) = (tot(&bytes), tot(&ranges));
@@ -314,7 +343,8 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                             let t0_ranges = t0_bytes.div_ceil(cap_b).max(1);
                             let all_ranges = (boff[blocks.len()] + tables).div_ceil(cap_b).max(1);
                             let time = |bytes: u64, req: u64, mbit: f64, rtt: f64| {
-                                (open_rounds + req.div_ceil(PARALLEL)) as f64 * rtt / 1000.0 + bytes as f64 * 8.0 / (mbit * 1e6)
+                                (open_rounds + req.div_ceil(PARALLEL)) as f64 * rtt / 1000.0
+                                    + bytes as f64 * 8.0 / (mbit * 1_000_000.0)
                             };
                             let mut cols = Vec::new();
                             for &(_, mbit, rtt) in &LINKS {
@@ -330,13 +360,23 @@ fn arms(entry: &str, dump: &str, viewports: &str, platform: &str, timed: bool) {
                                     rtt,
                                 ));
                             }
-                            let shipped = leaf == 32768 && sub == 0 && *codec == "deflate6" && gap == 64 && cap == 16 && dir == "whole";
+                            let shipped = leaf == 32768
+                                && sub == 0
+                                && *codec == "deflate6"
+                                && gap == 64
+                                && cap == 16
+                                && dir == "whole";
                             println!(
                                 "{entry},{platform},{leaf},{sub},{codec},{gap},{cap},{dir},{},{btot},{bp},{rtot},{rp},{:.3},{dpeak},{dtotal},{open},{t0_bytes},{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{file_bytes},{},{}",
                                 u8::from(shipped),
                                 rounds / rects.len() as f64,
                                 open + t0_bytes,
-                                cols[0], cols[1], cols[2], refine[0], refine[1], refine[2],
+                                cols[0],
+                                cols[1],
+                                cols[2],
+                                refine[0],
+                                refine[1],
+                                refine[2],
                                 dsec[ci],
                                 p95(&mut dvp)
                             );
@@ -361,13 +401,17 @@ fn pareto(csv: &str) {
     for e in entries {
         let mine: Vec<&Vec<&str>> = rows.iter().filter(|r| r[0] == e).collect();
         println!("### {e}\n");
-        println!("{} arms, {} non-dominated.\n", mine.len(), mine.iter().filter(|r| !mine.iter().any(|o| dominates(key(o), key(r)))).count());
-        println!("| shipped | leaf | sub KiB | codec | gap KiB | cap MiB | dir | vp bytes (200) | vp ranges (200) | first paint bytes | decoded p95 of a viewport | tier0 s at 25 | refine s at 25 |");
+        println!(
+            "{} arms, {} non-dominated.\n",
+            mine.len(),
+            mine.iter().filter(|r| !mine.iter().any(|o| dominates(key(o), key(r)))).count()
+        );
+        println!(
+            "| shipped | leaf | sub KiB | codec | gap KiB | cap MiB | dir | vp bytes (200) | vp ranges (200) | first paint bytes | decoded p95 of a viewport | tier0 s at 25 | refine s at 25 |"
+        );
         println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
-        let mut front: Vec<&&Vec<&str>> = mine
-            .iter()
-            .filter(|r| r[8] == "1" || !mine.iter().any(|o| dominates(key(o), key(r))))
-            .collect();
+        let mut front: Vec<&&Vec<&str>> =
+            mine.iter().filter(|r| r[8] == "1" || !mine.iter().any(|o| dominates(key(o), key(r)))).collect();
         front.sort_by(|a, b| key(a)[0].total_cmp(&key(b)[0]));
         for r in front {
             let dom = mine.iter().filter(|o| dominates(key(o), key(r))).count();

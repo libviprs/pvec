@@ -46,7 +46,15 @@ fn table(text: &str) -> BTreeMap<Vec<String>, Vec<String>> {
     for l in lines {
         let f: Vec<String> = l.split(',').map(str::to_string).collect();
         assert_eq!(f.len(), 28, "28 columns: {l}");
-        let arm = vec![f[0].clone(), f[2].clone(), f[3].clone(), f[4].clone(), f[5].clone(), f[6].clone(), f[7].clone()];
+        let arm = vec![
+            f[0].clone(),
+            f[2].clone(),
+            f[3].clone(),
+            f[4].clone(),
+            f[5].clone(),
+            f[6].clone(),
+            f[7].clone(),
+        ];
         assert!(out.insert(arm, f).is_none(), "an arm is in the table once: {l}");
     }
     out
@@ -99,17 +107,28 @@ fn the_model_agrees_with_itself() {
     let t = table(&csv());
     for (arm, r) in &t {
         // Bytes and ranges are measured, the decode time is not: it waits for the bench queue.
-        assert!(num(r, 9) > 0.0 && num(r, 11) > 0.0 && num(r, 17) > 0.0, "{arm:?}: bytes and ranges are there");
+        assert!(
+            num(r, 9) > 0.0 && num(r, 11) > 0.0 && num(r, 17) > 0.0,
+            "{arm:?}: bytes and ranges are there"
+        );
         assert!(num(r, 27) <= num(r, 14), "{arm:?}: the p95 of a viewport decodes at most the peak");
-        assert!(r[26].is_empty() || r[26].parse::<f64>().is_ok_and(|x| x >= 0.0), "{arm:?}: decode_s is empty (not timed) or a number of seconds");
+        assert!(
+            r[26].is_empty() || r[26].parse::<f64>().is_ok_and(|x| x >= 0.0),
+            "{arm:?}: decode_s is empty (not timed) or a number of seconds"
+        );
         assert!(num(r, 10) <= num(r, 9), "{arm:?}: the p95 of a viewport is at most the total of 200");
         assert!(num(r, 18) >= num(r, 16), "{arm:?}: first paint reads at least the open bytes");
         assert!(num(r, 25) >= num(r, 17), "{arm:?}: the file holds Tier 0");
         for (c5, c25, c100) in [(19, 20, 21), (22, 23, 24)] {
-            assert!(num(r, c5) >= num(r, c25) && num(r, c25) >= num(r, c100), "{arm:?}: a faster link is not slower");
+            assert!(
+                num(r, c5) >= num(r, c25) && num(r, c25) >= num(r, c100),
+                "{arm:?}: a faster link is not slower"
+            );
         }
         // The same viewport touches the same blocks whatever the codec, so decoded bytes agree across codecs.
-        let twin = [&arm[0], &arm[1], &arm[2], &"lz4".to_string(), &arm[4], &arm[5], &arm[6]].map(|s| s.clone()).to_vec();
+        let twin = [&arm[0], &arm[1], &arm[2], &"lz4".to_string(), &arm[4], &arm[5], &arm[6]]
+            .map(|s| s.clone())
+            .to_vec();
         assert_eq!(r[15], t[&twin][15], "{arm:?}: decoded bytes do not depend on the codec");
     }
 }
@@ -121,7 +140,9 @@ fn sub_blocks_decode_no_more_than_whole_leaves() {
         if arm[2] == "0" {
             continue;
         }
-        let whole = [&arm[0], &arm[1], &"0".to_string(), &arm[3], &arm[4], &arm[5], &arm[6]].map(|s| s.clone()).to_vec();
+        let whole = [&arm[0], &arm[1], &"0".to_string(), &arm[3], &arm[4], &arm[5], &arm[6]]
+            .map(|s| s.clone())
+            .to_vec();
         assert!(num(r, 15) <= num(&t[&whole], 15), "{arm:?}: sub-blocks decode a subset of the leaf");
     }
 }
@@ -133,7 +154,9 @@ fn a_paged_directory_opens_no_larger_than_a_whole_one() {
         if arm[6] != "paged" {
             continue;
         }
-        let whole = [&arm[0], &arm[1], &arm[2], &arm[3], &arm[4], &arm[5], &"whole".to_string()].map(|s| s.clone()).to_vec();
+        let whole = [&arm[0], &arm[1], &arm[2], &arm[3], &arm[4], &arm[5], &"whole".to_string()]
+            .map(|s| s.clone())
+            .to_vec();
         // A directory of one leaf has nothing to page, so the two open alike there.
         assert!(num(r, 16) <= num(&t[&whole], 16), "{arm:?}: paged opens with no more bytes");
         if arm[0] == "architectural-1e6" {
@@ -149,13 +172,7 @@ fn the_pareto_document_names_every_entry_the_shipped_point_and_the_open_items() 
         assert!(d.contains(&format!("### {e}")), "{e}: a Pareto table");
     }
     assert!(d.matches("shipped (").count() >= ENTRIES.len(), "the shipped point is marked in every table");
-    for needle in [
-        "bench queue",
-        "#332",
-        "decode time",
-        "Tier 0 is modelled",
-        "pvec-e344-sweep",
-    ] {
+    for needle in ["bench queue", "#332", "decode time", "Tier 0 is modelled", "pvec-e344-sweep"] {
         assert!(d.contains(needle), "the document says: {needle}");
     }
 }
