@@ -88,7 +88,7 @@ fn rule(e: &PvecError) -> String {
 }
 
 fn splines(ids: &[u32]) -> Drawing {
-    Drawing { curves: ids.iter().map(|i| (*i, spline(f64::from(*i) * 70.0))).collect(), composite: None }
+    Drawing { curves: ids.iter().map(|i| (*i, spline(f64::from(*i) * 60.0))).collect(), composite: None }
 }
 
 /// The same mistake in a drawing whose first entity is a polyline, which is the case that always had its checks.
