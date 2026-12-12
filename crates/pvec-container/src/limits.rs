@@ -16,6 +16,7 @@
 //! more than the budget, and it counts decode work cumulatively. `docs/SECURITY_LIMITS.md` is rendered
 //! from [`LIMIT_TABLE`] and the two presets.
 
+use crate::identity::MAX_IDENTITY_HEADER_BYTES;
 use core::fmt;
 use pvec_components::{MAX_CALIBRATION_BYTES, MAX_RASTERS, MAX_SOURCE_REVISION_BYTES};
 use pvec_numeric::{MAX_CONTROL_POINTS, MAX_ENTITIES, MAX_KNOTS, MAX_NESTING_DEPTH};
@@ -65,11 +66,13 @@ pub enum LimitKind {
     HostBudget,
     /// The source revision block (kind 12) is stored as, or decodes to, more bytes than the ceiling (issue 346).
     SourceRevisionBytes,
+    /// The identity header block (kind 13) is stored as, or decodes to, more bytes than the ceiling (issue 347).
+    IdentityHeaderBytes,
 }
 
 impl LimitKind {
     /// Every limit, in rule order.
-    pub const ALL: [LimitKind; 19] = [
+    pub const ALL: [LimitKind; 20] = [
         LimitKind::ExpansionRatio,
         LimitKind::BlockBytes,
         LimitKind::AllocationBudget,
@@ -89,6 +92,7 @@ impl LimitKind {
         LimitKind::CalibrationBytes,
         LimitKind::HostBudget,
         LimitKind::SourceRevisionBytes,
+        LimitKind::IdentityHeaderBytes,
     ];
 
     /// The rule identifier of `docs/SECURITY_LIMITS.md`.
@@ -113,6 +117,7 @@ impl LimitKind {
             LimitKind::CalibrationBytes => "LIMIT-17",
             LimitKind::HostBudget => "LIMIT-18",
             LimitKind::SourceRevisionBytes => "LIMIT-19",
+            LimitKind::IdentityHeaderBytes => "LIMIT-20",
         }
     }
 
@@ -138,6 +143,7 @@ impl LimitKind {
             LimitKind::CalibrationBytes => "max_calibration_bytes",
             LimitKind::HostBudget => "the host budget",
             LimitKind::SourceRevisionBytes => "max_source_revision_bytes",
+            LimitKind::IdentityHeaderBytes => "max_identity_header_bytes",
         }
     }
 }
@@ -247,6 +253,8 @@ pub struct Limits {
     pub max_calibration_bytes: u32,
     /// The most bytes the source revision block may be stored as or decode to (issue 346).
     pub max_source_revision_bytes: u32,
+    /// The most bytes the identity header block may be stored as or decode to (issue 347).
+    pub max_identity_header_bytes: u32,
 }
 
 impl Limits {
@@ -269,6 +277,7 @@ impl Limits {
         max_plan_decoded_bytes: 1 << 28,
         max_calibration_bytes: MAX_CALIBRATION_BYTES,
         max_source_revision_bytes: MAX_SOURCE_REVISION_BYTES,
+        max_identity_header_bytes: MAX_IDENTITY_HEADER_BYTES,
     };
 
     /// The stricter preset for a browser tab, where memory is a few hundred megabytes and a hostile file
@@ -291,6 +300,7 @@ impl Limits {
         max_plan_decoded_bytes: 1 << 28,
         max_calibration_bytes: MAX_CALIBRATION_BYTES,
         max_source_revision_bytes: MAX_SOURCE_REVISION_BYTES,
+        max_identity_header_bytes: MAX_IDENTITY_HEADER_BYTES,
     };
 
     /// The value of one limit, widened.
@@ -315,6 +325,7 @@ impl Limits {
             LimitKind::CalibrationBytes => u64::from(self.max_calibration_bytes),
             LimitKind::HostBudget => u64::MAX,
             LimitKind::SourceRevisionBytes => u64::from(self.max_source_revision_bytes),
+            LimitKind::IdentityHeaderBytes => u64::from(self.max_identity_header_bytes),
         }
     }
 
@@ -456,6 +467,11 @@ pub const LIMIT_TABLE: &[LimitRow] = &[
         kind: LimitKind::SourceRevisionBytes,
         rationale: "Issue 346: the source revision block is read at open, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 333 bytes of the largest record the SRC rules allow (a 78 byte fixed part and a 255 byte label), so it never refuses a valid record; it is a field so a host can lower it.",
         enforced: "the reader, from the kind 12 directory entry's stored and decoded lengths, before the block is fetched; `decode_source_revision` holds its input to the constant too",
+    },
+    LimitRow {
+        kind: LimitKind::IdentityHeaderBytes,
+        rationale: "Issue 347: the identity header is read the first time identity is asked for, so it gets a ceiling far below LIMIT-02. 1 KiB is above the 96 bytes the header has (and any version 1 header can have), so it never refuses a valid one; it is a field so a host can lower it. The id pages are not held to it: they are one block per 32,768 ids and LIMIT-02 and LIMIT-03 hold them.",
+        enforced: "the reader, from the kind 13 directory entry's stored and decoded lengths, before the block is fetched; `decode_header` holds its input to the constant too",
     },
 ];
 

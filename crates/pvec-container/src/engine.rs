@@ -18,7 +18,7 @@ use crate::blocks::AlignedBytes;
 use crate::blocks::advanced::{AdvancedView, BlockSlices, CurveView};
 use crate::blocks::arena::ArenaError;
 use crate::blocks::raster;
-use crate::compress::{Codec, decompress};
+use crate::compress::{Codec, decompress_into};
 use crate::directory::{BLOCK_ENTRY_FIELDS, BlockEntry, BlockKind, ENTRY_LEN, parse_directory_checked};
 use crate::header::Header;
 use crate::integrity::{DigestStatus, DigestStream, IntegrityError, block_checksum};
@@ -526,14 +526,20 @@ impl Core {
     /// never reaches the decompressor, and the decompressor is given the declared length and stops there,
     /// so what comes out is never parsed before it is known to be the length the directory said.
     ///
+    /// A compressed block is decompressed into `scratch`, which the caller keeps between decodes, and then
+    /// copied into aligned storage. `recycled` is storage the reader offers for that copy; it is taken when
+    /// used and left in place when the decode fails, so the caller can pool it again.
+    ///
     /// Next to the block it returns what it did to get it: the bytes it copied into aligned storage after
-    /// the codec ran, and the buffers it allocated (the decompressed vector, when a codec ran, and the
-    /// aligned storage). They are read off the buffers themselves, for `ReadStats`.
+    /// the codec ran, and the buffers it allocated (`scratch`, when it had to grow, and the aligned
+    /// storage, when `recycled` was not big enough). They are read off the buffers themselves, for `ReadStats`.
     pub fn decode(
         &self,
         id: BlockId,
         stored: &[u8],
         reservation: Reservation,
+        recycled: &mut Option<AlignedBytes>,
+        scratch: &mut Vec<u8>,
     ) -> Result<(DecodedBlock, u64, u64), ReadError> {
         let entry = *self.check_readable(id)?;
         if stored.len() as u64 != u64::from(entry.stored_length) {
@@ -554,16 +560,24 @@ impl Core {
             }
         }
         let codec = Codec::from_id(entry.codec).ok_or_else(internal)?;
-        let (bytes, copied, buffers) = match codec {
-            Codec::None => (AlignedBytes::from_bytes(stored), stored.len() as u64, 1),
-            packed => {
-                let decoded = decompress(packed, stored, entry.uncompressed_length as usize)
-                    .map_err(ReadError::Codec)?;
-                (AlignedBytes::from_bytes(&decoded), decoded.len() as u64, 2)
-            }
+        let mut buffers = 0;
+        let decoded: &[u8] = if codec == Codec::None {
+            stored
+        } else {
+            let declared = entry.uncompressed_length as usize;
+            scratch.clear();
+            buffers += u64::from(scratch.capacity() < declared);
+            scratch.resize(declared, 0);
+            decompress_into(codec, stored, scratch).map_err(ReadError::Codec)?;
+            scratch
         };
-        precheck_counts(&entry, bytes.as_bytes(), &self.limits)?;
-        Ok((DecodedBlock::new(id, entry, bytes, reservation), copied, buffers))
+        buffers += u64::from(!recycled.as_ref().is_some_and(|r| r.fits(decoded.len())));
+        let bytes = AlignedBytes::from_bytes_in(decoded, recycled.take());
+        if let Err(e) = precheck_counts(&entry, bytes.as_bytes(), &self.limits) {
+            *recycled = Some(bytes);
+            return Err(e);
+        }
+        Ok((DecodedBlock::new(id, entry, bytes, reservation), decoded.len() as u64, buffers))
     }
 
     /// The block of kind `kind` in cell `cell` with subtype `subtype`, by the canonical order of the directory

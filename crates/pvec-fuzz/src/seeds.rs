@@ -238,6 +238,10 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         // not made of artifacts: a page's counts, then a paint order payload and a clip payload, and mutants
         return scene_plan_inputs();
     }
+    if target == "fuzz_budget_walk" {
+        // scripts, not artifacts: a local ceiling, a host cap, how often the host says no, and reserve and drop steps
+        return budget_walk_inputs();
+    }
     if target == "fuzz_spill_writer" {
         // not made of artifacts either: scripts of pushes, a budget, a store that fails and a sink that fills
         return spill_inputs();
@@ -628,6 +632,37 @@ fn raster_archive_inputs() -> Vec<Vec<u8>> {
 /// pushes of seven bytes each (kind, id, cell, x, y, size, style; a composite adds the id it names). Most have
 /// distinct ids and a store that never fails, so they are accepted; the rest fail the store at a call, fill the
 /// sink, repeat an id, or give a spline a cell, so each refusal and each failure is reached.
+fn budget_walk_inputs() -> Vec<Vec<u8>> {
+    let mut x = 0x0350_5eed_u64;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        x
+    };
+    // each outcome by hand: nothing refused, the host refusing, the local ceiling refusing, both, and a drop of nothing
+    let mut out: Vec<Vec<u8>> = vec![
+        vec![],
+        vec![3, 255, 0, 0, 10, 1, 20, 3, 0, 3, 0],
+        vec![3, 255, 1, 0, 10, 0, 20],
+        vec![0, 255, 0, 0x04, 255],
+        vec![0, 255, 1, 0, 10, 4, 255],
+        vec![3, 255, 0, 3, 0, 3, 7],
+        vec![3, 0, 0, 0, 1],
+        vec![0, 255, 0, 0, 16, 0, 1, 0, 1],
+        vec![3, 20, 0, 0, 100, 1, 100, 2, 100, 3, 0, 0, 100],
+    ];
+    for case in 0..32u64 {
+        let len = 3 + 2 * (1 + (next() % 30) as usize);
+        let mut v: Vec<u8> = (0..len).map(|_| (next() >> 8) as u8).collect();
+        v[0] = (case % 4) as u8;
+        v[1] = [255, 255, 255, 40, 8, 200][(case % 6) as usize];
+        v[2] = [0, 0, 2, 3, 1, 5, 7, 4][(case % 8) as usize];
+        out.push(v);
+    }
+    out
+}
+
 fn spill_inputs() -> Vec<Vec<u8>> {
     let mut x = 0x2354_5eed_u64;
     let mut next = move || {
