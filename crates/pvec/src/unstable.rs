@@ -20,6 +20,8 @@ use pvec_stream::{
 };
 use std::collections::HashMap;
 
+/// Moved to the crate root, where they need no feature. These paths stay for one release.
+#[deprecated(since = "0.1.1", note = "use `pvec::curve_distance` and `pvec::curve_meets_box`, which need no feature")]
 pub use crate::hit::{curve_distance, curve_meets_box};
 pub use crate::reader::LoadedEntity;
 pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};

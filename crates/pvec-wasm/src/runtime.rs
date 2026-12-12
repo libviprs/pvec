@@ -6,9 +6,9 @@ use crate::{AbiError, BufferKind, DISPLAY_FIDELITY, ElemType, Precision, View};
 use pvec::unstable::{
     Aabb, Calibration, CrsKind, DefinitionFormat, Effect, FitMethod, InfeasibleReason, Limits, PixelFormat,
     Placement, PreviewForm, Provenance, RasterId, ReaderConfig, SpatialDirectory, Tier0Leaves, TileSlot,
-    ViewportQuery, curve_distance, curve_meets_box, footprint,
+    ViewportQuery, footprint,
 };
-use pvec::{Bounds2, Curve, CurveEval, EntityId, PvecError, PvecReader, Tessellate, TessellationContext};
+use pvec::{Bounds2, Curve, CurveEval, curve_distance, curve_meets_box, EntityId, PvecError, PvecReader, Tessellate, TessellationContext};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;

@@ -40,6 +40,12 @@ impl Policy {
     }
 }
 
+/// The most midpoint evaluations one `curve_distance` or `curve_meets_box` query spends on one curve, so a
+/// hostile curve cannot stall a pick. A consumer that wants the same bound reads this and keeps no literal.
+pub const HIT_BUDGET: usize = 200_000;
+/// The most leaves one smooth piece polishes in a `curve_distance` query.
+pub const HIT_MAX_LEAVES: usize = 4096;
+
 /// Largest coordinate magnitude accepted anywhere (NP-02): 2^40.
 pub const MAX_ABS_COORD: f64 = (1u64 << 40) as f64;
 /// Largest magnitude of a linear (non-translation) entry of an affine transform (NP-19): 2^20.

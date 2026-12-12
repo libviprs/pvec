@@ -120,18 +120,23 @@ fn brute(curve: &Curve, q: Point2) -> (f64, f64) {
     (best, 1.25 * speed * h / 2.0)
 }
 
-fn check(name: &str, ox: f64, curve: &Curve, q: Point2, slack: f64) {
-    let exact = curve_distance(curve, q.x, q.y).unwrap_or_else(|| panic!("{name} at {ox}: no distance"));
+fn check(fails: &mut Vec<String>, name: &str, ox: f64, curve: &Curve, q: Point2, slack: f64) {
+    let Some(exact) = curve_distance(curve, q.x, q.y) else {
+        fails.push(format!("{name} at {ox}: no distance"));
+        return;
+    };
     let (brute, lower) = brute(curve, q);
-    assert!(exact <= brute + slack, "{name} at {ox}, q {q:?}: exact {exact} above brute {brute} + {slack}");
-    assert!(
-        exact >= brute - lower - slack,
-        "{name} at {ox}, q {q:?}: exact {exact} below brute {brute} - {lower} - {slack}"
-    );
+    if exact > brute + slack {
+        fails.push(format!("{name} at {ox}, q {q:?}: exact {exact} above brute {brute} + {slack}"));
+    }
+    if exact < brute - lower - slack {
+        fails.push(format!("{name} at {ox}, q {q:?}: exact {exact} below brute {brute} - {lower} - {slack}"));
+    }
 }
 
 fn run(ox: f64) {
     let slack = 4.0 * Policy::V1.tol(SIZE, ox + SIZE);
+    let mut fails = Vec::new();
     // fixed offsets from the shape, spread on every side and at several ranges
     let offsets: [(f64, f64); 9] = [
         (50.0, 30.0),
@@ -146,7 +151,7 @@ fn run(ox: f64) {
     ];
     for (name, curve) in corpus(ox) {
         for (dx, dy) in offsets {
-            check(name, ox, &curve, pt(ox, dx, dy), slack);
+            check(&mut fails, name, ox, &curve, pt(ox, dx, dy), slack);
         }
         // a query on the curve is at distance zero, to within the slack
         let dom = curve.domain();
@@ -154,9 +159,12 @@ fn run(ox: f64) {
             let t = dom.lo() + (dom.hi() - dom.lo()) * f64::from(k) / 8.0;
             let on = curve.eval(t).unwrap();
             let d = curve_distance(&curve, on.x, on.y).unwrap();
-            assert!(d <= slack, "{name} at {ox}: a point of the curve is {d} away (slack {slack})");
+            if d > slack {
+                fails.push(format!("{name} at {ox}: a point of the curve is {d} away (slack {slack})"));
+            }
         }
     }
+    assert!(fails.is_empty(), "{} failures:\n{}", fails.len(), fails.join("\n"));
 }
 
 #[test]
