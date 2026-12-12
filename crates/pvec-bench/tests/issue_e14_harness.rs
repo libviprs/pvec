@@ -1,9 +1,9 @@
 //! Issue E1.4 (pvec#334): the harness the baseline is taken with. Five warm-ups and thirty runs, the summary
-//! rows, the pin columns, the A/A rules, the link profiles with round trips and short reads, the cgroup peak.
+//! rows, the pin columns, the A/A rules, the link profiles with round trips and short reads.
 #![allow(missing_docs)]
 
 use pvec_bench::harness::{
-    PIN_COLUMNS, Pins, RUNS, SESSIONS, Summary, WARMUPS, aa_rules, cgroup_peak_from, measure, pin_csv, strip_pins,
+    PIN_COLUMNS, Pins, RUNS, SESSIONS, Summary, WARMUPS, aa_rules, measure, pin_csv, strip_pins,
     summarize,
 };
 use pvec_bench::progressive_bench::{Arm, LINKS, SHORT_EVERY, completions, completions_short};
@@ -77,7 +77,7 @@ fn pinning_a_csv_appends_the_columns_and_stripping_undoes_it() {
 fn the_aa_rules_are_the_widest_spread_per_metric() {
     let a = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,tier0_s,1.00,\nstage,f,p,x,p95,tier0_s,2.00,\nstage,e,p,x,p95,gap,,n\n";
     let b = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,tier0_s,1.10,\nstage,f,p,x,p95,tier0_s,2.02,\nstage,e,p,x,p95,gap,,n\n";
-    let toml = aa_rules(a, b).expect("rules");
+    let toml = aa_rules(&[(a, b)]).expect("rules");
     // |1.00 - 1.10| / mean 1.05 is the wider of the two
     assert!(toml.contains("[spread]"), "{toml}");
     assert!(toml.contains("\"tier0_s\" = 0.0952"), "{toml}");
@@ -88,7 +88,7 @@ fn the_aa_rules_are_the_widest_spread_per_metric() {
 fn the_aa_rules_read_a_wide_csv_by_column() {
     let a = "entry,arm,cold_open_ms,note\ne,pvec,1.0,n\n";
     let b = "entry,arm,cold_open_ms,note\ne,pvec,1.2,n\n";
-    let toml = aa_rules(a, b).expect("rules");
+    let toml = aa_rules(&[(a, b)]).expect("rules");
     assert!(toml.contains("\"cold_open_ms\" = 0.1818"), "{toml}");
 }
 
@@ -115,12 +115,18 @@ fn a_short_answer_costs_one_more_round_trip_and_the_rest_of_the_bytes() {
     // never short is the plain model
     let sizes = [10_000, 200_000, 3_000, 40_000, 5_000, 60_000, 7_000, 80_000];
     assert_eq!(completions_short(&arm, 0.25, &sizes, 0), completions(&arm, 0.25, &sizes));
-    assert!(SHORT_EVERY > 1);
+    const { assert!(SHORT_EVERY > 1) };
 }
 
+
 #[test]
-fn the_cgroup_peak_reads_the_v2_and_v1_files() {
-    assert_eq!(cgroup_peak_from("1234567\n"), Some(1_234_567));
-    assert_eq!(cgroup_peak_from("max\n"), None);
-    assert_eq!(cgroup_peak_from(""), None);
+fn the_aa_rules_take_the_widest_over_all_the_reports() {
+    let a1 = "entry,arm,cold_open_ms,note\ne,pvec,1.0,n\n";
+    let b1 = "entry,arm,cold_open_ms,note\ne,pvec,1.2,n\n";
+    let a2 = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,cold_open_ms,1.0,\n";
+    let b2 = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,cold_open_ms,1.5,\n";
+    let toml = aa_rules(&[(a1, b1), (a2, b2)]).expect("rules");
+    // 0.5 / 1.25 is the wider of 0.2 / 1.1 and 0.4
+    assert!(toml.contains("\"cold_open_ms\" = 0.4000"), "{toml}");
+    assert!(aa_rules(&[]).is_err());
 }

@@ -17,6 +17,7 @@
 use pvec_bench::dump::{digest, dump};
 use pvec_bench::part21;
 use pvec_bench::shape::from_artifact;
+use pvec_bench::harness::measure;
 use pvec_bench::step_bench::{HEADER, Row, parse_rows, percentile, verdicts};
 use pvec_bench::{bounds, build_with};
 use pvec_container::compress::{Codec, CodecPolicy};
@@ -179,9 +180,8 @@ fn one_viewport(path: &Path, window: [f64; 4]) -> (f64, u64, usize) {
 fn measure_pvec(entry: &str, out: &Path) {
     let path = out.join(format!("{entry}.pvec"));
     let mut kv = Kv::new();
-    // Cold open to directory ready: median of five fresh opens.
-    let mut opens = Vec::new();
-    for _ in 0..5 {
+    // Cold open to directory ready: five warm-ups and thirty fresh opens, the median with its p95, p99 and spread.
+    let opens = measure(|| {
         let file = fs::File::open(&path).expect("open");
         let len = file.metadata().expect("metadata").len();
         let t = Instant::now();
@@ -189,9 +189,11 @@ fn measure_pvec(entry: &str, out: &Path) {
             .expect("opens");
         let _ = SpatialDirectory::open(&r).expect("directory");
         let _ = StraddlerIndex::open(&r).expect("straddler index");
-        opens.push(t.elapsed().as_secs_f64() * 1000.0);
+        t.elapsed().as_secs_f64() * 1000.0
+    });
+    for (m, v) in opens.metrics("cold_open_ms") {
+        kv.insert(m, v.to_string());
     }
-    kv.insert("cold_open_ms".into(), percentile(&opens, 0.5).expect("five opens").to_string());
     let (mut times, mut bytes, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
     let views = viewports(entry);
     assert_eq!(views.len(), 200, "{entry}: 200 recorded viewports");
@@ -204,6 +206,7 @@ fn measure_pvec(entry: &str, out: &Path) {
     let q = |v: &[f64], q| percentile(v, q).expect("200 viewports").to_string();
     kv.insert("viewport_p50_ms".into(), q(&times, 0.5));
     kv.insert("viewport_p95_ms".into(), q(&times, 0.95));
+    kv.insert("viewport_p99_ms".into(), q(&times, 0.99));
     kv.insert("viewport_bytes_max".into(), q(&bytes, 1.0));
     kv.insert("viewport_bytes_p95".into(), q(&bytes, 0.95));
     kv.insert("viewport_ranges_max".into(), q(&ranges, 1.0));
@@ -255,10 +258,14 @@ fn assemble(out: &Path, platform: &str, host: &str, entries: &[String]) {
             r.viewport_bytes_max = num(&kv, "viewport_bytes_max");
             r.peak_rss_kib = num(&kv, "peak_rss_kib");
             r.note = format!(
-                "compressed is the smaller of lz4 ({}) and deflate ({}) per block; encoded bytes and timings are of the default file as the writer makes it (compressed since P8.6); viewport bytes include the open; at most {} ranges",
+                "compressed is the smaller of lz4 ({}) and deflate ({}) per block; encoded bytes and timings are of the default file as the writer makes it (compressed since P8.6); viewport bytes include the open; at most {} ranges; cold open over 30 runs after 5 warm-ups: p95 {} ms; p99 {} ms; spread {}; viewport p99 {} ms",
                 lz4.unwrap_or(0.0),
                 dfl.unwrap_or(0.0),
-                num(&kv, "viewport_ranges_max").unwrap_or(0.0)
+                num(&kv, "viewport_ranges_max").unwrap_or(0.0),
+                num(&kv, "cold_open_ms_p95").unwrap_or(0.0),
+                num(&kv, "cold_open_ms_p99").unwrap_or(0.0),
+                num(&kv, "cold_open_ms_spread").unwrap_or(0.0),
+                num(&kv, "viewport_p99_ms").unwrap_or(0.0)
             );
         } else {
             r.note = "not measured".into();

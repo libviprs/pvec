@@ -18,8 +18,9 @@
 
 use pvec_bench::layout_bench::{HEADER, Row, parse_rows};
 use pvec_bench::progressive_bench::{
-    ARMS, Arm, PREVIEW_BUDGET_PX, SCREEN_PX, completions, coverage, verdicts,
+    ARMS, Arm, LINKS, PREVIEW_BUDGET_PX, SCREEN_PX, SHORT_EVERY, completions_short, coverage, verdicts,
 };
+use pvec_bench::harness::{SESSIONS, summarize};
 use pvec_bench::shape::Shape;
 use pvec_bench::{Spec, viewports};
 use pvec_container::source::{ReadAt, ReadAtSource, Recording, SourceError};
@@ -83,7 +84,9 @@ fn path(out: &Path, entry: &str) -> PathBuf {
     out.join(format!("{entry}.tier0.pvec"))
 }
 
-fn open(file: &Path) -> ContainerReader<Recording<ReadAtSource<FileAt>>> {
+type Reader = ContainerReader<Recording<ReadAtSource<FileAt>>>;
+
+fn open(file: &Path) -> Reader {
     let f = fs::File::open(file).expect("open");
     let len = f.metadata().expect("metadata").len();
     ContainerReader::open(Recording::new(ReadAtSource::new(FileAt(f), len)), ReaderConfig::default())
@@ -94,24 +97,34 @@ fn lens(reads: &[pvec_container::source::Request]) -> Vec<u64> {
     reads.iter().map(|q| u64::from(q.len)).collect()
 }
 
-/// One viewport on a cold reader: the real reads and decode, stage by stage.
-fn measure(file: &Path, truth: &Truth, window: [f64; 4]) -> Sample {
+/// One viewport on a cold reader (or on `warm`, which has run the script already): the real reads and decode,
+/// stage by stage.
+fn measure(file: &Path, truth: &Truth, window: [f64; 4], warm: Option<&Reader>) -> Sample {
     let mut s = Sample::default();
     let t = Instant::now();
-    let r = open(file);
-    let dir = SpatialDirectory::open(&r).expect("directory").expect("a directory");
+    let fresh;
+    let r = match warm {
+        Some(r) => r,
+        None => {
+            fresh = open(file);
+            &fresh
+        }
+    };
+    // a warm reader has answered earlier viewports: only what this one asks of the source counts
+    let since = if warm.is_some() { r.source().requests().len() } else { 0 };
+    let dir = SpatialDirectory::open(r).expect("directory").expect("a directory");
     let leaves = Tier0Leaves::new(r.entries(), &dir).expect("tier 0 leaves");
-    let long = StraddlerIndex::open(&r).expect("straddler index");
+    let long = StraddlerIndex::open(r).expect("straddler index");
     s.open_cpu = t.elapsed().as_secs_f64();
-    s.open = lens(&r.source().requests());
-    let mark = s.open.len();
+    s.open = lens(&r.source().requests())[since..].to_vec();
+    let mark = since + s.open.len();
 
     let (win, scale) = (aabb(window), scale_of(window));
     let t = Instant::now();
     let plan = ViewportQuery::new(win, scale)
         .plan_tiered(
             &dir,
-            &r,
+            r,
             &leaves,
             &ViewportConfig { prefetch_margin_px: 0.0, ..ViewportConfig::default() },
         )
@@ -157,7 +170,7 @@ fn measure(file: &Path, truth: &Truth, window: [f64; 4]) -> Sample {
     }
     let mut hit = vec![false; n];
     if let Some(ix) = &long {
-        let found = ix.query(&r, &win).expect("straddlers");
+        let found = ix.query(r, &win).expect("straddlers");
         let mut payload: Vec<BlockId> = found.iter().map(|h| h.payload.block_id).collect();
         payload.sort();
         payload.dedup();
@@ -167,7 +180,7 @@ fn measure(file: &Path, truth: &Truth, window: [f64; 4]) -> Sample {
         r.read_blocks(&payload).expect("payload blocks");
     }
     let advanced = plan.advanced_in_view;
-    black_box(pvec_bench::read_advanced(&r, &plan.advanced_chunks).expect("advanced chunks"));
+    black_box(pvec_bench::read_advanced(r, &plan.advanced_chunks).expect("advanced chunks"));
     s.tier0_cpu = t.elapsed().as_secs_f64();
     let all = lens(&r.source().requests());
     s.tier0 = all[mark..].to_vec();
@@ -219,15 +232,16 @@ struct Stages {
     exact_done: Vec<f64>,
 }
 
-fn stages(arm: &Arm, s: &Sample) -> Stages {
+/// `short_every` is 0 on a link that answers every range in full, else [`completions_short`]'s.
+fn stages(arm: &Arm, short_every: u32, s: &Sample) -> Stages {
     let mut at = 0.0;
     for len in &s.open {
-        at = completions(arm, at, &[*len])[0];
+        at = completions_short(arm, at, &[*len], short_every)[0];
     }
     let directory = at + s.open_cpu;
     // every later read is issued at once, Tier 0 first, then the refinement behind it
     let sizes: Vec<u64> = s.tier0.iter().chain(&s.exact).copied().collect();
-    let done = completions(arm, directory, &sizes);
+    let done = completions_short(arm, directory, &sizes, short_every);
     let (t0_done, ex_done) = done.split_at(s.tier0.len());
     let net0 = t0_done.iter().copied().fold(directory, f64::max);
     let tier0 = net0 + s.tier0_cpu;
@@ -314,44 +328,74 @@ fn truth_of(entry: &str) -> Truth {
 
 const STAGE_METRICS: [&str; 4] = ["directory_s", "tier0_s", "refine_first_s", "refine_full_s"];
 
-fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
+/// Per arm, the four stage times of every viewport of one session.
+type Times = Vec<[Vec<f64>; 4]>;
+
+/// The four stage times of every viewport of `samples`, on every arm.
+fn stage_times(arms: &[(String, Arm, u32)], samples: &[Sample]) -> Times {
+    arms.iter()
+        .map(|(_, arm, short)| {
+            let st: Vec<Stages> = samples.iter().map(|s| stages(arm, *short, s)).collect();
+            [
+                st.iter().map(|s| s.directory).collect(),
+                st.iter().map(|s| s.tier0).collect(),
+                st.iter().map(|s| s.first).collect(),
+                st.iter().map(|s| s.full).collect(),
+            ]
+        })
+        .collect()
+}
+
+fn run(entry: &str, dir: &Path, platform: &str, sessions: usize) {
     let o = Out { entry, platform };
     let file = path(dir, entry);
     let truth = truth_of(entry);
     // the viewports of the entry without rasters, so the two are compared on the same windows
     let wins = viewports(split(entry).0, truth.bounds);
-    // per repeat, per arm, the four stage times of every viewport
-    let mut times: Vec<Vec<[Vec<f64>; 4]>> = Vec::new();
+    // the three arms of P8.5, the three link profiles of the baseline, and those links where every
+    // SHORT_EVERY-th request answers short and is asked again
+    let mut arms: Vec<(String, Arm, u32)> = ARMS.iter().map(|a| (a.name.to_string(), *a, 0)).collect();
+    arms.extend(LINKS[1..].iter().map(|a| (a.name.to_string(), *a, 0)));
+    arms.extend(LINKS[1..].iter().map(|a| (format!("{}+short", a.name), *a, SHORT_EVERY)));
+    // per session, per arm, the four stage times of every viewport: on a fresh reader for each viewport (cold),
+    // and on one reader that has run the whole script once (warm)
+    let (mut cold, mut warm): (Vec<Times>, Vec<Times>) = (Vec::new(), Vec::new());
     let mut last: Vec<Sample> = Vec::new();
-    for _ in 0..repeats {
-        let samples: Vec<Sample> = wins.iter().map(|w| measure(&file, &truth, *w)).collect();
-        times.push(
-            ARMS.iter()
-                .map(|arm| {
-                    let st: Vec<Stages> = samples.iter().map(|s| stages(arm, s)).collect();
-                    [
-                        st.iter().map(|s| s.directory).collect(),
-                        st.iter().map(|s| s.tier0).collect(),
-                        st.iter().map(|s| s.first).collect(),
-                        st.iter().map(|s| s.full).collect(),
-                    ]
-                })
-                .collect(),
-        );
+    for _ in 0..sessions {
+        let samples: Vec<Sample> = wins.iter().map(|w| measure(&file, &truth, *w, None)).collect();
+        cold.push(stage_times(&arms, &samples));
+        let reader = open(&file);
+        for w in &wins {
+            measure(&file, &truth, *w, Some(&reader));
+        }
+        let hot: Vec<Sample> = wins.iter().map(|w| measure(&file, &truth, *w, Some(&reader))).collect();
+        warm.push(stage_times(&arms, &hot));
         last = samples;
     }
     let note =
-        "network modelled, CPU measured; p95 over the 200 recorded viewports, median of the repeat runs";
-    for (a, arm) in ARMS.iter().enumerate() {
+        "network modelled, CPU measured; p95 over the 200 recorded viewports, median of the sessions";
+    let pooled_note = "every viewport of every session pooled: median, p95, p99 and spread";
+    for (a, (name, _, _)) in arms.iter().enumerate() {
+        let name = name.as_str();
         for (m, metric) in STAGE_METRICS.iter().enumerate() {
-            let runs: Vec<f64> = times.iter().map(|t| p95(&mut t[a][m].clone())).collect();
-            o.row("stage", arm.name, "p95", metric, median(&mut runs.clone()), note);
+            let runs: Vec<f64> = cold.iter().map(|t| p95(&mut t[a][m].clone())).collect();
+            o.row("stage", name, "p95", metric, median(&mut runs.clone()), note);
             for (i, v) in runs.iter().enumerate() {
-                o.row("repeat", arm.name, &format!("run{}", i + 1), metric, *v, "p95 of one repeat run");
+                o.row("repeat", name, &format!("run{}", i + 1), metric, *v, "p95 of one session");
             }
-            let mean = times.iter().map(|t| t[a][m].iter().sum::<f64>() / wins.len() as f64).sum::<f64>()
-                / repeats as f64;
-            o.row("stage", arm.name, "mean", metric, mean, note);
+            let mean = cold.iter().map(|t| t[a][m].iter().sum::<f64>() / wins.len() as f64).sum::<f64>()
+                / sessions as f64;
+            o.row("stage", name, "mean", metric, mean, note);
+            let pooled: Vec<f64> = cold.iter().flat_map(|t| t[a][m].iter().copied()).collect();
+            for (k, v) in summarize(&pooled).metrics(metric) {
+                o.row("stage", name, "pooled", &k, v, pooled_note);
+            }
+            let warm_runs: Vec<f64> = warm.iter().map(|t| p95(&mut t[a][m].clone())).collect();
+            o.row("stage_warm", name, "p95", metric, median(&mut warm_runs.clone()), "warm: one reader that has run the script once, cache full; otherwise as the cold rows");
+            let warm_pooled: Vec<f64> = warm.iter().flat_map(|t| t[a][m].iter().copied()).collect();
+            for (k, v) in summarize(&warm_pooled).metrics(metric) {
+                o.row("stage_warm", name, "pooled", &k, v, pooled_note);
+            }
         }
         let cov: Vec<f64> = last.iter().map(|s| coverage(s.in_view, s.represented)).collect();
         let frac: Vec<f64> = last
@@ -360,7 +404,7 @@ fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
             .collect();
         o.row(
             "stage",
-            arm.name,
+            name,
             "min",
             "coverage",
             cov.iter().copied().fold(1.0, f64::min),
@@ -368,7 +412,7 @@ fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
         );
         o.row(
             "stage",
-            arm.name,
+            name,
             "mean",
             "preview_fraction",
             frac.iter().sum::<f64>() / frac.len() as f64,
@@ -376,7 +420,7 @@ fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
         );
         o.row(
             "stage",
-            arm.name,
+            name,
             "max",
             "worst_preview_px",
             last.iter().map(|s| s.worst_px).fold(0.0, f64::max),
@@ -384,7 +428,7 @@ fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
         );
         o.row(
             "stage",
-            arm.name,
+            name,
             "fit",
             "worst_preview_px",
             last[0].worst_px,
@@ -392,7 +436,7 @@ fn run(entry: &str, dir: &Path, platform: &str, repeats: usize) {
         );
         o.row(
             "stage",
-            arm.name,
+            name,
             "total",
             "previews_without_identity",
             last.iter().map(|s| s.anonymous).sum::<u64>() as f64,
@@ -533,8 +577,8 @@ fn interaction(o: &Out, file: &Path, truth: &Truth, wins: &[[f64; 4]]) {
     let mut acc: BTreeMap<&str, [f64; 6]> = BTreeMap::new();
     let mut counts: BTreeMap<&str, f64> = BTreeMap::new();
     for window in wins.iter().skip(2).step_by(4) {
-        let a = measure(file, truth, *window);
-        let st = stages(arm, &a);
+        let a = measure(file, truth, *window, None);
+        let st = stages(arm, 0, &a);
         if a.exact.is_empty() {
             continue;
         }
@@ -628,7 +672,7 @@ fn main() {
         Some("header") => println!("{HEADER}"),
         Some("prepare") => prepare(&a[1], Path::new(&a[2])),
         Some("run") => {
-            let repeats = a.get(4).map_or(3, |r| r.parse().expect("a repeat count"));
+            let repeats = a.get(4).map_or(SESSIONS, |r| r.parse().expect("a session count"));
             run(&a[1], Path::new(&a[2]), &a[3], repeats);
         }
         Some("raster-layout") => raster_layout(&a[1]),

@@ -15,6 +15,7 @@
 //! Rows are tidy (`table,entry,platform,arm,param,metric,value,note`), one number per row, on stdout.
 
 use pvec_bench::dump::dump;
+use pvec_bench::harness::measure;
 use pvec_bench::layout_bench::{HEADER, Row, parse_rows, verdicts};
 use pvec_bench::shape::{Shape, from_artifact};
 use pvec_bench::{bounds, build, build_with, viewports};
@@ -273,21 +274,22 @@ fn decode_records(b: &[u8]) -> Sum {
     s
 }
 
-/// A pass is repeated until it has run for 150 ms, five times; the median is the number.
-fn time_pass(mut f: impl FnMut() -> Sum) -> (f64, Sum) {
+/// A pass is repeated until it has run for 150 ms, five warm-up times and then thirty; the median is the number and
+/// its p95, p99 and spread are rows of their own under the same arm.
+fn time_pass(o: &Out, arm: &str, mut f: impl FnMut() -> Sum) -> (f64, Sum) {
     let mut last = Sum::default();
-    let mut runs: Vec<f64> = (0..5)
-        .map(|_| {
-            let (start, mut reps) = (Instant::now(), 0u32);
-            while start.elapsed().as_millis() < 150 || reps == 0 {
-                last = black_box(f());
-                reps += 1;
-            }
-            start.elapsed().as_secs_f64() / f64::from(reps)
-        })
-        .collect();
-    runs.sort_by(f64::total_cmp);
-    (runs[2], last)
+    let s = measure(|| {
+        let (start, mut reps) = (Instant::now(), 0u32);
+        while start.elapsed().as_millis() < 150 || reps == 0 {
+            last = black_box(f());
+            reps += 1;
+        }
+        start.elapsed().as_secs_f64() / f64::from(reps)
+    });
+    for (m, v) in s.metrics("pass_s").into_iter().skip(1) {
+        o.row("decode", arm, "", &m, Some(v), "seconds per pass of the decode arm; 5 warm-ups and 30 runs");
+    }
+    (s.median, last)
 }
 
 fn decode(entry: &str, dir: &Path, platform: &str) {
@@ -339,12 +341,12 @@ fn decode(entry: &str, dir: &Path, platform: &str) {
         }
         s
     };
-    let (t_soa, sum_soa) = time_pass(|| soa(&views));
+    let (t_soa, sum_soa) = time_pass(&o, "soa", || soa(&views));
 
     let records = records_of(&hot);
-    let (t_rec, sum_rec) = time_pass(|| decode_records(&records));
+    let (t_rec, sum_rec) = time_pass(&o, "record", || decode_records(&records));
     let aos = aos_of(&hot);
-    let (t_aos, sum_aos) = time_pass(|| aos.decode());
+    let (t_aos, sum_aos) = time_pass(&o, "aos", || aos.decode());
     let agree = sum_soa == sum_rec && sum_rec == sum_aos;
     let note = if agree {
         "the three layouts produce the same checksum".to_string()
@@ -399,7 +401,7 @@ fn decode(entry: &str, dir: &Path, platform: &str) {
         }
         s
     };
-    let (t_arena, sum_arena) = time_pass(|| arena(&sets));
+    let (t_arena, sum_arena) = time_pass(&o, "arena", || arena(&sets));
     // One record per spline: id, style, degree, point count, knot count, flag, then the arrays.
     let mut var = Vec::new();
     for (id, s) in &splines {
@@ -435,7 +437,7 @@ fn decode(entry: &str, dir: &Path, platform: &str) {
         }
         s
     };
-    let (t_var, sum_var) = time_pass(decode_var);
+    let (t_var, sum_var) = time_pass(&o, "variable", decode_var);
     assert_eq!(sum_arena, sum_var, "{entry}: the advanced layouts decode different numbers");
     report(
         "arena",
