@@ -2,6 +2,7 @@
 //! declares capability 21, and keeps refusing them (NEGOTIATE-90) in a file that does not.
 
 use pvec_components::{Band, PixelFormat, Placement, RASTER_CAPABILITY, TileCodec};
+use pvec_container::blocks::raster::{KIND_INDEX, KIND_TILES};
 use pvec_container::directory::parse_directory;
 use pvec_container::integrity::Integrity;
 use pvec_container::writer::{RawBlock, assemble};
@@ -42,14 +43,14 @@ fn a_file_that_declares_capability_21_reads_its_vector_half() {
     assert_eq!(opened.entities.len(), 1);
 }
 
-#[test]
-fn the_same_blocks_without_capability_21_are_refused() {
+/// The manifest and blocks of a raster file, to be changed and assembled again.
+fn parts() -> (Manifest, Vec<RawBlock>) {
     let base = with_raster();
     let len = base.len() as u64;
     let header = Header::parse(&base[..base.len().min(4096)], len).expect("a header");
     let (m0, m1) =
         (header.manifest_offset as usize, (header.manifest_offset + header.manifest_length) as usize);
-    let mut manifest = Manifest::parse(&base[m0..m1], &header, len).expect("a manifest");
+    let manifest = Manifest::parse(&base[m0..m1], &header, len).expect("a manifest");
     let d = manifest.directories[0];
     let entries = parse_directory(
         &base[d.offset as usize..(d.offset + d.length) as usize],
@@ -57,7 +58,7 @@ fn the_same_blocks_without_capability_21_are_refused() {
         len,
     )
     .expect("a directory");
-    let blocks: Vec<RawBlock> = entries
+    let blocks = entries
         .iter()
         .map(|e| RawBlock {
             kind: e.kind,
@@ -72,8 +73,27 @@ fn the_same_blocks_without_capability_21_are_refused() {
             stored: base[e.offset as usize..e.offset as usize + e.stored_length as usize].to_vec(),
         })
         .collect();
+    (manifest, blocks)
+}
+
+#[test]
+fn the_same_blocks_without_capability_21_are_refused() {
+    let (mut manifest, blocks) = parts();
     manifest.capabilities.retain(|c| c.id != RASTER_CAPABILITY);
     let stripped = assemble(manifest, &blocks, Integrity::Full).expect("the file assembles");
     let refused = read(&stripped).expect_err("kinds 9 and 10 without capability 21 are refused");
     assert_eq!(refused.rule, "NEGOTIATE-90", "{refused:?}");
+}
+
+#[test]
+fn a_raster_block_that_names_another_capability_is_refused_even_when_the_file_declares_21() {
+    for named in [0u16, 77] {
+        let (manifest, mut blocks) = parts();
+        for b in blocks.iter_mut().filter(|b| b.kind == KIND_INDEX || b.kind == KIND_TILES) {
+            b.capability = named;
+        }
+        let file = assemble(manifest, &blocks, Integrity::Full).expect("the file assembles");
+        let refused = read(&file).expect_err("a block of kind 9 or 10 naming another capability is refused");
+        assert_eq!(refused.rule, "NEGOTIATE-90", "capability {named}: {refused:?}");
+    }
 }
