@@ -424,7 +424,6 @@ impl Cache {
         }
     }
 
-    /// Drops the least recently used entry, whoever else holds the block. False when there is none.
     /// Lowers the budget and drops least recently used entries until the cache fits it. Returns the bytes
     /// that went back to the accountant, which leaves out an entry a caller still holds.
     fn shrink(&mut self, budget: u64) -> (u64, u64) {
@@ -443,6 +442,7 @@ impl Cache {
         (freed, evicted)
     }
 
+    /// Drops the least recently used entry, whoever else holds the block. False when there is none.
     fn evict_oldest(&mut self) -> bool {
         let Some(victim) = self.order.values().next().copied() else { return false };
         self.remove(victim);
@@ -920,12 +920,18 @@ impl<S: BlockSource> ContainerReader<S> {
         ContainerReader::open_with(source, config, acct)
     }
 
-    /// As [`ContainerReader::open`], counting against `accountant`, which may carry a host budget
-    /// ([`Accountant::with_host`]) and may be shared with other readers.
-    pub fn open_with(source: S, config: ReaderConfig, accountant: Accountant) -> Result<ContainerReader<S>, ReadError> {
+    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget
+    /// ([`Accountant::with_host`]) and may be shared with other readers. Its allocation and work budgets
+    /// must be those of `config.limits`, or the open is refused with the `LimitExceeded` that names the
+    /// budget (the accountant's value as `declared`, the configuration's as `ceiling`).
+    pub fn open_with(
+        source: S,
+        config: ReaderConfig,
+        acct: Accountant,
+    ) -> Result<ContainerReader<S>, ReadError> {
         config.limits.validate().map_err(ReadError::BadLimits)?;
+        acct.check_budgets(&config.limits)?;
         let counters = Counters::default();
-        let acct = accountant;
         let mut opening = Opening::new(BlockSource::len(&source), &open_options(&config), &acct)?;
         while let Some((offset, len)) = opening.request() {
             counters.requests.fetch_add(1, Ordering::Relaxed);
@@ -1203,11 +1209,11 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
     pub async fn open_with(
         source: S,
         config: ReaderConfig,
-        accountant: Accountant,
+        acct: Accountant,
     ) -> Result<AsyncContainerReader<S>, ReadError> {
         config.limits.validate().map_err(ReadError::BadLimits)?;
+        acct.check_budgets(&config.limits)?;
         let counters = Counters::default();
-        let acct = accountant;
         let mut opening = Opening::new(AsyncBlockSource::len(&source), &open_options(&config), &acct)?;
         while let Some((offset, len)) = opening.request() {
             counters.requests.fetch_add(1, Ordering::Relaxed);

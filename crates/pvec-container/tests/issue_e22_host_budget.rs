@@ -286,3 +286,18 @@ fn issue_337_reserve_as_against_concurrent_drops_never_passes_the_cap_and_ends_a
     assert!(host.peak() <= cap);
     assert_eq!((host.total(), acct.live()), (0, 0));
 }
+
+#[test]
+fn issue_337_an_accountant_whose_budgets_differ_from_the_configuration_is_refused_at_open() {
+    let (art, _) = fixture();
+    let acct = Accountant::new(&Limits::DEFAULT);
+    let config = ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() };
+    let e = ContainerReader::open_with(MemorySource::new(art.bytes), config, acct).err().expect("refused");
+    match e {
+        ReadError::Limit(l) => {
+            assert_eq!(l.limit, LimitKind::AllocationBudget);
+            assert_eq!((l.declared, l.ceiling), (Limits::DEFAULT.max_alloc_bytes, Limits::BROWSER.max_alloc_bytes));
+        }
+        other => panic!("{other:?}"),
+    }
+}
