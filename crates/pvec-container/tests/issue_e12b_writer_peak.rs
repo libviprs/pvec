@@ -9,10 +9,10 @@
 
 mod support;
 
+use pvec_container::Bounds;
 use pvec_container::blocks::advanced::SplineSpec;
 use pvec_container::spill_writer::SpillWriter;
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterOptions};
-use pvec_container::Bounds;
 use pvec_entity::EntityId;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -73,7 +73,8 @@ fn peaks(n: u32) -> (usize, usize) {
     std::fs::create_dir_all(&root).unwrap();
     let base = LIVE.load(Relaxed);
     PEAK.store(base, Relaxed);
-    let mut w = SpillWriter::with_options(config(&[], None), WriterOptions::default(), store(&root), 1 << 20).unwrap();
+    let mut w = SpillWriter::with_options(config(&[], None), WriterOptions::default(), store(&root), 1 << 20)
+        .unwrap();
     let knots = [0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0];
     for i in 0..n {
         let f = f64::from(i % 1000);
@@ -81,11 +82,23 @@ fn peaks(n: u32) -> (usize, usize) {
         let b = Bounds { min: [f, f], max: [f + 1.0, f + 2.0] };
         if i % 50 == 49 {
             let (x, y) = ([f, f + 1.0, f + 2.0, f + 3.0], [f, f + 2.0, f + 1.0, f + 2.0]);
-            let spec = SplineSpec { degree: 2, knots: &knots, x: &x, y: &y, weights: None, closed: false, periodic: false };
+            let spec = SplineSpec {
+                degree: 2,
+                knots: &knots,
+                x: &x,
+                y: &y,
+                weights: None,
+                closed: false,
+                periodic: false,
+            };
             w.push_spline(EntityMeta { id, style: 0, cell: 0, bounds: b }, spec).unwrap();
         } else {
-            w.push_line(EntityMeta { id, style: i % 7, cell: i / 32768 + 1, bounds: b }, [f, f], [f + 1.0, f + 2.0])
-                .unwrap();
+            w.push_line(
+                EntityMeta { id, style: i % 7, cell: i / 32768 + 1, bounds: b },
+                [f, f],
+                [f + 1.0, f + 2.0],
+            )
+            .unwrap();
         }
     }
     let push = PEAK.load(Relaxed) - base;
@@ -128,19 +141,37 @@ fn composites_are_chunked_as_the_in_memory_writer_chunks_them() {
             let mut mem = ContainerWriter::new(config(&[], None));
             mem.advanced_chunk_bytes(chunk_bytes);
             let mut spill =
-                SpillWriter::with_options(config(&[], None), WriterOptions::default(), store(&root), 1 << 10).unwrap();
+                SpillWriter::with_options(config(&[], None), WriterOptions::default(), store(&root), 1 << 10)
+                    .unwrap();
             spill.advanced_chunk_bytes(chunk_bytes);
             for i in &ids {
                 let f = f64::from(*i);
-                let meta = EntityMeta { id: id(*i), style: 0, cell: 0, bounds: Bounds { min: [f, f], max: [f + 1.0, f + 1.0] } };
+                let meta = EntityMeta {
+                    id: id(*i),
+                    style: 0,
+                    cell: 0,
+                    bounds: Bounds { min: [f, f], max: [f + 1.0, f + 1.0] },
+                };
                 if i % 10 == 9 {
                     // a composite of the two curves before it, and every other one of a composite too
-                    let names = if i % 20 == 19 { vec![id(i - 1), id(i - 2), id(i - 10)] } else { vec![id(i - 1), id(i - 2)] };
+                    let names = if i % 20 == 19 {
+                        vec![id(i - 1), id(i - 2), id(i - 10)]
+                    } else {
+                        vec![id(i - 1), id(i - 2)]
+                    };
                     mem.push_composite(meta, &names, None, false).unwrap();
                     spill.push_composite(meta, &names, None, false).unwrap();
                 } else {
                     let (x, y) = ([f, f + 1.0, f + 2.0, f + 3.0], [f, f + 2.0, f + 1.0, f + 2.0]);
-                    let spec = SplineSpec { degree: 2, knots: &knots, x: &x, y: &y, weights: None, closed: false, periodic: false };
+                    let spec = SplineSpec {
+                        degree: 2,
+                        knots: &knots,
+                        x: &x,
+                        y: &y,
+                        weights: None,
+                        closed: false,
+                        periodic: false,
+                    };
                     mem.push_spline(meta, spec).unwrap();
                     spill.push_spline(meta, spec).unwrap();
                 }
