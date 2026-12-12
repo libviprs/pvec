@@ -117,8 +117,8 @@ fn issue_333_one_coalesced_request_is_one_source_buffer_for_its_blocks() {
 }
 
 /// What the counters claim has to be what the allocator saw: one big allocation per counted buffer, and
-/// their bytes are the source copy, the decompressed vector when a codec ran, and the aligned words. A
-/// copy added on the way, that the counters do not know about, breaks this.
+/// their bytes are the source copy and the aligned words (the codec writes into them, so there is no
+/// decompressed vector since #336). A copy added on the way, that the counters do not know about, breaks this.
 #[test]
 fn issue_333_the_counters_match_the_allocations_the_allocator_saw() {
     for codec in [Codec::None, Codec::Lz4] {
@@ -133,10 +133,9 @@ fn issue_333_the_counters_match_the_allocations_the_allocator_saw() {
             let (d, after) = (since(r.stats(), before), counting_alloc::big());
             let seen = (after.0 - big.0, after.1 - big.1);
             let entry = &art.entries[id.0 as usize];
-            let words = (d.copied_decode as usize).div_ceil(8) * 8;
-            let packed = if entry.codec == Codec::None.id() { 0 } else { d.copied_decode as usize };
+            let words = (entry.uncompressed_length as usize).div_ceil(8) * 8;
             assert_eq!(seen.0 as u64, d.buffers, "{codec:?}: big allocations against buffers");
-            assert_eq!(seen.1, d.copied_source as usize + packed + words, "{codec:?}: bytes allocated");
+            assert_eq!(seen.1, d.copied_source as usize + words, "{codec:?}: bytes allocated");
         }
     }
 }
