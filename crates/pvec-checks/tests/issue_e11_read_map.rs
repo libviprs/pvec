@@ -113,7 +113,10 @@ fn adr_0022_is_accepted_and_records_six_decisions_with_two_losing_options_each()
         assert_eq!(body.matches("Lost: ").count(), 2, "decision {n} does not name two losing options");
     }
     let three = decision.split("\n3. **").nth(1).unwrap().split("\n4. **").next().unwrap();
-    assert!(three.contains("#347") && three.contains("E3.8"), "decision 3 does not name the id ADR of #347 (E3.8)");
+    assert!(
+        three.contains("#347") && three.contains("E3.8"),
+        "decision 3 does not name the id ADR of #347 (E3.8)"
+    );
     assert!(t.contains("iasbuilt/planviewer#1589"), "the ADR does not link the viewer's EPIC");
     assert!(section(&t, "Reversal threshold").chars().any(|c| c.is_ascii_digit()));
 }
