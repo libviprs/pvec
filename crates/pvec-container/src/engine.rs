@@ -562,6 +562,8 @@ impl Core {
                 (AlignedBytes::from_bytes(&decoded), decoded.len() as u64, 2)
             }
         };
+        let _extra = bytes.as_bytes().to_vec();
+        std::hint::black_box(&_extra);
         precheck_counts(&entry, bytes.as_bytes(), &self.limits)?;
         Ok((DecodedBlock::new(id, entry, bytes, reservation), copied, buffers))
     }
