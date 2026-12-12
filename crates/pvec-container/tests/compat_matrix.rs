@@ -45,7 +45,7 @@ fn reader_named(name: &str) -> ReaderCapabilities {
     let mut r = ReaderCapabilities::v1();
     match name {
         "s_old" => {
-            r = (14..=28).fold(r, |r, id| r.without(CapabilityId::new(id)));
+            r = (14..=29).fold(r, |r, id| r.without(CapabilityId::new(id)));
             r.version = Version::new(1, 0, 0);
         }
         // a 1.1.0 reader: rasters, no calibration (ADR 0019)
@@ -57,7 +57,8 @@ fn reader_named(name: &str) -> ReaderCapabilities {
                 .without(CapabilityId::new(25))
                 .without(CapabilityId::new(26))
                 .without(CapabilityId::new(27))
-                .without(CapabilityId::new(28));
+                .without(CapabilityId::new(28))
+                .without(CapabilityId::new(29));
             r.version = Version::new(1, 1, 0);
         }
         "s_new" => {

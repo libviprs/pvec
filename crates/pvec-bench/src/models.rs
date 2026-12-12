@@ -23,32 +23,44 @@ pub enum Model {
     HugeCoordinate,
     /// Mostly B-splines of degree 2 to 7, some rational (millimetres).
     SplineHeavy,
+    /// Dense hatch fields and text lines (strokes of glyphs) next to architectural geometry (millimetres).
+    HatchText,
+    /// The architectural mix under a raster scan (millimetres).
+    RasterMix,
+    /// One complex block placed thousands of times, already flattened (millimetres).
+    RepeatedBlocks,
+    /// The architectural mix at a size that is only ever written, never read whole (millimetres).
+    Synthetic,
+    /// The same drawing at two source revisions (millimetres).
+    TwoRevisions,
+    /// One drawing at three revisions, with a key per entity (millimetres).
+    RevisionChain,
     /// Near-degenerate arcs, repeated knots, 10^4-control-point splines, coincident points (millimetres).
     Pathological,
 }
 
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
-    fn unit(&mut self) -> f64 {
+    pub(crate) fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
     /// A value in `lo..hi`, rounded to three decimals.
-    fn between(&mut self, lo: f64, hi: f64) -> f64 {
+    pub(crate) fn between(&mut self, lo: f64, hi: f64) -> f64 {
         r3(lo + self.unit() * (hi - lo))
     }
-    fn below(&mut self, n: u64) -> u64 {
+    pub(crate) fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
     /// An index drawn with the given weights.
-    fn pick(&mut self, weights: &[u64]) -> usize {
+    pub(crate) fn pick(&mut self, weights: &[u64]) -> usize {
         let mut at = self.below(weights.iter().sum());
         for (i, w) in weights.iter().enumerate() {
             if at < *w {
@@ -60,19 +72,19 @@ impl Rng {
     }
 }
 
-fn r3(v: f64) -> f64 {
+pub(crate) fn r3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
 
-fn line(x0: f64, y0: f64, x1: f64, y1: f64) -> Shape {
+pub(crate) fn line(x0: f64, y0: f64, x1: f64, y1: f64) -> Shape {
     Shape::Line([r3(x0), r3(y0)], [r3(x1), r3(y1)])
 }
 
-fn circle(cx: f64, cy: f64, r: f64) -> Shape {
+pub(crate) fn circle(cx: f64, cy: f64, r: f64) -> Shape {
     Shape::Arc { centre: [r3(cx), r3(cy)], radius: r3(r), start_sweep: [0.0, TAU] }
 }
 
-fn arc(cx: f64, cy: f64, r: f64, start_deg: u64, sweep_deg: u64) -> Shape {
+pub(crate) fn arc(cx: f64, cy: f64, r: f64, start_deg: u64, sweep_deg: u64) -> Shape {
     Shape::Arc {
         centre: [r3(cx), r3(cy)],
         radius: r3(r),
@@ -80,7 +92,15 @@ fn arc(cx: f64, cy: f64, r: f64, start_deg: u64, sweep_deg: u64) -> Shape {
     }
 }
 
-fn ellipse(cx: f64, cy: f64, a: f64, b: f64, rot_deg: u64, start_deg: u64, sweep_deg: u64) -> Shape {
+pub(crate) fn ellipse(
+    cx: f64,
+    cy: f64,
+    a: f64,
+    b: f64,
+    rot_deg: u64,
+    start_deg: u64,
+    sweep_deg: u64,
+) -> Shape {
     let sweep = if sweep_deg == 360 { TAU } else { sweep_deg as f64 * DEG };
     Shape::Ellipse {
         centre: [r3(cx), r3(cy)],
@@ -91,7 +111,7 @@ fn ellipse(cx: f64, cy: f64, a: f64, b: f64, rot_deg: u64, start_deg: u64, sweep
 
 /// A clamped B-spline over `ncp_range.0` plus up to `ncp_range.1` control points that wander from `(x, y)` by up to `step` each, with uniform
 /// interior knots.
-fn spline(
+pub(crate) fn spline(
     rng: &mut Rng,
     degree: usize,
     ncp_range: (usize, u64),
@@ -118,13 +138,13 @@ fn spline(
 }
 
 /// A closed rectangle as a five-vertex polyline.
-fn rectangle(x: f64, y: f64, w: f64, h: f64) -> Shape {
+pub(crate) fn rectangle(x: f64, y: f64, w: f64, h: f64) -> Shape {
     let p = |a: f64, b: f64| [r3(a), r3(b)];
     Shape::Polyline(vec![p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h), p(x, y)])
 }
 
 /// A Manhattan route of `legs_range.0` plus up to `legs_range.1` legs from `(x, y)`, each up to `reach` long.
-fn route(rng: &mut Rng, x: f64, y: f64, legs_range: (u64, u64), reach: f64) -> Shape {
+pub(crate) fn route(rng: &mut Rng, x: f64, y: f64, legs_range: (u64, u64), reach: f64) -> Shape {
     let legs = legs_range.0 + rng.below(legs_range.1.max(1));
     let mut pts = vec![[r3(x), r3(y)]];
     let (mut px, mut py) = (x, y);
@@ -294,7 +314,47 @@ fn emit(model: Model, rng: &mut Rng, f: &Frame, room: usize, out: &mut Vec<Shape
                 360,
             )),
         },
-        Model::Pathological => unreachable!("the pathological class is not drawn room by room"),
+        Model::HatchText => match rng.pick(&[45, 40, 15]) {
+            // a hatch field: a boundary and 12 to 59 diagonal lines across it
+            0 => {
+                let (w, h) = (rng.between(1500.0, 5000.0), rng.between(1000.0, 3000.0));
+                out.push(rectangle(x, y, w, h));
+                let gap = rng.between(30.0, 80.0);
+                for k in 0..12 + rng.below(48) {
+                    let x0 = x + k as f64 * gap;
+                    out.push(line(x0, y, x0 + h, y + h));
+                }
+            }
+            // a line of text: 8 to 24 glyphs, each a few strokes (segments, bends, arcs, the odd dot) in a box
+            1 => {
+                let glyphs = 8 + rng.below(17);
+                let h = rng.between(120.0, 400.0);
+                let w = r3(h * 0.6);
+                for i in 0..glyphs {
+                    let gx = x + i as f64 * r3(h * 0.7);
+                    for _ in 0..2 + rng.below(3) {
+                        let (u, v, p, q) = (rng.unit(), rng.unit(), rng.unit(), rng.unit());
+                        match rng.pick(&[60, 20, 15, 5]) {
+                            0 => out.push(line(gx + u * w, y + v * h, gx + p * w, y + q * h)),
+                            1 => out.push(Shape::Polyline(vec![
+                                [r3(gx + u * w), r3(y)],
+                                [r3(gx + p * w), r3(y + v * h)],
+                                [r3(gx + q * w), r3(y + h)],
+                            ])),
+                            2 => out.push(arc(gx + w * 0.5, y + h * 0.5, w * 0.5, 90 * rng.below(4), 180)),
+                            _ => out.push(circle(gx + w * 0.5, y + h * 0.25, h * 0.12)),
+                        }
+                    }
+                }
+            }
+            _ => emit(Model::Architectural, rng, f, room, out),
+        },
+        Model::Pathological
+        | Model::RasterMix
+        | Model::RepeatedBlocks
+        | Model::Synthetic
+        | Model::TwoRevisions
+        | Model::RevisionChain => unreachable!("this model is not drawn room by room"),
     }
 }
 
@@ -391,12 +451,19 @@ fn pathological(n: usize, rng: &mut Rng) -> Vec<Shape> {
     out
 }
 
-/// The shapes of one generated entry: `n` of them, from `seed`.
-pub fn shapes(model: Model, n: usize, seed: u64) -> Vec<Shape> {
+/// The shapes of one generated entry, handed to `sink` one at a time in the order [`shapes`] lists them: `n` of
+/// them, from `seed`. Nothing is kept, so an entry of 10^8 shapes is drawn in constant memory.
+pub fn for_each_shape(model: Model, n: usize, seed: u64, sink: &mut dyn FnMut(Shape)) {
     let mut rng = Rng(seed);
     if model == Model::Pathological {
-        return pathological(n, &mut rng);
+        pathological(n, &mut rng).into_iter().for_each(sink);
+        return;
     }
+    let model = if matches!(model, Model::Synthetic | Model::RasterMix | Model::TwoRevisions) {
+        Model::Architectural
+    } else {
+        model
+    };
     let rooms = n.div_ceil(PER_ROOM);
     let nx = (1..).find(|k| k * k >= rooms).unwrap_or(1);
     let (side, origin) = match model {
@@ -404,19 +471,37 @@ pub fn shapes(model: Model, n: usize, seed: u64) -> Vec<Shape> {
         _ => (8000.0, [0.0, 0.0]),
     };
     let frame = Frame { nx, side, origin };
-    let mut out = Vec::with_capacity(n);
-    axes(model, &mut rng, &frame, rooms.div_ceil(nx), &mut out);
-    out.truncate(n / 10);
+    let mut batch = Vec::new();
+    axes(model, &mut rng, &frame, rooms.div_ceil(nx), &mut batch);
+    batch.truncate(n / 10);
+    // `produced` is what the list would hold before its last cut to `n`, `sent` what has gone to the sink
+    let (mut produced, mut sent) = (batch.len(), 0usize);
+    for s in batch.drain(..) {
+        sink(s);
+        sent += 1;
+    }
     let mut room = 0;
-    while out.len() < n {
+    while produced < n {
         for _ in 0..PER_ROOM {
-            if out.len() >= n {
+            if produced >= n {
                 break;
             }
-            emit(model, &mut rng, &frame, room, &mut out);
+            emit(model, &mut rng, &frame, room, &mut batch);
+            produced += batch.len();
+            for s in batch.drain(..) {
+                if sent < n {
+                    sink(s);
+                    sent += 1;
+                }
+            }
         }
         room += 1;
     }
-    out.truncate(n);
+}
+
+/// The shapes of one generated entry: `n` of them, from `seed`.
+pub fn shapes(model: Model, n: usize, seed: u64) -> Vec<Shape> {
+    let mut out = Vec::with_capacity(n);
+    for_each_shape(model, n, seed, &mut |s| out.push(s));
     out
 }
