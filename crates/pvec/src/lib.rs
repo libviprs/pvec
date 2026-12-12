@@ -28,6 +28,7 @@ pub mod unstable;
 pub use bounds::{Bounds2, CurveRef};
 pub use error::{IoFailure, PvecError};
 pub use eval::CurveEval;
+pub use hit::{curve_distance, curve_meets_box};
 pub use manifest::Manifest;
 pub use pick::{EntityIdBatch, Pick, PickIndex, PickTolerance, RectMode};
 pub use pvec_capabilities::CapabilityId;

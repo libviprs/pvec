@@ -153,7 +153,7 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29) names another capability, or none",
     ),
 ];
 
@@ -161,10 +161,11 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
 /// (ADR 0018, ADR 0019). A block of one of these kinds must name its owner in its directory entry (`NEGOTIATE-06`);
 /// a reader that implements the owner is handed the block, and one that does not skips it as a kind it does
 /// not know. `DIR-02` is untouched: a kind the format defines still names no capability.
-pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 3] = [
+pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 4] = [
     (9, "raster_index", CapabilityId::new(21)),
     (10, "raster_tiles", CapabilityId::new(21)),
     (11, "calibration", CapabilityId::new(22)),
+    (12, "source_revision", CapabilityId::new(29)),
 ];
 
 impl fmt::Display for Refusal {
@@ -648,8 +649,8 @@ skips a block from a descriptor alone, and never requests a byte of its payload:
 when it is set (`DIR-04`);\n\
 * a block with a codec the reader does not know is skipped on the same terms (`DIR-05`);\n\
 * a block whose capability the reader skipped is skipped with it;\n\
-* a block of a kind a capability owns (kinds 9 and 10, which belong to capability 21, and kind 11, which belongs to \
-capability 22; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
+* a block of a kind a capability owns (kinds 9 and 10, which belong to capability 21, kind 11, which belongs to \
+capability 22, and kind 12, which belongs to capability 29; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
 know, naming the capability from its entry, when it does not. It must name its owner and no other capability \
 (`NEGOTIATE-06`).\n\n\
 A skipped block is not fetched, not checksummed, not decompressed, not parsed and not counted in a read plan, and \

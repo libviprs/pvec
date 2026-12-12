@@ -10,22 +10,47 @@ use crate::{Bounds2, CapabilityId, Curve, EntityId, PvecError, PvecReader, PvecW
 use pvec_capabilities::{Registry, Version};
 use pvec_components::{RASTER_CAPABILITY, encode_rasters};
 use pvec_container::Bounds;
+use pvec_container::compress::CodecPolicy;
+use pvec_container::integrity::Integrity;
 use pvec_container::source::MemorySource;
 use pvec_container::spill::{ExternalSorter, SpillError};
 use pvec_container::spill_writer::{ByteSink, FinishError, HotRecord, IdSummary, SpillWriter};
-use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
+use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig, WriterOptions};
 use pvec_stream::{
     DirectoryBuilder, DirectoryError, EntityBox, Tier0Builder, Tier0Error, Tier0Outcome, Tier0Params,
     build_directory, entity_key, tier0_blocks, tier0_outcome,
 };
 use std::collections::HashMap;
 
-pub use crate::hit::{curve_distance, curve_meets_box};
+/// Moved to the crate root, where it needs no feature. This path stays for one release and is removed in 0.3.0.
+///
+/// A `#[deprecated]` on a `pub use` is ignored by the compiler, so the old path is a function that forwards to the
+/// new one, and using it warns:
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// use pvec::unstable::curve_distance;
+/// ```
+#[deprecated(since = "0.2.0", note = "use `pvec::curve_distance`, which needs no feature; removed in 0.3.0")]
+pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64> {
+    crate::hit::curve_distance(curve, x, y)
+}
+
+/// Moved to the crate root, where it needs no feature. This path stays for one release and is removed in 0.3.0.
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// use pvec::unstable::curve_meets_box;
+/// ```
+#[deprecated(since = "0.2.0", note = "use `pvec::curve_meets_box`, which needs no feature; removed in 0.3.0")]
+pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
+    crate::hit::curve_meets_box(curve, min, max)
+}
 pub use crate::reader::LoadedEntity;
 pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use pvec_components::{
     Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance,
-    ScaleClaim,
+    ScaleClaim, SourceRevision,
 };
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::limits::Limits;
@@ -46,6 +71,7 @@ pub(crate) enum Op {
     Components(crate::components::Stream),
     Raster(RasterId, Vec<TileIn>),
     Calibration(Box<Calibration>),
+    SourceRevision(SourceRevision),
 }
 
 /// What an indexed writer remembers.
@@ -75,7 +101,7 @@ impl Indexing {
             .iter()
             .filter_map(|op| match op {
                 Op::Curve(id, _) | Op::Composite { id, .. } => Some(id.index() + 1),
-                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => None,
+                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => None,
             })
             .max()
             .unwrap_or(0);
@@ -87,7 +113,7 @@ impl Indexing {
                 // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
                 // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
                 Op::Composite { id, .. } => plan.add_exact(*id),
-                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) => Ok(()),
+                Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => Ok(()),
             }
             .map_err(|e| write_error(e.rule()))?;
         }
@@ -142,6 +168,7 @@ impl Indexing {
                 Op::Components(stream) => w.push_stream(stream),
                 Op::Raster(id, tiles) => w.push_raster_tiles(id, tiles),
                 Op::Calibration(c) => w.calibration(&c),
+                Op::SourceRevision(r) => w.source_revision(&r),
             }
             .map_err(refused)?;
         }
@@ -172,6 +199,52 @@ impl PvecWriter {
         let mut writer = PvecWriter::new(manifest)?;
         writer.index = Some(Indexing { config, capacity: cell_capacity, tier0_max_error, log: Vec::new() });
         Ok(writer)
+    }
+}
+
+impl PvecWriter {
+    /// [`PvecWriter::new_indexed`] over a spill (see [`PvecWriter::with_spill`]) for a producer that cannot give the
+    /// drawing's bounds before the first push. `manifest.bounds` is ignored: the writer tracks the union of what is
+    /// pushed, and the sealed manifest carries it. The spill holds the records as they arrive, and `finish_to` reads
+    /// it once more to key each entity by its centre on the grid over the finished box and sort it into runs, so the
+    /// budget and the fan-in of the merge are what they are for any spilled writer.
+    ///
+    /// For the same entities in the same order the artifact is the one `new_indexed` gives with the true bounds,
+    /// byte for byte, whatever the budget. Ask [`PvecWriter::accepts`] before a push to know that a curve will not
+    /// be refused, and give ids only to the curves that pass: ids stay dense and nothing needs a second pass.
+    pub fn new_streaming(
+        manifest: crate::Manifest,
+        cell_capacity: u32,
+        tier0_max_error: Option<f64>,
+        root: &std::path::Path,
+        budget: u64,
+    ) -> Result<PvecWriter, PvecError> {
+        let mut writer = PvecWriter::new_indexed(manifest, cell_capacity, tier0_max_error)?;
+        writer.config.bounds = None;
+        writer.with_spill(root, budget)
+    }
+
+    /// Whether [`PvecWriter::push`] would take `curve`, and the seal would not refuse it for a rule of the curve,
+    /// without touching the writer: the same rules, in the order they fire (the push's own, then the Tier 0 bound
+    /// when the writer has one, then the rules of the block the curve is stored in), as an error with the rule that
+    /// refuses it. The answer is a function of the curve and the writer's Tier 0 bound, and does not depend on the
+    /// id the curve would get or on anything already pushed. What it cannot say is what needs the whole file: ids
+    /// used twice or with a gap under a Tier 0 bound, the entity count and the ceilings of a block, which still
+    /// fail at the seal with nothing published. It builds the block of one entity in a writer with no codec and no
+    /// checksum or digest and drops it: the rules of the curve fire where the block is built, before the codec and
+    /// the integrity records, and a block of one entity is far under every ceiling a codec could change, so the
+    /// answer is the same and the cost is the block build alone. A composite is not a curve here: it is refused, as it is by
+    /// [`PvecWriter::push`].
+    pub fn accepts(&self, curve: &Curve) -> Result<(), PvecError> {
+        let first = EntityId::new(0).map_err(|_| write_error("WRT-07"))?;
+        let options = WriterOptions { integrity: Integrity::None, codecs: CodecPolicy::NONE };
+        let mut lone =
+            ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
+        lone.push_curve(first, 0, 0, curve).map_err(refused)?;
+        if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
+            tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;
+        }
+        lone.finish().map(drop).map_err(refused)
     }
 }
 
@@ -478,6 +551,10 @@ impl Spill {
     pub(crate) fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
         self.writer.calibration(calibration).map_err(finish_error)
     }
+
+    pub(crate) fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
+        self.writer.source_revision(revision).map_err(finish_error)
+    }
 }
 
 impl PvecWriter {
@@ -690,6 +767,21 @@ pub enum EffectiveScale {
 }
 
 impl PvecWriter {
+    /// Sets the source revision of the file (capability 29, issue 346): what it was compiled from, written as one
+    /// small block before the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
+    /// not at `finish`.
+    pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
+        pvec_components::encode_source_revision(revision).map_err(|e| write_error(e.rule()))?;
+        self.touched = true;
+        if let Some(spill) = &mut self.spill {
+            return spill.source_revision(revision);
+        }
+        if let Some(index) = &mut self.index {
+            index.log.push(Op::SourceRevision(revision.clone()));
+        }
+        self.inner.source_revision(revision).map_err(refused)
+    }
+
     /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written as the
     /// last block. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
@@ -705,7 +797,54 @@ impl PvecWriter {
     }
 }
 
+/// What a host keys a document by, read together at open (grouping: these seven are asked for at once, and
+/// `block_checksum` is the key of a block a host caches by content). Everything in it was in the file already, none of
+/// it is computed from the geometry.
+///
+/// XXH3 is not a security hash: `block_checksum` is for catching rot in a cache, and trust comes from
+/// `artifact_digest`, which covers the checksum table.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ArtifactDescriptor {
+    /// The SHA-256 over the header, the directory and the block checksums, when the file is sealed.
+    pub artifact_digest: Option<[u8; 32]>,
+    /// What the artifact was compiled from, when the file carries a record and this reader reads capability 29.
+    pub source: Option<SourceRevision>,
+    /// The container version of the file's header, major, minor and 0.
+    pub format: (u16, u16, u16),
+    /// The capabilities the file declares, in id order.
+    pub capabilities: Vec<CapabilityId>,
+    /// The declared capabilities this reader stepped over, in id order.
+    pub skipped: Vec<CapabilityId>,
+    /// Metres in one source unit (the manifest's unit, never the calibration's).
+    pub metres_per_unit: f64,
+    /// Whether the file carries a calibration this reader read.
+    pub calibrated: bool,
+}
+
 impl PvecReader {
+    /// The descriptor of the file. A source revision record the rules refuse (`SRC-NN` or `LIMIT-19`) is an error
+    /// with its rule, as a refused calibration is for `calibration`; the geometry does not depend on it.
+    pub fn descriptor(&self) -> Result<ArtifactDescriptor, PvecError> {
+        let header = self.inner.header();
+        Ok(ArtifactDescriptor {
+            artifact_digest: self.inner.manifest().artifact_digest,
+            source: self.inner.source_revision().map_err(|e| PvecError::Read { rule: e.rule() })?,
+            format: (header.major, header.minor, 0),
+            capabilities: self.manifest().capabilities.clone(),
+            skipped: self.skipped_effects().into_iter().map(|(id, _)| id).collect(),
+            metres_per_unit: self.manifest().metres_per_unit,
+            calibrated: matches!(self.inner.calibration(), Ok(Some(_))),
+        })
+    }
+
+    /// The stored checksum (XXH3-64) of block `block`, for a host that caches blocks by content. `None` when the file
+    /// has no checksum table or no such block. Each call is one eight byte range request, counted in the reader's
+    /// request statistics.
+    pub fn block_checksum(&self, block: u32) -> Option<u64> {
+        self.inner.block_checksum(block)
+    }
+
     /// The calibration of the file: `None` when it has none, or when this reader was configured without
     /// capability 22 (the open reports `Effect::Uncalibrated` then). A refused calibration is an error with its
     /// `CAL-NN` or `LIMIT-17` rule; the geometry does not depend on it.

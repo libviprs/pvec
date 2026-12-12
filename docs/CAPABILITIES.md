@@ -36,6 +36,7 @@ The STEP and GIS columns are what the semantic profile declares for each capabil
 | 26 | `clip` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | clip regions as rings of entities with a rule and a parent, and the paint items each applies to; embeds no curve; see ADR 0021 |
 | 27 | `background_fill` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | hatch records painted as the background the viewer shows behind the drawing, the record's own colour staying as the fallback; embeds no curve; see issue 324 |
 | 28 | `entity_link` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324 |
+| 29 | `source_revision` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | what the artifact was compiled from, as the digest and length of the source, the digest of the conversion parameters and a display label, in one block of kind 12 read at open; embeds no curve; see issue 346 |
 
 ## Retired ids
 
