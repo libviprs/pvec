@@ -1,6 +1,7 @@
 //! Independent component streams (issue P3.7): layer, line style, text, hatch, source provenance and
 //! reserved space for future DWG semantics, and since issue 217 the raster placement stream (ADR 0018). Since
-//! issue 266 it also parses the calibration block of capability 22 (ADR 0019), a read-at-open payload like them.
+//! issue 266 it also parses the calibration block of capability 22 (ADR 0019), a read-at-open payload like them,
+//! and since issue 346 the source revision record of capability 29.
 //!
 //! Style, text and hatch evolve on a different schedule from the geometry mathematics, so they live
 //! outside the geometry oracle. Each stream has its own registry capability id and semantic version
@@ -23,6 +24,7 @@ mod paint;
 mod payloads;
 mod raster;
 mod semantic;
+mod source_revision;
 
 pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS};
 pub use calibration::{
@@ -59,4 +61,8 @@ pub use raster::{
 pub use semantic::{
     ElementClass, ElementEntry, EntityGeometry, MAX_HOLES, Origin, RegionError, RegionKind, RegionRecord,
     SemanticClassStream, SemanticRead, SourceTag,
+};
+pub use source_revision::{
+    MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND,
+    SourceRevision, SourceRevisionError, decode_source_revision, encode_source_revision,
 };

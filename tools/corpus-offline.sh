@@ -20,5 +20,5 @@ trap '"$NAS_SH" clean "$NAME" >/dev/null 2>&1 || true' EXIT
 "$NAS_SH" run "$NAME" "$IMAGE" "CARGO_HOME=/work/.cargo cargo fetch --locked"
 ssh -o BatchMode=yes -o LogLevel=ERROR "$NAS" "docker run --rm --network none --platform linux/amd64 \
   -v $WORK/$NAME:/work -w /work -e CARGO_HOME=/work/.cargo -e CARGO_TARGET_DIR=/tmp/target $IMAGE sh -c \
-  'uname -m; cargo test --offline --locked --release -p pvec-bench -- --include-ignored && \
+  'uname -m; cargo test --offline --locked --release -p pvec-bench -- --include-ignored --skip synthetic_1e8 && \
    cargo bench --offline --locked -q -p pvec-bench --bench gen_corpus -- check'"

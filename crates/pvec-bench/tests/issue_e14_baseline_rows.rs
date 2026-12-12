@@ -16,6 +16,7 @@ fn csv(name: &str) -> String {
 }
 
 #[test]
+#[ignore = "needs the #334 baseline CSVs from the MERCURY job pvec-e14-baseline; remove this when they are committed"]
 fn every_report_row_has_the_pin_columns_filled_in() {
     for name in REPORTS {
         let text = csv(name);
@@ -23,7 +24,9 @@ fn every_report_row_has_the_pin_columns_filled_in() {
         let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
         let at: Vec<usize> = PIN_COLUMNS
             .iter()
-            .map(|c| header.iter().position(|h| h == c).unwrap_or_else(|| panic!("{name}.csv has no {c} column")))
+            .map(|c| {
+                header.iter().position(|h| h == c).unwrap_or_else(|| panic!("{name}.csv has no {c} column"))
+            })
             .collect();
         for (n, line) in lines.enumerate() {
             let f: Vec<&str> = line.split(',').collect();
@@ -36,6 +39,7 @@ fn every_report_row_has_the_pin_columns_filled_in() {
 }
 
 #[test]
+#[ignore = "needs the #334 baseline CSVs from the MERCURY job pvec-e14-baseline; remove this when they are committed"]
 fn the_progressive_reports_have_the_three_link_arms() {
     for name in ["progressive", "raster"] {
         let text = csv(name);
@@ -51,6 +55,7 @@ fn the_progressive_reports_have_the_three_link_arms() {
 }
 
 #[test]
+#[ignore = "needs the #334 baseline CSVs from the MERCURY job pvec-e14-baseline; remove this when they are committed"]
 fn the_progressive_report_has_p99_spread_and_warm_rows() {
     let text = csv("progressive");
     assert!(text.lines().skip(1).any(|l| l.contains(",directory_s_p99,")), "no p99 rows");

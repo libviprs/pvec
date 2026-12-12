@@ -853,3 +853,43 @@ tess,synthetic,linux-aarch64,nurbs,identity,1,achieved_error_px,0.92318108622859
 tess,synthetic,linux-aarch64,all,identity,,simd_variance,,perf is not available in the container and pvec-geometry has no SIMD kernel; so there is no scalar against SIMD pair to measure
 summary,architectural-1e5,linux-aarch64,mix,identity,,weighted_point_at_ns,6.804425945613541,per-type cost weighted by the entry's capability counts; 100.0% of the entities mapped
 summary,architectural-1e5,linux-aarch64,mix,identity,0.5,weighted_ns_per_tess,1835.8962589062498,at 0.5 px; same weights
+tess,synthetic,linux-aarch64,line,identity,0.1,facade_allocs_per_tess,5,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,0.25,facade_allocs_per_tess,5,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,0.5,facade_allocs_per_tess,5,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,1,facade_allocs_per_tess,5,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.1,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.25,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.5,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,1,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.1,facade_allocs_per_tess,526,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.25,facade_allocs_per_tess,268,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.5,facade_allocs_per_tess,268,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,1,facade_allocs_per_tess,139,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,facade_allocs_per_tess,526,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,facade_allocs_per_tess,309,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,facade_allocs_per_tess,227,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,1,facade_allocs_per_tess,163,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,facade_allocs_per_tess,268,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,facade_allocs_per_tess,139,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,facade_allocs_per_tess,139,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,1,facade_allocs_per_tess,74,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.1,facade_allocs_per_tess,394,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.25,facade_allocs_per_tess,249,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.5,facade_allocs_per_tess,201,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,1,facade_allocs_per_tess,128,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.1,facade_allocs_per_tess,268,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.25,facade_allocs_per_tess,139,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.5,facade_allocs_per_tess,139,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,1,facade_allocs_per_tess,74,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,facade_allocs_per_tess,2065,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,facade_allocs_per_tess,1393,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,facade_allocs_per_tess,976,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,1,facade_allocs_per_tess,688,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,facade_allocs_per_tess,3135,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,facade_allocs_per_tess,2014,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,facade_allocs_per_tess,1397,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,1,facade_allocs_per_tess,977,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,facade_allocs_per_tess,1828,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,facade_allocs_per_tess,1284,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,facade_allocs_per_tess,835,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,1,facade_allocs_per_tess,651,allocation calls of the facade's Tessellate::tessellate; the most any one instance made

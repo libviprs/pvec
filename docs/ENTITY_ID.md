@@ -18,10 +18,15 @@ else, and this page is the rule for what it does and does not promise. The imple
 An id is stable within a given artifact: every block, index entry, component stream and picking
 result in that artifact means the same entity by the same id, for the life of the file.
 
-An id is not stable across regenerations from a changed source. The same input and corpus revision
+An `EntityId` is not stable across regenerations from a changed source. The same input and corpus revision
 gives identical ids, because the generation (P2.4) is deterministic, but reordering the input changes the
-ids, and so does adding or removing an entity before the point of change. I am not promising cross
-artifact identity of any kind, and nothing should be built that assumes it.
+ids, and so does adding or removing an entity before the point of change.
+
+What does survive a recompile is the stable id of capability 30 (issue 347, ADR 0023, `docs/IDENTITY.md`), a second
+u64 beside the `EntityId`. It makes three promises: the same source, parameters and previous id map give the same
+bytes, ids included; a new revision keeps the id of every entity whose key is still there, and marks an edited one as
+changed; and a retired id is never handed out again in its lineage. An artifact with no identity section promises
+nothing across artifacts, as before, and nothing should be built that assumes it.
 
 ## Preview and exact
 
