@@ -44,7 +44,8 @@ fn median_ms(mut f: impl FnMut()) -> f64 {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let (platform, host) = (a.get(1).map_or("unknown", String::as_str), a.get(2).map_or("unknown", String::as_str));
+    let (platform, host) =
+        (a.get(1).map_or("unknown", String::as_str), a.get(2).map_or("unknown", String::as_str));
     println!("curve,platform,host,controls,vertices,tessellate_ms,tessellate_into_ms,into_over_tessellate");
     let ctx = TessellationContext {
         source_to_map: Transform2::IDENTITY,
@@ -55,7 +56,8 @@ fn main() {
         max_world_error: f64::INFINITY,
         max_segments: 1 << 20,
     };
-    for (name, degree, rational) in [("cubic", 3, false), ("degree7", 7, false), ("rational-cubic", 3, true)] {
+    for (name, degree, rational) in [("cubic", 3, false), ("degree7", 7, false), ("rational-cubic", 3, true)]
+    {
         let curve = spline(10_000, degree, rational);
         let vertices = curve.tessellate(&ctx).unwrap().vertices.len();
         let fresh = median_ms(|| {
@@ -69,3 +71,5 @@ fn main() {
         println!("{name},{platform},{host},10000,{vertices},{fresh:.4},{kept:.4},{:.3}", kept / fresh);
     }
 }
+
+[exited with code 0]
