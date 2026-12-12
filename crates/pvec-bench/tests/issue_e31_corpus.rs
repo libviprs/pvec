@@ -109,6 +109,7 @@ fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
             .collect()
     };
     assert!(!kept.is_empty(), "{name}: nothing kept");
+    eprintln!("{name}: {} of {} curves pass accepts", kept.len(), curves.len());
     let mut reference = PvecWriter::new_indexed(
         Manifest { bounds: true_bounds(&m, &kept), ..manifest(wrong()) },
         CELL_CAPACITY,
@@ -119,6 +120,7 @@ fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
         reference.push(id(i as u32), c).unwrap();
     }
     let expect = reference.finish().unwrap();
+    eprintln!("{name}: the new_indexed reference is built, {} bytes", expect.len());
     for budget in budgets {
         let mut w = writer(*budget);
         for (i, c) in kept.iter().enumerate() {
@@ -126,6 +128,7 @@ fn check(name: &str, artifact: &[u8], budgets: &[u64]) -> usize {
         }
         let mut out = Vec::new();
         w.finish_to(&mut out).unwrap();
+        eprintln!("{name}: budget {budget} streamed, {} bytes", out.len());
         assert!(out == expect, "{name}: budget {budget}: differs from new_indexed with the true bounds");
         assert_eq!(entries(&tmp), 0, "{name}: spill left behind");
     }
