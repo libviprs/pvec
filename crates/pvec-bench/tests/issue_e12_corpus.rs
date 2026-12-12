@@ -118,6 +118,25 @@ fn two_revisions_share_ninety_percent_of_their_entities() {
 }
 
 #[test]
+fn the_writer_only_stream_is_one_artifact_whatever_its_size() {
+    use pvec_bench::{Spec, write_streamed};
+    let big = Spec::named("synthetic-1e8").expect("the entry");
+    assert!(big.writer_only() && big.on_demand);
+    let spec = Spec { entities: 200_000, ..*big };
+    let scratch = std::env::temp_dir().join(format!("pvec-e12-{}", std::process::id()));
+    fs::create_dir_all(&scratch).expect("scratch");
+    let out = scratch.join("small.pvec");
+    let written = write_streamed(&spec, &scratch, Some(&out)).unwrap_or_else(|why| panic!("{why}"));
+    let bytes = fs::read(&out).expect("the tee");
+    assert_eq!(bytes.len() as u64, written.bytes);
+    assert_eq!(hex_digest(&bytes), written.sha256, "the sink hashes what it wrote");
+    assert_eq!(counts(&bytes).expect("reads back").values().sum::<u64>(), 200_000);
+    let again = write_streamed(&spec, &scratch, None).unwrap_or_else(|why| panic!("{why}"));
+    assert_eq!(again.sha256, written.sha256, "same seed, same bytes");
+    fs::remove_dir_all(&scratch).expect("scratch removed");
+}
+
+#[test]
 fn the_revision_chain_edits_erases_adds_and_draws_again_with_a_key_per_entity() {
     let r = revisions("revision-chain");
     assert_eq!(r.len(), 3);

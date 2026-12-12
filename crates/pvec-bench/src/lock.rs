@@ -1,7 +1,8 @@
 //! The lock file and the viewport CSV, rendered from the generator so that nothing in them is typed by hand.
 
-use crate::shape::{Shape, artifact, summarise};
-use crate::{CLASSES, GENERATOR, VIEWPORTS, bounds, counts, known_truth, viewports};
+use crate::models::Model;
+use crate::shape::{Shape, artifact};
+use crate::{CLASSES, GENERATOR, Spec, VIEWPORTS, bounds, counts, known_truth, viewports};
 use pvec_corpus::sha256::hex_digest;
 use pvec_corpus::{Bundle, FixtureRegistry};
 use pvec_testkit::reference::read;
@@ -57,6 +58,8 @@ struct Row {
     evidence: Option<&'static str>,
     on_demand: bool,
     generation: String,
+    /// Extra members of the entry, already rendered as JSON lines (instances, revisions, rasters, writer_only).
+    extra: String,
 }
 
 /// The lock file and the viewport CSV. `measured` is the text of `measured.csv`, which supplies the digest,
@@ -87,10 +90,11 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
             evidence: Some(class),
             on_demand: false,
             generation: String::new(),
+            extra: String::new(),
         });
     }
     for spec in &crate::SPECS {
-        let (shape_counts, b) = summarise(&spec.shapes());
+        let (shape_counts, b) = spec.summary();
         let counts: BTreeMap<String, u64> =
             shape_counts.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
         let (bytes, sha256, generation) = if spec.on_demand {
@@ -102,9 +106,15 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
             let items: Vec<String> = runs
                 .iter()
                 .map(|r| {
+                    // a digest-only run reads no clock and no resident set: those two are left out, not zero
+                    let cost = if r.millis == 0 {
+                        String::new()
+                    } else {
+                        format!("\"millis\": {}, \"peak_rss_kib\": {}, ", r.millis, r.peak_rss_kib)
+                    };
                     format!(
-                        "{{\"platform\": \"{}\", \"host\": \"{}\", \"millis\": {}, \"peak_rss_kib\": {}, \"sha256\": \"{}\"}}",
-                        r.platform, r.host, r.millis, r.peak_rss_kib, r.sha256
+                        "{{\"platform\": \"{}\", \"host\": \"{}\", {cost}\"sha256\": \"{}\"}}",
+                        r.platform, r.host, r.sha256
                     )
                 })
                 .collect();
@@ -113,6 +123,7 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
             let bytes = spec.artifact()?;
             (bytes.len() as u64, hex_digest(&bytes), String::new())
         };
+        let extra = extra_members(spec)?;
         rows.push(Row {
             name: spec.name.to_string(),
             class: spec.class,
@@ -127,6 +138,7 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
             evidence: None,
             on_demand: spec.on_demand,
             generation,
+            extra,
         });
     }
     let mut j = String::new();
@@ -174,6 +186,7 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
         };
         let _ =
             writeln!(j, "      \"licence\": \"{licence}\",\n      \"redistribution\": \"{redistribution}\",");
+        j.push_str(&r.extra);
         if r.on_demand {
             let _ = writeln!(
                 j,
@@ -235,4 +248,63 @@ pub fn render(measured: &str) -> Result<(String, String), String> {
         }
     }
     Ok((j, csv))
+}
+
+/// The members of an entry's row that only some entries have, rendered one per line.
+fn extra_members(spec: &Spec) -> Result<String, String> {
+    let mut x = String::new();
+    if spec.writer_only() {
+        x.push_str("      \"writer_only\": true,\n");
+    }
+    if let Some(b) = spec.blocks() {
+        let mut bits = String::new();
+        for t in &b.placements {
+            for v in t.matrix() {
+                let _ = write!(bits, "{:016x}", v.to_bits());
+            }
+        }
+        let _ = writeln!(
+            x,
+            "      \"instances\": {{\"prototype_entities\": {}, \"placements\": {}, \"placements_sha256\": \"{}\"}},",
+            b.prototype.len(),
+            b.placements.len(),
+            hex_digest(bits.as_bytes())
+        );
+    }
+    if spec.model == Model::RasterMix {
+        let tiles = crate::raster_bench::scan_tiles().len();
+        let _ = writeln!(
+            x,
+            "      \"rasters\": {{\"placements\": 1, \"tiles\": {tiles}, \"scan\": \"{}x{}/{}\"}},",
+            crate::raster_bench::SCAN.width,
+            crate::raster_bench::SCAN.height,
+            crate::raster_bench::SCAN.tile_edge
+        );
+    }
+    if let Some(revisions) = spec.revisions() {
+                let mut items = Vec::new();
+        for (i, r) in revisions.iter().enumerate() {
+            let bytes = spec.revision_artifact(i, r, Default::default())?;
+            let mut key_bits = Vec::with_capacity(r.keys.len() * 8);
+            r.keys.iter().for_each(|k| key_bits.extend_from_slice(&k.to_le_bytes()));
+            items.push(format!(
+                "        {{\"label\": \"r{}\", \"entities\": {}, \"bytes\": {}, \"sha256\": \"{}\", \"sources\": {}, \"keys\": {}, \"keys_sha256\": \"{}\", \"shared_with_previous\": {}, \"edited\": {}, \"erased\": {}, \"added\": {}, \"redrawn\": {}, \"parts_changed\": {}}}",
+                i + 1,
+                r.shapes.len(),
+                bytes.len(),
+                hex_digest(&bytes),
+                r.sources,
+                r.keys.len(),
+                hex_digest(&key_bits),
+                if i == 0 { 0 } else { crate::e12::shared(&revisions[i - 1], r) },
+                r.edited,
+                r.erased,
+                r.added,
+                r.redrawn,
+                r.parts_changed
+            ));
+        }
+        let _ = writeln!(x, "      \"revisions\": [\n{}\n      ],", items.join(",\n"));
+    }
+    Ok(x)
 }

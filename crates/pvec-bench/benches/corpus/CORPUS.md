@@ -10,7 +10,7 @@ writer's block order, and it stays frozen because docs/bench/LAYOUT.md, GEOMETRY
 and cite it (`issue_62_layout` and `issue_63_geometry` check that). `corpus.post159.lock.json` (sha256 `586014c9...26b3`) is the
 current corpus, the one `issue_60_corpus` checks: same entries, sizes and viewports, new digests for the nine generated entries
 other than `architectural-1e3` (the 10^7 one is now `1ae62767...0541` on both platforms, per `measured.csv`). `write` produces
-the current one, so I renamed its output. The 10^7 table below is the old lock's measurement...
+the current one, so I renamed its output, and `check` reads it too. pvec#332 regenerated it on purpose with seven more entries (44 now, sha256 `a7419a39...549c`); `corpus.lock.json` is untouched. The 10^7 table below is the old lock's measurement...
 
 ## What is pinned
 
@@ -20,7 +20,7 @@ the current one, so I renamed its output. The 10^7 table below is the old lock's
 | tag and commit | `corpus-r0-open`, `1df9d1b3e75047fa3978ebd809d0128cdfb28a68` |
 | bundle sha256 | `b0e3377be9581fac4c0e172982bdeb3319f93c95383428823097ef82918c3eeb` (the vendored `tests/corpus/r0-open.tar`, see `docs/CORPUS.md`) |
 | generator | `pvec-bench-corpus/1` (change it when a model changes, so a stale lock cannot match) |
-| entries | 38 in `corpus.post159.lock.json` (28 known-truth, 10 generated), 10 exclusions; the frozen `corpus.lock.json` keeps its 32 (22 known-truth) |
+| entries | 44 in `corpus.post159.lock.json` (28 known-truth, 16 generated), 10 exclusions; the frozen `corpus.lock.json` keeps its 32 (22 known-truth) |
 
 Nothing in the corpus is stored as a `.pvec`. An entry is either one of the `r0-open` fixtures run through the P2.4 canonical
 generator, or a synthetic drawing from a model and a seed, and `pvec_bench::build(name)` rebuilds any of them from the
@@ -100,10 +100,55 @@ groups are one B-spline of degree 2 to 7 over 4 to 30 control points, 15% of tho
 10^6 that is 510,449 B-splines and 89,995 rational ones, 149,913 lines, 100,006 polylines, 99,722 trimmed curves and 49,915
 ellipses. This is the class that stresses the advanced-geometry arenas.
 
+### hatch-text
+
+`hatch-text-1e5`: 100,000 entities, seed `0x7e05`, 1,479,896 bytes. Dense hatch and text streams with a little geometry beside them. 45% of the
+drawing groups are a hatch field (a boundary and 12 to 59 diagonal lines), 40% a line of text (8 to 24 glyphs of two to four strokes each:
+segments, bends, arcs, the odd dot) and 15% an architectural group. 77.0% line, 12.1% polyline, 8.1% trimmed curve, 2.8% circle.
+There is no text primitive in a curve-only artifact, so text is its stroked outlines, which is what a viewer is handed.
+
+### raster-mix
+
+`raster-mix`: 100,000 entities, seed `0xa5a5`, 10,396,472 bytes. An architectural drawing (the model of `architectural-1e5`, another seed) laid over
+the 8192 by 6144 bilevel scan of pvec#220 (the tiler of pvec#251, 257 tiles at a 512 edge, five levels), the scan stretched over the
+drawing's box so every viewport sees it. The counts in the lock are the vector half; the reference reader reads that half and skips
+the raster blocks of capability 21.
+
+### repeated-blocks
+
+`repeated-blocks-1e5`: 100,000 entities, seed `0x2b05`, 2,210,048 bytes. One complex block of 40 shapes (a frame, segments, bends, circles, arcs,
+ellipses and a few splines in a 2 m square) placed 2,500 times on a 2.5 m grid, each placement a quarter turn and a millimetre offset
+through `Transform2`, and written already flattened (ADR 0017). `Blocks` in `src/e12.rs` keeps the prototype and the placement list beside
+the flattened entry, and the lock row carries their sizes and the digest of the placement list (`instances`), so
+libviprs/libviprs#1832 can price the instanced form from the same seed.
+
+### synthetic-scale
+
+`synthetic-1e8`: 100,000,000 entities, seed `0x5e08`, 1,828,567,280 bytes, the architectural mix again. It is written and never read whole:
+`gen_corpus -- digest` and `measure` draw it one shape at a time into the spill writer, with no spatial directory (the cells are runs of
+32,768 consecutive shapes), and hash the bytes as they are laid out. It is `on_demand_only` and `writer_only` in the lock, and opening it
+under `Limits::BROWSER` is refused with the entity limit named (the ignored test checks that). The digest is the same on arm64 (mercury)
+and x86_64 (MARS), and the lock carries no time or memory for it yet: those come from the queued MERCURY run (`tools/e12-1e8-writer.sh`,
+job `pvec-e12-1e8-writer`).
+
+### revisions
+
+`two-revisions` (100,000 entities, seed `0xe201`) is the architectural drawing at two source revisions: the second takes each entity from the
+first with probability 9 in 10 and otherwise from a drawing of another seed, so 90,030 of its entities are the same (the lock's
+`shared_with_previous`). The entry is its second revision, 1,862,648 bytes; both revisions' digests are in the row. Built for the
+two-revision compile of pvec#346.
+
+`revision-chain` (30,000 sources, seed `0xe203`) is one drawing at three revisions with a key per entity, for the stable ids of pvec#347.
+A source is a single shape or a hatch of 2 to 8 lines (a derived source, 40% of them); its key is the source in the high bits and the part
+in the low 16. The second revision edits 1% of the sources, erases 1% and adds 1% (300 each). The third draws the 300 erased ones again and
+changes the number of parts of 300 derived sources. The entry is its third revision, 79,085 entities and 1,171,584 bytes. Every revision
+row holds its entity count, digest, the digest of its keys and what changed (`revisions` in the lock); `Spec::revisions` hands the shapes
+and keys to a consumer. Malformed and truncated inputs are the hostile corpus's and stay there.
+
 ## The scale ladder
 
 The architectural plan is the ladder: nominal 10^3, 10^5, 10^6 and 10^7 entities, one model, four seeds, so a result can be
-compared across tasks and across sizes. The 10^7 case is `architectural-1e7`. It is generated on demand and never stored or
+compared across tasks and across sizes. The 10^7 case is `architectural-1e7` (and `synthetic-1e8` above it, written only). It is generated on demand and never stored or
 rebuilt by the default tests (`on_demand_only` in the lock). Its digest, size and cost come from `measured.csv`, one row per
 platform, written by `gen_corpus -- measure architectural-1e7`:
 
@@ -137,7 +182,7 @@ The pass counts are in the comment on the pull request that carries this file.
 
 An entry carries its EPIC O evidence class unchanged and nothing here promotes one. The 28 known-truth entries are
 `KNOWN_TRUTH_EXACT` as the registry loads them (scope `READER_MAPPING_ONLY`, no oracle), which means two open DWG readers agree
-with the authored mathematics and nothing about STEP. The ten generated entries have `evidence_class: null`: they were made by
+with the authored mathematics and nothing about STEP. The sixteen generated entries have `evidence_class: null`: they were made by
 this repository, they are not EPIC O fixtures, and a class would claim an independent source they do not have. No entry is
 `REAL_WORLD_DIFFERENTIAL` or `DUAL_ORACLE_EQUIVALENT`, because the fixture repository has none yet (`pvec#100`,
 `pvec-gold-fixtures#42`). When one arrives it enters with its class and is never promoted to source truth here.
@@ -168,7 +213,7 @@ distribution. Each entry's lock row repeats both statements.
 
 ## Viewports
 
-`viewports.csv` records 200 viewports per entry (38 entries, 7,600 rows, columns `entry,index,x0,y0,x1,y1`). The first is
+`viewports.csv` records 200 viewports per entry (44 entries, 8,800 rows, columns `entry,index,x0,y0,x1,y1`). The first is
 the whole drawing, for a cold open, and the rest cycle through half, a quarter, an eighth and a thirty-second of each side at
 positions drawn from a stream seeded by the entry name. They are rounded to three decimals so the CSV round-trips exactly,
 and a test recomputes the whole file from the bounds in the lock, so a later task's claim to replay the same viewport is
@@ -180,6 +225,7 @@ checkable by comparing against this file. P8.2 and P8.5 read it as is.
 cargo bench -p pvec-bench --bench gen_corpus -- write              # rewrite the lock and the viewports
 cargo bench -p pvec-bench --bench gen_corpus -- check              # rebuild every stored entry, compare digests
 cargo bench -p pvec-bench --bench gen_corpus -- measure NAME       # one measured.csv row (Linux for peak memory)
+cargo bench -p pvec-bench --bench gen_corpus -- digest synthetic-1e8 SCRATCH   # the writer-only row, no clock (about 30 minutes, 20 GB of scratch)
 cargo test -p pvec-bench --release -- --ignored                    # the 10^6 digests
 tools/corpus-offline.sh                                            # the same, in a plain image with no network
 ```
