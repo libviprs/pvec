@@ -15,6 +15,7 @@ use std::cell::Cell;
 
 thread_local! {
     static BYTES: Cell<usize> = const { Cell::new(0) };
+    static CALLS: Cell<usize> = const { Cell::new(0) };
 }
 
 /// The allocator.
@@ -23,6 +24,12 @@ pub struct Counting;
 fn add(n: usize) {
     // `try_with`: the counter is being torn down on a thread that is exiting.
     let _ = BYTES.try_with(|c| c.set(c.get().saturating_add(n)));
+    let _ = CALLS.try_with(|c| c.set(c.get() + 1));
+}
+
+/// Allocation calls so far on this thread (reallocations included).
+pub fn calls() -> usize {
+    CALLS.with(Cell::get)
 }
 
 /// Bytes requested so far on this thread.
