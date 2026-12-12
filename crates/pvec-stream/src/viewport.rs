@@ -61,6 +61,11 @@ pub struct ViewportQuery {
     pub scale: f64,
     /// The most bytes of visible requests one plan may ask for. Requests past it are deferred.
     pub tier_budget: u64,
+    /// A second ceiling, on what the requests of a plan decode to (their `decoded_bytes`), prefetch included.
+    /// Requests past it are deferred the way `tier_budget` defers them, so a consumer under memory pressure asks
+    /// for a smaller plan instead of trimming one. A single block bigger than the ceiling is a request of its own
+    /// and still goes first. `None` sets no ceiling.
+    pub decoded_budget: Option<u64>,
 }
 
 /// How a plan is built.
@@ -108,6 +113,10 @@ pub struct PlannedRequest {
     /// For a visible request, the entities it brings into the viewport (a block that only partly
     /// overlaps counts for its overlapping share). Zero for a prefetch request.
     pub gain: f64,
+    /// The sum of the declared decoded lengths (`uncompressed_length`) of the blocks in the request, from the
+    /// directory entries, so a consumer can reserve memory before it fetches. Gaps the request reads between
+    /// blocks are not blocks and add nothing.
+    pub decoded_bytes: u64,
 }
 
 /// What one class of requests costs.
@@ -123,6 +132,9 @@ pub struct ClassMetrics {
     pub blocks: u32,
     /// Blocks the viewport wants that the cache already holds.
     pub blocks_cached: u32,
+    /// What the blocks of the requests decode to, as `PlannedRequest::decoded_bytes` counts it, with the margin
+    /// blocks that ride in a visible request charged to `prefetch` as the stored bytes are.
+    pub decoded_bytes: u64,
 }
 
 /// The cost of a plan.
@@ -229,7 +241,7 @@ pub const VIEWPORT_RULES: &[(&str, &str)] = &[
 impl ViewportQuery {
     /// A query for `bounds` at `scale` display pixels per source unit, with no budget.
     pub fn new(bounds: Aabb, scale: f64) -> ViewportQuery {
-        ViewportQuery { bounds, scale, tier_budget: u64::MAX }
+        ViewportQuery { bounds, scale, tier_budget: u64::MAX, decoded_budget: None }
     }
 
     /// The plan for this viewport against `dir` and the cache state of `reader`. Nothing is fetched,
@@ -362,9 +374,11 @@ impl ViewportQuery {
             for request in reader.plan(&wanted)? {
                 let gain: f64 = request.blocks.iter().filter_map(|b| gains.get(b)).sum();
                 if request.blocks.iter().any(|b| gains.contains_key(b)) {
-                    first.push(PlannedRequest { tier, request, priority: Priority::Visible, gain });
+                    let decoded_bytes = decoded(entries, &request.blocks);
+                    first.push(PlannedRequest { tier, request, priority: Priority::Visible, gain, decoded_bytes });
                 } else {
-                    second.push(PlannedRequest { tier, request, priority: Priority::Prefetch, gain: 0.0 });
+                    let decoded_bytes = decoded(entries, &request.blocks);
+                    second.push(PlannedRequest { tier, request, priority: Priority::Prefetch, gain: 0.0, decoded_bytes });
                 }
             }
             Ok((first, second))
@@ -400,11 +414,13 @@ impl ViewportQuery {
                 }
             }
             for request in reader.plan(&ids)? {
+                let decoded_bytes = decoded(entries, &request.blocks);
                 first.push(PlannedRequest {
                     tier: Tier::Tier0,
                     request,
                     priority: Priority::Visible,
                     gain: 0.0,
+                    decoded_bytes,
                 });
             }
         }
@@ -429,20 +445,57 @@ impl ViewportQuery {
 
         // the budget is for what is visible: the first request always goes, so a query makes progress,
         // and what does not fit waits, prefetch with it
-        let mut spent = 0u64;
+        //
+        // The decoded ceiling works the same way over `decoded_bytes`. A coalesced request that alone decodes to
+        // more than the ceiling is first cut into one request per block, so the one that goes ahead is a block of
+        // its own, and the ceiling holds for everything after it, prefetch included.
+        let ceiling = self.decoded_budget;
+        if let Some(limit) = ceiling {
+            let mut cut_up = Vec::with_capacity(first.len());
+            for p in first {
+                if p.decoded_bytes <= limit || p.request.blocks.len() < 2 {
+                    cut_up.push(p);
+                    continue;
+                }
+                for id in &p.request.blocks {
+                    for request in reader.plan(&[*id])? {
+                        let gain = gains.get(id).copied().unwrap_or(0.0);
+                        let decoded_bytes = decoded(entries, &request.blocks);
+                        cut_up.push(PlannedRequest { request, gain, decoded_bytes, ..p.clone() });
+                    }
+                }
+            }
+            first = cut_up;
+        }
+        let (mut spent, mut spent_decoded) = (0u64, 0u64);
         let mut cut = first.len();
         for (i, p) in first.iter().enumerate() {
             let len = u64::from(p.request.len);
-            if i > 0 && spent.saturating_add(len) > self.tier_budget {
+            let over_stored = spent.saturating_add(len) > self.tier_budget;
+            let over_decoded = ceiling.is_some_and(|c| spent_decoded.saturating_add(p.decoded_bytes) > c);
+            if i > 0 && (over_stored || over_decoded) {
                 cut = i;
                 break;
             }
             spent += len;
+            spent_decoded += p.decoded_bytes;
         }
         let mut deferred = first.split_off(cut);
         let mut requests = first;
         if deferred.is_empty() {
-            requests.append(&mut second);
+            for p in second {
+                if ceiling.is_some_and(|c| spent_decoded.saturating_add(p.decoded_bytes) > c) {
+                    deferred.push(p);
+                } else {
+                    spent_decoded += p.decoded_bytes;
+                    // once one is held back the rest of the margin waits, so the order stays the plan's order
+                    if deferred.is_empty() {
+                        requests.push(p);
+                    } else {
+                        deferred.push(p);
+                    }
+                }
+            }
         } else {
             deferred.append(&mut second);
         }
@@ -452,12 +505,15 @@ impl ViewportQuery {
         let mut metrics = PlanMetrics::default();
         for p in &requests {
             let (mut own, mut rider, mut rider_blocks) = (0u64, 0u64, 0u32);
+            let (mut own_decoded, mut rider_decoded) = (0u64, 0u64);
             for b in &p.request.blocks {
                 if p.priority == Priority::Visible && distance.contains_key(b) {
                     rider += stored(entries, *b);
+                    rider_decoded += decoded(entries, &[*b]);
                     rider_blocks += 1;
                 } else {
                     own += stored(entries, *b);
+                    own_decoded += decoded(entries, &[*b]);
                 }
             }
             let len = u64::from(p.request.len);
@@ -471,9 +527,11 @@ impl ViewportQuery {
             class.bytes_requested += len - rider;
             class.bytes_wasted += waste;
             class.blocks += p.request.blocks.len() as u32 - rider_blocks;
+            class.decoded_bytes += own_decoded;
             if rider_blocks > 0 && p.priority == Priority::Visible {
                 metrics.prefetch.bytes_requested += rider;
                 metrics.prefetch.blocks += rider_blocks;
+                metrics.prefetch.decoded_bytes += rider_decoded;
             }
         }
         metrics.visible.blocks_cached = visible_cached;
@@ -497,6 +555,10 @@ impl ViewportQuery {
             .collect();
         Ok(ReadPlan { requests, deferred, advanced_in_view, advanced_chunks, metrics })
     }
+}
+
+fn decoded(entries: &[BlockEntry], ids: &[BlockId]) -> u64 {
+    ids.iter().filter_map(|id| entries.get(id.0 as usize)).map(|e| u64::from(e.uncompressed_length)).sum()
 }
 
 fn stored(entries: &[BlockEntry], id: BlockId) -> u64 {

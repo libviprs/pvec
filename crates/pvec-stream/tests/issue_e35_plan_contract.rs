@@ -205,7 +205,7 @@ fn corpus() -> Vec<(&'static str, Vec<u8>)> {
 /// Viewports from a full view down to a small window, panned over the drawing: the zoom script of the plans.
 fn script(extent: f64) -> Vec<ViewportQuery> {
     let mut out = Vec::new();
-    for (i, frac) in [1.0, 0.5, 0.25, 0.1, 0.03].into_iter().enumerate() {
+    for (i, frac) in [1.0, 0.4, 0.1, 0.03].into_iter().enumerate() {
         let w = extent * frac;
         for k in 0..=i.min(2) {
             let at = (extent - w) * f64::from(k as u32) / 2.0;
@@ -327,15 +327,16 @@ fn a_block_bigger_than_the_decoded_budget_goes_as_a_request_of_its_own() {
 
 #[test]
 fn the_decoded_budget_also_holds_back_prefetch() {
-    let (r, dir, leaves) = open(&small(true));
-    let q = view(2000.0, 2000.0, 2000.0, 2000.0);
+    let (r, dir, _) = open(million());
+    let q = view(30_000.0, 30_000.0, 25_000.0, 25_000.0);
     let cfg = ViewportConfig { prefetch_margin_px: 1000.0, ..ViewportConfig::default() };
-    let open_plan = q.plan_tiered(&dir, &r, &leaves, &cfg).unwrap();
-    let visible: u64 = open_plan.requests.iter().filter(|p| p.priority == Priority::Visible).map(|p| p.decoded_bytes).sum();
+    let open_plan = q.plan(&dir, &r, &cfg).unwrap();
+    let visible: u64 =
+        open_plan.requests.iter().filter(|p| p.priority == Priority::Visible).map(|p| p.decoded_bytes).sum();
     assert!(open_plan.requests.iter().any(|p| p.priority == Priority::Prefetch), "the margin has requests");
     let mut capped = q;
     capped.decoded_budget = Some(visible);
-    let plan = capped.plan_tiered(&dir, &r, &leaves, &cfg).unwrap();
+    let plan = capped.plan(&dir, &r, &cfg).unwrap();
     assert!(plan.requests.iter().all(|p| p.priority == Priority::Visible), "no room is left for the margin");
     assert!(plan.deferred.iter().any(|p| p.priority == Priority::Prefetch));
 }

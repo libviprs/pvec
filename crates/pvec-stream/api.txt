@@ -520,6 +520,7 @@ viewport.rs: #[derive(Clone, Copy, Debug, PartialEq)] pub struct ViewportQuery
 viewport.rs: ViewportQuery.bounds: Aabb
 viewport.rs: ViewportQuery.scale: f64
 viewport.rs: ViewportQuery.tier_budget: u64
+viewport.rs: ViewportQuery.decoded_budget: Option<u64>
 viewport.rs: #[derive(Clone, Copy, Debug, PartialEq)] pub struct ViewportConfig
 viewport.rs: ViewportConfig.prefetch_margin_px: f64
 viewport.rs: ViewportConfig.raster_tier0_cap: u64
@@ -535,12 +536,14 @@ viewport.rs: PlannedRequest.tier: Tier
 viewport.rs: PlannedRequest.request: RangeRequest
 viewport.rs: PlannedRequest.priority: Priority
 viewport.rs: PlannedRequest.gain: f64
+viewport.rs: PlannedRequest.decoded_bytes: u64
 viewport.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub struct ClassMetrics
 viewport.rs: ClassMetrics.ranges: u32
 viewport.rs: ClassMetrics.bytes_requested: u64
 viewport.rs: ClassMetrics.bytes_wasted: u64
 viewport.rs: ClassMetrics.blocks: u32
 viewport.rs: ClassMetrics.blocks_cached: u32
+viewport.rs: ClassMetrics.decoded_bytes: u64
 viewport.rs: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)] pub struct PlanMetrics
 viewport.rs: PlanMetrics.visible: ClassMetrics
 viewport.rs: PlanMetrics.tier0: ClassMetrics

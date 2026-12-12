@@ -35,6 +35,10 @@ checks for `raster_stat` once at start. The calibration group of issue 269 (`doc
 is the same kind of addition, probed by `calibration_stat`: `calibration_stat`, `calibration_number`, `calibration_point`,
 `calibration_text`.
 
+## pvec-stream 0.2.0: plan contract (issue 345)
+
+`PlannedRequest` and `ClassMetrics` of `pvec-stream` gain `decoded_bytes: u64`, and `ViewportQuery` gains `decoded_budget: Option<u64>`. All three are public fields of a published crate, so code that builds one by struct literal has to add the field (`decoded_budget: None` keeps the plan as it was); code that reads them or builds a query with `ViewportQuery::new` is unaffected. The facade re-exports these types only under `unstable`, and a consumer on the component crates sees them directly.
+
 ## What requires v2
 
 * Any change to the meaning, size or position of an existing header or directory field.
