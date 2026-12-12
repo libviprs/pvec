@@ -1,0 +1,27 @@
+# E3.4 step 1 (pvec#344): the leaf size, sub-block, codec, coalescing and directory sweep of the layout benchmark's byte
+# model. No file format is written. zstd is a C library and has no place in the container, so the sweep lives in a spike
+# with its own dependency tree, like codec-sweep. Own workspace.
+[workspace]
+
+[package]
+name = "leaf-sweep-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+pvec-fixtures = { path = "../fixtures" }
+spatial-index-spike = { path = "../spatial-index" }
+lz4_flex = { version = "0.14", default-features = false, features = ["safe-encode", "safe-decode", "std"] }
+miniz_oxide = "0.9"
+zstd = "0.13"
+# Pure-Rust decoders for the timed sweep (decode_s): no C in the decode path.
+ruzstd = "0.8"
+
+[[bin]]
+name = "measure"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
