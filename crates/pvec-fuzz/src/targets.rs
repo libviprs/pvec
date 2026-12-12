@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 14] = [
+pub const TARGETS: [(&str, Target); 15] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -43,6 +43,7 @@ pub const TARGETS: [(&str, Target); 14] = [
     ("fuzz_calibration", fuzz_calibration),
     ("fuzz_fill_paint", fuzz_fill_paint),
     ("fuzz_scene_plan", fuzz_scene_plan),
+    ("fuzz_source_revision", fuzz_source_revision),
 ];
 
 /// The input as the target sees it: with the `no-checksum-gate` feature, resealed when it still lays out as
@@ -704,6 +705,24 @@ pub fn fuzz_calibration(data: &[u8]) -> String {
         assert!(!g.crs_id.is_empty() || g.definition.is_some(), "a georeference with no CRS");
         let _ = check_residual(g);
     }
+    "ok".to_string()
+}
+
+/// The source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346), the parser the reader runs at open over
+/// hostile bytes. A record that parses must encode to the bytes it came from, so a parser that accepts a record the
+/// writer would not write is a crash, and its label is inside its cap.
+pub fn fuzz_source_revision(data: &[u8]) -> String {
+    use pvec_components::{MAX_SOURCE_LABEL, decode_source_revision, encode_source_revision};
+    let r = match decode_source_revision(data) {
+        Ok(r) => r,
+        Err(e) => return e.rule().to_string(),
+    };
+    assert_eq!(
+        encode_source_revision(&r).as_deref(),
+        Ok(data),
+        "a record that parses is not the record that encodes"
+    );
+    assert!(r.label.len() <= MAX_SOURCE_LABEL);
     "ok".to_string()
 }
 

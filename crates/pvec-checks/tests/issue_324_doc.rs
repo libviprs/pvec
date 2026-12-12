@@ -9,9 +9,9 @@ fn read(rel: &str) -> String {
 }
 
 #[test]
-fn format_version_is_1_4_0() {
-    assert_eq!(FORMAT_VERSION, Version::new(1, 4, 0));
-    assert!(read("docs/capabilities.toml").contains("format_version = \"1.4.0\""));
+fn format_version_is_1_5_0() {
+    assert_eq!(FORMAT_VERSION, Version::new(1, 5, 0));
+    assert!(read("docs/capabilities.toml").contains("format_version = \"1.5.0\""));
     assert!(read("docs/MIGRATION.md").contains("1.4.0 is the fourth"));
 }
 
