@@ -55,7 +55,9 @@ pub use pvec_components::{
 };
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::identity::Previous;
-use pvec_container::identity::{IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry};
+use pvec_container::identity::{
+    IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry, prove_successors,
+};
 use pvec_container::identity_spill::{CarryError, MapRead, SpillCarry};
 use pvec_container::integrity::sha256;
 pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
@@ -937,6 +939,7 @@ pub(crate) struct Keys {
     rows: Vec<(u32, Vec<u8>, u64)>,
     spilled: Option<SpillCarry>,
     embed: bool,
+    links: Vec<(Vec<u8>, Vec<u8>)>,
     pub(crate) pushed: u32,
 }
 
@@ -971,7 +974,19 @@ impl Keys {
             artifact_digest: *artifact_digest,
             map,
         });
-        carry(lineage.scheme, &lineage.seed, previous, &keyed).map(Some).map_err(|e| write_error(e.rule()))
+        let (table, map) =
+            carry(lineage.scheme, &lineage.seed, previous, &keyed).map_err(|e| write_error(e.rule()))?;
+        if self.links.is_empty() {
+            return Ok(Some((table, map)));
+        }
+        let Some((_, _, parent_map)) = &lineage.previous else {
+            return Err(write_error(IdentityError::Successor.rule()));
+        };
+        let links: Vec<(&[u8], &[u8])> =
+            self.links.iter().map(|(old, new)| (old.as_slice(), new.as_slice())).collect();
+        let records = prove_successors(parent_map, &map, &links).map_err(|e| write_error(e.rule()))?;
+        let table = table.with_successors(records).map_err(|e| write_error(e.rule()))?;
+        Ok(Some((table, map)))
     }
 }
 
@@ -1019,7 +1034,11 @@ impl PvecWriter {
     }
 
     /// Names the keys whose entity went away and the key that took its place; the seal proves each link against the maps (IDENT-05).
-    pub fn successors(&mut self, _links: &[(&[u8], &[u8])]) -> Result<(), PvecError> {
+    pub fn successors(&mut self, links: &[(&[u8], &[u8])]) -> Result<(), PvecError> {
+        if self.spill.is_some() {
+            return Err(write_error("IDENT-08"));
+        }
+        self.keys.links = links.iter().map(|(old, new)| (old.to_vec(), new.to_vec())).collect();
         Ok(())
     }
 

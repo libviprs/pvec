@@ -31,11 +31,8 @@ fn second(
 ) -> Result<(Vec<u8>, Vec<u8>), PvecError> {
     let r = &revisions()[0];
     let mut w = PvecWriter::new(manifest(r))?;
-    let previous = parent.map(|c| Previous {
-        header: &c.table.header,
-        artifact_digest: c.digest,
-        map: &c.map,
-    });
+    let previous =
+        parent.map(|c| Previous { header: &c.table.header, artifact_digest: c.digest, map: &c.map });
     w.identity(SCHEME, b"plan", previous)?;
     if !links.is_empty() {
         w.successors(links)?;
@@ -121,4 +118,15 @@ fn issue_427_two_links_from_one_key_are_ident_05() {
     let borrowed: Vec<(&[u8], &[u8])> = links.iter().map(|(a, b)| (a.as_slice(), b.as_slice())).collect();
     let e = second(Some(&one), &borrowed, &keys(true)).unwrap_err();
     assert!(matches!(e, PvecError::Write { ref rule } if rule == "IDENT-05"), "{e:?}");
+}
+
+#[test]
+fn issue_427_a_spilling_writer_refuses_links_as_ident_08() {
+    let r = &revisions()[0];
+    let dir = std::env::temp_dir().join(format!("pvec427-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut w = PvecWriter::new(manifest(r)).unwrap().with_spill(&dir, 1 << 20).unwrap();
+    let e = w.successors(&[(b"a".as_slice(), b"b".as_slice())]).unwrap_err();
+    assert!(matches!(e, PvecError::Write { ref rule } if rule == "IDENT-08"), "{e:?}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
