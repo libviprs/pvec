@@ -33,6 +33,8 @@ The container itself, spatial indexing and streaming, interchange and the public
 phases. Phase 2 (the dual-oracle conformance suite) is not done, so nothing here has been measured
 against the converters yet: the exactness claims are those of the tests in this repository.
 
+How to build PVec for native and for wasm, and the release profile and simd128 matrix behind it: [`docs/bench/PROFILES.md`](docs/bench/PROFILES.md).
+
 ## The rule that decides the design
 
 The **semantic API and specification are normative; the physical encoding is replaceable.** No
