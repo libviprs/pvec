@@ -1,6 +1,4 @@
-//! Issue #376: what `tier0_outcome` costs per curve kind, the number the decision between a cheaper spline
-//! classification and a cached one rests on. Rows are tidy (`table,entry,platform,arm,param,metric,value,note`),
-//! one number per row, and the arm is the shape's capability name.
+//! What tier0_outcome costs per curve kind.
 
 use crate::harness::measure;
 use crate::layout_bench::Row;
@@ -12,9 +10,7 @@ use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
 
-/// The rows for `shapes` (the entry `entry`): per capability, the curves drawn, the sample (every k-th curve of
-/// that capability, at most `sample` of them), the outcomes of the sample, and the nanoseconds a classification of
-/// one curve takes (median, p95, p99 and spread of the thirty kept passes over the sample).
+/// The rows for the shapes of one entry.
 pub fn rows(entry: &str, platform: &str, shapes: &[Shape], max_error: f64, sample: usize) -> Vec<Row> {
     let mut by_kind: BTreeMap<&str, Vec<&Shape>> = BTreeMap::new();
     for s in shapes {
