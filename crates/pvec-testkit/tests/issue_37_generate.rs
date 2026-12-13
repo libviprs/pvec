@@ -1,6 +1,4 @@
-//! Issue P2.4: canonical `.pvec` artifacts generated from the known-truth records, through the real
-//! deterministic writer. Each test is named for the acceptance criterion it holds.
-
+//! Canonical artifacts generated from the known-truth records.
 mod common;
 
 use common::*;
@@ -71,7 +69,6 @@ fn every_fixture_of_the_bundle_is_accounted_for_with_its_documented_outcome() {
                 let text = r.to_string();
                 assert!(text.contains(&o.fixture), "the refusal names the fixture: {text}");
                 if o.fixture == "translation-001" {
-                    // its world-space curve sits at z = 2, and the profile is 2D with no implicit promotion
                     match &r.cause {
                         Cause::MissingCapability { capability, what } => {
                             assert_eq!(capability, "line");
@@ -125,8 +122,6 @@ fn the_order_fixtures_are_generated_in_does_not_change_a_byte() {
     assert_eq!(seen, EMITTED.len());
 }
 
-/// A drawing with several entities of one hot kind in one block, so that the order they arrive in
-/// would show in the bytes if the writer did not canonicalise it.
 fn drawing() -> pvec_corpus::ExpectedMath {
     let mut es = Vec::new();
     for i in 0..5 {
@@ -167,8 +162,6 @@ fn pushing_the_same_entities_in_any_order_gives_the_same_bytes() {
 
 #[test]
 fn a_collection_ordering_left_to_arrival_turns_the_determinism_check_red() {
-    // The same check with the writer's entity sort switched off: it has to notice, or it would not
-    // notice a generator that forgot to sort.
     let p = plan(&drawing(), REVISION).unwrap();
     let forward: Vec<usize> = (0..p.len()).collect();
     let canonical = p.write_in_order(&forward).unwrap();
@@ -209,7 +202,6 @@ fn bits(v: &[f64]) -> Vec<u64> {
     v.iter().map(|x| x.to_bits()).collect()
 }
 
-/// What the record says the file must hold, written down independently of the generator.
 fn truth(e: &Entity) -> Vec<u64> {
     let g = &e.geometry;
     let int = |k: &str| match g.get(k) {
@@ -237,7 +229,6 @@ fn truth(e: &Entity) -> Vec<u64> {
             bits(&[c[0], c[1], num(g.get("radius").unwrap()), 0.0, TAU])
         }
         EntityClass::Ellipse => {
-            // only an axis-aligned one gets here: a rotated one has a derived angle and is skipped by the caller
             let c = xy(g.get("center").unwrap());
             let (a, b) = (num(g.get("semi_major").unwrap()), num(g.get("semi_minor").unwrap()));
             bits(&[c[0], c[1], a, b, 0.0, 0.0, TAU])
@@ -294,12 +285,10 @@ fn every_stored_real_is_the_bit_pattern_the_record_authored() {
         let opened = read(&art.bytes).unwrap_or_else(|e| panic!("{id} does not read back: {e}"));
         assert_eq!(opened.entities.len(), record.entities.len(), "{id}");
         for (i, (got, authored)) in opened.entities.iter().zip(&record.entities).enumerate() {
-            // an instance record is stored as its world-space curve (ADR 0017, #200)
             let world = authored.world().expect("the world block of the record is a curve");
             let want = world.as_ref().unwrap_or(authored);
             assert_eq!(art.ids[i], (want.id.clone(), got.id()), "{id}: the id map");
             if art.derived.iter().any(|d| d.entity == want.id) {
-                // a stored number of this entity is derived and says so; issue_101_gaps holds it to its bound
                 continue;
             }
             assert_eq!(got.bits(), truth(want), "{id}/{}: stored numbers differ from the record", want.id);
@@ -408,16 +397,12 @@ fn geometry_the_capability_set_cannot_hold_is_refused_with_the_capability_named(
     let o = [0.0, 0.0, 0.0];
     let z = [0.0, 0.0, 1.0];
     let x = [1.0, 0.0, 0.0];
-    // off the drawing plane: there is no implicit dimension promotion
     missing(&record("r", &[line("up", [0.0, 0.0, 0.5], [1.0, 1.0, 0.5])]), "up", "line");
     missing(&record("r", &[circle("tilted", o, [0.0, 1.0, 0.0], x, 1.0)]), "tilted", "circle");
     missing(&record("r", &[circle("flipped", o, [0.0, 0.0, -1.0], x, 1.0)]), "flipped", "circle");
-    // a circle frame that is not along x is still refused: its angle would be derived, and nothing needs it
     missing(&record("r", &[circle("turned", o, z, [0.0, 1.0, 0.0], 1.0)]), "turned", "circle");
-    // a bulge on more than one segment is a composite, which needs the container's composite storage
     let verts = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]];
     missing(&record("r", &[polyline("bulged", &verts, &[0.0, 0.5, 0.0], false)]), "bulged", "trimmed_curve");
-    // a periodic rational spline: ADR 0011 unwraps the non-rational form only
     let cps = [
         [3.0, 0.0, 0.0],
         [1.5, 2.5, 0.0],
@@ -462,7 +447,6 @@ fn a_unit_other_than_the_metre_is_refused_and_so_is_a_scale_other_than_one() {
 
 #[test]
 fn what_the_model_refuses_comes_back_as_its_typed_error_and_is_not_repaired() {
-    // two vertices closer than the degenerate length (NP-06)
     let m = record(
         "r",
         &[polyline("short", &[[0.0, 0.0, 0.0], [0.0, 1.0 / 10_000_000_000_000.0, 0.0]], &[0.0, 0.0], false)],
@@ -498,7 +482,6 @@ fn artifacts_are_reproducible_from_the_bundle_alone() {
     assert_eq!(first.len(), EMITTED.len());
     let before = digest_map(&dir);
     assert_eq!(before.len(), EMITTED.len());
-    // delete every artifact, rebuild from a fresh copy of the bundle, and compare
     fs::remove_dir_all(&dir).unwrap();
     fs::create_dir_all(&dir).unwrap();
     assert!(digest_map(&dir).is_empty());
@@ -506,21 +489,11 @@ fn artifacts_are_reproducible_from_the_bundle_alone() {
     assert_eq!(digest_map(&dir), before);
 }
 
-/// What is wrong with a dependency tree: a package that is not of this workspace, or one that reads
-/// CAD or PDF, or any `libviprs` crate.
-/// The crates outside this workspace the tree may hold, and why. Each is pure Rust (a test in
-/// `pvec-container` reads Cargo.lock to keep it so): the block codecs and the block checksum that ADR 0006
-/// chose, and the one checksum crate the deflate decoder needs. `memmap2` and its one dependency `libc` are
-/// the memory map of `pvec-mmap` (ADR 0016): they map a file and read no CAD or PDF format. The rest is
-/// `wasm-bindgen` and its tree, which `pvec-wasm` depends on for `wasm32` only (issue P7.3 names it): glue
-/// that exports numbers to JS and reads no CAD or PDF format either.
-const EXTERNAL: [&str; 18] = [
+const EXTERNAL: [&str; 16] = [
     "lz4_flex",
     "miniz_oxide",
     "adler2",
     "xxhash-rust",
-    "memmap2",
-    "libc",
     "wasm-bindgen",
     "wasm-bindgen-macro",
     "wasm-bindgen-macro-support",
@@ -595,7 +568,6 @@ fn the_dependency_check_flags_a_libviprs_crate_and_a_cad_or_pdf_reader() {
     assert!(found.iter().any(|p| p.contains("pdfium-render")), "{found:?}");
     assert!(found.iter().any(|p| p.contains("acadrust")), "{found:?}");
     assert!(tree_problems("[[package]]\nname = \"pvec-numeric\"\n", &[], true).is_empty());
-    // a spike has its own tree, which may carry other crates but not a reader or a libviprs crate
     let spike = "[[package]]\nname = \"serde\"\n\n[[package]]\nname = \"pdfium-render\"\n";
     let found = tree_problems(spike, &[], false);
     assert_eq!(found.len(), 1, "{found:?}");
