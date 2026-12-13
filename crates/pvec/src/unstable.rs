@@ -634,6 +634,9 @@ impl PvecWriter {
         if self.touched || self.spill.is_some() {
             return Err(write_error("SPILL-01"));
         }
+        if !self.keys.links.is_empty() {
+            return Err(write_error("IDENT-08"));
+        }
         let budget = usize::try_from(budget).unwrap_or(usize::MAX);
         let store = FsStore::create(root).map_err(|e| io_error("spill", e))?;
         let writer = SpillWriter::new(self.config.clone(), std::sync::Arc::new(store), budget)
@@ -961,7 +964,11 @@ fn carry_error(e: CarryError) -> PvecError {
 impl Keys {
     fn table(&self) -> Result<Option<(IdentityTable, Vec<u8>)>, PvecError> {
         let Some(lineage) = &self.lineage else {
-            return if self.rows.is_empty() { Ok(None) } else { Err(write_error("IDENT-08")) };
+            return if self.rows.is_empty() && self.links.is_empty() {
+                Ok(None)
+            } else {
+                Err(write_error("IDENT-08"))
+            };
         };
         let mut rows: Vec<&(u32, Vec<u8>, u64)> = self.rows.iter().collect();
         rows.sort_by_key(|r| r.0);
