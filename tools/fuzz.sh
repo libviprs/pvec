@@ -70,6 +70,7 @@ d run --rm --pull never --platform "$PLATFORM" -v "$TOOL_VOL":/tool "$IMAGE" sh 
   export RUSTUP_HOME=/tool/rustup CARGO_HOME=/tool/cargo-home
   [ -d /tool/rustup/toolchains ] || cp -a /usr/local/rustup/. /tool/rustup/
   mkdir -p /tool/cargo-home /tool/bin
+  [ -d /tool/cargo-home/bin ] || cp -a /usr/local/cargo/bin /tool/cargo-home/bin
   rustup toolchain list | grep -q nightly || rustup toolchain install nightly --profile minimal --component rust-src
   [ -x /tool/bin/cargo-fuzz ] || cargo install cargo-fuzz --locked --root /tool
 ' >"$OUT/tool-install.log" 2>&1 || { tail -n 20 "$OUT/tool-install.log" >&2; exit 1; }
