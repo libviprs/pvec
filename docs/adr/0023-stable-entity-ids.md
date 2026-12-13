@@ -31,3 +31,11 @@ Five decisions. Each names the two options that lost. The layouts and rules are 
 ## Consequences
 
 `docs/ENTITY_ID.md` keeps `EntityId` file-local and replaces its refusal of identity across artifacts with the three promises. The format version stays at 1.5.0, the step issue 346 took, because both land before a release. The first step covers the container; `docs/IDENTITY.md` section 7 lists what moves to a follow-up.
+
+## Addendum, 13 December: page order, capability 30 is provisional in 0.2.0 (issue 429)
+
+The count the 25% rule asked for is in `docs/IDENTITY.md` section 8 and `docs/bench/identity-counts.csv` (issue 402): over the 199 recorded box selects the mean share of id pages touched is 31.6% for architectural-1e6 and 27.6% for spline-heavy-1e6 in entity order, 45 to 64% at 1e5 entities (four pages), and a quarter-side box touches 32.5% and 30.5% at 1e6. Hilbert-ordered ids bring the 1e6 means to 25.0% and 21.6%, which is not a margin.
+
+Decision: I keep the layout (kind 14 pages of 32,768 ids in `EntityId` order) and mark capability 30 provisional in 0.2.0. The order is not switched to leaf-aligned blocks or Hilbert ids, because the count gives no margin and its order is the generator's, not a converter's, so a real drawing could be better or worse and I cannot measure one before the freeze. Provisional means the page layout (and only that: the header, the id map and the three promises stay) may change before capability 30 is declared stable, and a consumer must not store pages or depend on their order. The registry has no provisional status, so `status` stays `active` and the word is carried by `docs/FREEZE-v1.md` and the release notes.
+
+Left to close it: the same count over the ids of a real DWG compile (libviprs), and a row for smaller pages. Payload blocks and read plans do not depend on kinds 13 and 14, so either change moves only those blocks.

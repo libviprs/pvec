@@ -54,6 +54,7 @@ and I have not changed a threshold to make a row green.
   path) needs L's measured PMTiles numbers on the same drawings next to the P8.2 and P8.5 numbers. Those live in another
   repository and P8.5 is not merged, so I have not written the decision and I will not guess it. It is the owner's call.
   The reversal conditions and the cross-reference to N8.7 go in with it.
+* Capability 30 (identity) is provisional in 0.2.0: the layout of its id pages may still change, because a typical box select touches more than 25% of them (issue 429, ADR 0023 addendum, `docs/IDENTITY.md` section 8).
 
 ## The ISO statement
 
