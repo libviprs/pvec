@@ -60,3 +60,24 @@ fn reservations_taken_and_dropped_end_at_zero_in_both_books() {
 fn an_empty_script_is_a_walk_with_nothing_in_it() {
     assert_eq!(fuzz_budget_walk(&[]), "ok");
 }
+
+#[test]
+fn the_decompress_target_names_the_into_slice_and_recycled_buffer_checks() {
+    let doc = std::fs::read_to_string(repo().join("docs/FUZZING.md")).unwrap();
+    let row = doc.lines().find(|l| l.starts_with("| `fuzz_decompress_boundary` | `[codec]")).expect("its row");
+    for word in ["decompress_into", "recycled", "allocating"] {
+        assert!(row.contains(word), "the fuzz_decompress_boundary row does not name {word}");
+    }
+    let src = std::fs::read_to_string(repo().join("crates/pvec-fuzz/src/targets.rs")).unwrap();
+    assert!(src.contains("fn into_slice_agrees_with_the_allocating_path"), "the into-slice check is not extended");
+}
+
+#[test]
+fn the_long_run_of_the_two_targets_is_recorded() {
+    let doc = std::fs::read_to_string(repo().join("docs/FUZZING.md")).unwrap();
+    let at = doc.find("## The long run (issue 350, E4.3)").expect("no record of the run");
+    let section = &doc[at..];
+    for target in ["fuzz_vector_plan", "fuzz_decompress_boundary"] {
+        assert!(section.contains(target), "the run record does not name {target}");
+    }
+}
