@@ -6,7 +6,7 @@ Capability 30 `identity` (issue 347, E3.8, EPIC E) gives an entity an id that su
 
 1. **Same inputs, same ids.** The same source bytes, the same conversion parameters and the same previous id map give a byte-identical artifact. With no previous map the ids are a pure function of the source.
 2. **A new revision keeps the id of every entity whose key is still there.** The key comes from the producer (`libviprs/libviprs#1834`). An entity that was moved or reshaped keeps its id and is marked changed at that revision. An entity that is gone is retired.
-3. **A retired id is never handed out again** in that lineage. Delete an entity and draw it again, and the new one gets a new id. A link from a retired id to a live one (a successor) exists only where the producer can prove it from keys, never from geometry. No writer makes successor links yet (section 7).
+3. **A retired id is never handed out again** in that lineage. Delete an entity and draw it again, and the new one gets a new id. A link from a retired id to a live one (a successor) exists only where the producer can prove it from keys, never from geometry. A writer makes one only through `identity::prove_successors`, which takes the old key and the new key of each link and checks both maps (section 8).
 
 The lineage is linear. Two compiles from the same parent allocate the same new ids to different keys, and nothing in the file can stop that: the header carries the parent's artifact digest and the ordinal so a host can see it and refuse to publish the second. Keeping the line straight is the host's job.
 
@@ -65,7 +65,7 @@ What the next compile needs and no reader does: per entity the key, an 8 byte co
 `IdentityTable::resolve(lineage, seen, id)`, for an id read at revision `seen` of `lineage`:
 
 * live and `changed_at <= seen`: `Exact`. Live and changed later: `Changed`.
-* not live and below `next_id`: `Gone` (`Successor` once a writer records one).
+* not live and below `next_id`: `Successor` when the index holds a record for it, `Gone` when it does not.
 * another lineage, an id at or above `next_id`, a `seen` above this artifact's ordinal, or an artifact with no identity section: `Unknown`.
 
 Nothing is ever answered by position.
@@ -80,10 +80,12 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-02 | an id at or above `next_id`, or held by two entities |
 | IDENT-03 | id pages that disagree with the file: the sum of their counts is not the number of entities, a page whose cell is not its index or is short and not last, a length that is not 12 bytes an entity, pages at ordinal 0, or a first revision whose ids are not its entity ids |
 | IDENT-04 | a `changed_at` above the header's ordinal |
+| IDENT-05 | a successor record whose retired id is live, at or above `next_id` or repeated, whose successor is not held by a live entity, or that is out of order in a table |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
 | IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, a table whose header names page encoding 1 (this reader does not read it), or bytes after the end |
 | IDENT-10 | a second kind 13 block, or a kind 13 to 16 entry with a `subtype` or flag set, or a kind 13 or 16 entry with a `cell` |
+| IDENT-10 (index) | a header that sets flag bit 1 with no kind 16 entry |
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
 | LIMIT-20 | the header block is stored as, or decodes to, more than `max_identity_header_bytes` |
 
@@ -91,7 +93,7 @@ The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDEN
 
 ## 7. What this step does not do
 
-This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; the successor records; delta coding of the pages (page encoding 1); the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; delta coding of the pages (page encoding 1); the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
 
 ## 8. Kinds 15 and 16, the lookup
 
@@ -99,6 +101,6 @@ Capability 30 owns kinds 15 and 16. A reader that does not implement 30 skips th
 
 **Kind 15, identity_lookup.** One page of up to 32,768 rows in ascending stable id order, each row a stable id (u64) and the entity that holds it (u32), little-endian, 12 bytes a row, stored deflated when that is smaller and raw when it is not. `cell` is the page index, `count` the rows in the page, and only the last page may be short. The pages hold exactly the live ids, so their counts add up to the number of entities.
 
-**Kind 16, identity_index.** One block, `cell` 0, `count` 1: the first stable id (u64) of each kind 15 page in page order, strictly ascending, one for each page; then `successor_count` (u32) and `weak_count` (u32), both zero until successor records and the weak list are written. A part a flag does not announce is empty.
+**Kind 16, identity_index.** One block, `cell` 0, `count` 1: the first stable id (u64) of each kind 15 page in page order, strictly ascending, one for each page; then `successor_count` (u32) and that many successor records, each a retired id (u64) and the live id (u64) that took its place, ascending by the retired id (header flag bit 1); then `weak_count` (u32) and that many ids (u64), which no writer makes yet. A part a flag does not announce is empty.
 
 **Reading.** `ContainerReader::identity_entities(ids)` answers which entity holds each id without building the table. It reads the index block, finds the page of each id by the first ids, and reads each distinct page once, so R ids cost the index and at most R pages. An id below the first id, above the last row of its page or in no row answers `None`. With no kind 15 and no kind 16 it answers `None` for the whole call and reads nothing. The directory is checked before any block is fetched: one kind 16 entry, no kind 15 without it, cells equal to page positions, only the last page short, counts adding up to the entities (IDENT-03 for pages, IDENT-10 for the entries), and a page is checked against the index when it is read: its length is 12 bytes a row, its first row is the index's first id, its ids ascend and its entities are in the file (IDENT-03). An index of the wrong length, with bytes after its end or with first ids that do not ascend is IDENT-09. The full table (`identity_table`) still reads the id pages and ignores these two kinds.
