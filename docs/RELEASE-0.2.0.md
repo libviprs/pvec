@@ -18,7 +18,8 @@ Everything below is on main today.
 * **A plan contract for an outside scheduler.** `decoded_bytes` on each planned request and class, `ViewportQuery::decoded_budget`, local Tier 0 and bounded stale work (#345).
 * **Revision identity.** Capability 29 `source_revision`, block kind 12, `SourceRevision`, `ArtifactDescriptor` and `block_checksum` (#346, promoted to the facade root in #348).
 * **Stable entity ids.** Capability 30 `identity`, block kinds 13 and 14, `StableId`, `IdentityTable`, `IdMap` and `carry`. An id is allocated from the source's own keys, carried forward through an id map and never reused (#347).
-* **Format 1.5.0.** Both new capabilities are optional, so an older reader opens the file degraded and reads the same geometry. A file written with them off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
+* **Leaf sub-blocks.** Capability 31 `leaf_subblocks` (class layout, required), block kind 18, `ContainerWriter::leaf_subblock_bytes`, off by default (ADR 0024, #430).
+* **Format 1.6.0.** Capabilities 29 and 30 are optional, so an older reader opens a file that carries them degraded and reads the same geometry. Capability 31 is required: a file written with `leaf_subblock_bytes` is refused by a reader that lacks it, with NEGOTIATE-01 naming 31. A file written with all three off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
 * **New limits.** LIMIT-19 (`max_source_revision_bytes`) and LIMIT-20 (`max_identity_header_bytes`).
 * **Fuzzing.** New targets for the decompress boundary, the budget walk and vector plans; see `FUZZING.md` for the runs and what they do not claim (#350).
 * **Measurements.** The leaf sweep (`bench/LEAF-SWEEP.md`), the adoption rules (`bench/rules.toml`), the Tier 0 cost and prefetch rows and the 10^8 writer row are in `bench/` and `bench/TUNING.md`.
@@ -38,9 +39,9 @@ surface only grows (`public-api.txt` and `public-api-unstable.txt` show addition
 | pvec-components | `SourceRevision` is `#[non_exhaustive]` (#407) and gains `SourceRevision::new`; it is at the stable root of `pvec`, and capability 30 stays provisional | build it with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`; to change one field of a record, clone it and assign |
 | pvec-container, pvec | `Accountant`, `Reservation`, `AdvancedSet`, `DecodedBlock`, `ContainerReader`, `AsyncContainerReader`, `ContainerWriter` and `pvec::PvecWriter` no longer implement `UnwindSafe` and `RefUnwindSafe`, because the accountant now holds the host budget as an `Arc<dyn HostBudget>` | only a consumer that passes one of them across `catch_unwind` or a `&` into it: wrap it in `AssertUnwindSafe` |
 | pvec-container | `engine::Core::decode` takes the recycled buffer and a scratch vector and returns the two copy counts with the block | only a consumer that calls the engine directly; semver-checks does not reach it, the `api.txt` snapshot shows it |
-| pvec-container | `CAPABILITY_OWNED_KINDS` has 9 rows, not 3 | only a consumer that indexes it |
+| pvec-container | `CAPABILITY_OWNED_KINDS` has 10 rows, not 3 | only a consumer that indexes it |
 | pvec-stream | `PlannedRequest` and `ClassMetrics` gain `decoded_bytes: u64`, `ViewportQuery` gains `decoded_budget: Option<u64>` | `decoded_budget: None` keeps the plan as it was; `ViewportQuery::new` is unaffected |
-| pvec-capabilities | registry entries 29 and 30; `FORMAT_VERSION` is 1.5.0 | a registry snapshot taken at 1.4.0 needs a new snapshot |
+| pvec-capabilities | registry entries 29, 30 and 31 (`Class::Layout` and `WriteError::LeafSubBlocks` are non-breaking additions); `FORMAT_VERSION` is 1.6.0 | a registry snapshot taken at 1.4.0 needs a new snapshot |
 
 ## Known limitations
 
@@ -56,7 +57,7 @@ I am not claiming more than the records say.
 
 ## How to go back
 
-Pin `=0.1.0` of all nine crates. Both new capabilities are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`), and a file written with both off is byte for byte what 1.4.0 wrote.
+Pin `=0.1.0` of all nine crates. Capabilities 29 and 30 are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`). Capability 31 is required, so a file written with `leaf_subblock_bytes` is refused by an older reader, not opened degraded, and the way back is to compile the artifact again with the option off (`pvec migrate --layout new` is #408, not built). A file written with all three off is byte for byte what 1.4.0 wrote.
 
 ## Publish order
 
