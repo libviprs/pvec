@@ -112,6 +112,11 @@ fn the_document_and_the_matrix_agree_on_the_raster_row() {
         "twenty-five",
         "twenty-six",
         "twenty-seven",
+        "twenty-eight",
+        "twenty-nine",
+        "thirty",
+        "thirty-one",
+        "thirty-two",
     ];
     assert!(
         d.contains(&format!("outcome of {} reader and file pairs", words[pairs - 11])),

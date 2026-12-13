@@ -36,7 +36,7 @@ The reader decides from the manifest and the block descriptors alone. No payload
 
 A rewrite that goes through the decoded model refuses when anything was skipped (`PartialOpen::ensure_lossless_rewrite`). A tool that must keep what it did not understand copies the blocks raw.
 
-The matrix in `tests/compat/matrix.txt` declares the outcome of twenty-seven reader and file pairs, with the readers `s_old` (geometry only, none of 14 to 30), `s_new` (every v1 capability plus a future one), `s_raster` (a 1.1.0 reader with every capability but 22 to 30), `r010` (the tagged 0.1.0 reader, capabilities 1 to 28 from `tests/compat/reader-0.1.0.caps`) and `v1`. The outcomes are written in the fixture, not computed by the harness, and `crates/pvec-container/tests/compat_matrix.rs` turns red if any of them changes.
+The matrix in `tests/compat/matrix.txt` declares the outcome of thirty-one reader and file pairs, with the readers `s_old` (geometry only, none of 14 to 30), `s_new` (every v1 capability plus a future one), `s_raster` (a 1.1.0 reader with every capability but 22 to 30), `r010` (the tagged 0.1.0 reader, capabilities 1 to 28 from `tests/compat/reader-0.1.0.caps`) and `v1`. The outcomes are written in the fixture, not computed by the harness, and `crates/pvec-container/tests/compat_matrix.rs` turns red if any of them changes.
 
 ## Deprecation lifecycle
 
