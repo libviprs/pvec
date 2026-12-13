@@ -465,7 +465,11 @@ impl Tier0Builder {
     /// Classifies a curve: cheap geometry is exact, anything else gets a measured preview, or is
     /// declared infeasible.
     pub fn add_curve(&mut self, id: EntityId, curve: &Curve) -> Result<(), Tier0Error> {
-        match tier0_outcome(id, curve, &self.params)? {
+        self.add_outcome(id, tier0_outcome(id, curve, &self.params)?)
+    }
+    /// Records an outcome that [`tier0_outcome`] already gave for this entity.
+    pub fn add_outcome(&mut self, id: EntityId, outcome: Tier0Outcome) -> Result<(), Tier0Error> {
+        match outcome {
             Tier0Outcome::Exact => self.add_exact(id),
             Tier0Outcome::Preview(preview) => self.add_preview(preview),
             Tier0Outcome::Infeasible(reason) => self.declare(id, reason),
@@ -610,8 +614,6 @@ impl Tier0Outcome {
         Ok(out)
     }
 }
-
-// ------------------------------------------------------------ previews
 
 fn point_at(curve: &Curve, t: f64) -> Result<Point2, InfeasibleReason> {
     curve.eval(t).map_err(|_| InfeasibleReason::EvaluatorRefused)
@@ -797,7 +799,6 @@ fn try_shape(
     if pts.is_empty() || pts.len() > MAX_PREVIEW_VERTICES {
         return Ok(None);
     }
-    // Measure with a placeholder bound, then store the real one.
     let probe = quantise(id, form, pts, 1.0)?;
     let measured = measure_deviation(curve, &probe)?;
     let extent = probe.offsets().iter().flatten().fold(0.0f64, |m, v| m.max(f64::from(v.abs())));
@@ -871,8 +872,6 @@ pub fn build_preview(
     }
     let is_ellipse_arc = matches!(curve, Curve::Trimmed(t) if matches!(t.basis(), Curve::Ellipse(_)));
     if let Curve::Polyline(line) = curve {
-        // Its control polygon is itself, which saves nothing: drop the vertices that are within the
-        // budget of the rest.
         for share in CHORD_TARGETS {
             let pts = simplify(line.vertices(), params.max_error * share);
             match try_shape(id, curve, PreviewForm::ChordPolyline, &pts, params) {
@@ -907,8 +906,6 @@ pub fn build_preview(
     }
     Ok(Err(InfeasibleReason::BoundNotMet))
 }
-
-// --------------------------------------------------------------- plan
 
 impl Tier0Plan {
     /// A plan from curves, one per entity.
@@ -1272,8 +1269,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-// -------------------------------------------------------------- scene
-
 /// How a refinement ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refined {
@@ -1362,8 +1357,6 @@ impl Scene {
         if entity.index() >= self.entities {
             return Err(Tier0Error::Unknown(entity));
         }
-        // The barrier. Nothing below this point runs for a result of a superseded view, or for one that
-        // would put something less refined over something more refined.
         if result.generation() < self.generation {
             self.dropped.stale_generation += 1;
             return Ok(Applied::Dropped(DropReason::StaleGeneration));

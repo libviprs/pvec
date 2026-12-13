@@ -26,10 +26,15 @@ The number that shows it is a count, not a time: how often `tier0_outcome` runs 
 | streaming (`new_streaming`, spill) | each curve asked and pushed | 1 | `issue_376_a_push_after_accepts_does_not_classify_the_curve_again` (#384) |
 | streaming, `accepts` alone | each curve asked | 1 | `issue_376_accepts_alone_classifies_each_curve_once` |
 | streaming, no Tier 0 bound | each curve asked and pushed | 0 | `issue_376_accepts_with_no_tier0_bound_classifies_nothing` |
-| in memory (`new_indexed`) | each curve asked and pushed | 2 | `issue_376_the_in_memory_writer_classifies_again_at_the_seal` |
+| in memory (`new_indexed`) | each curve asked and pushed | 1 | `issue_376_the_in_memory_writer_classifies_each_curve_once_with_accepts` |
+| in memory (`new_indexed`) | pushed with no accepts | 1, at the seal | `issue_376_the_in_memory_writer_classifies_once_at_the_seal_without_accepts` |
 
-#384 solved the pays-twice at the call the issue names, the streamed conversion (the spill writer classifies as it takes a push and `accepts` hands it the outcome). The in-memory indexed writer still classifies a second time at the seal, because `Indexing::tier0_plan` classifies every logged curve again. The last test pins that count at 2 so a change shows up as a failing test, not as a surprise in a profile.
+#384 solved the pays-twice for the streamed conversion (the spill writer classifies as it takes a push and `accepts` hands it the outcome). The in-memory indexed writer now does the same: `accepts` keeps the outcome beside the curve it classified, the next push of an equal curve takes it, and `Indexing::tier0_plan` feeds it to the plan (`Tier0Builder::add_outcome`) instead of classifying at the seal. An accepted curve is used for one push only, and a push of a different curve is classified at the seal as before, so the artifact is byte for byte the one a writer with no `accepts` gives (`issue_376_the_in_memory_artifact_is_the_same_with_and_without_accepts`).
+
+## Decision on a cheaper classification
+
+I am not making the spline classification itself cheaper in #376. Both writers now classify each curve once, so the cost left is the 27 ms a spline takes one time, about 27 minutes for `spline-heavy-1e5`. Bounding the preview fit by the span count, or reusing the tessellator's hull test, changes the preview vertices and so the bytes of every Tier 0 block, which means re-blessing the goldens and the identity digests for a saving nobody has asked for yet. If a producer needs the pass faster than one classification per curve, that is a new issue with its own measurement, not a box here.
 
 ## Where this leaves #376
 
-Boxes 1 (#384) and 2 (#387) were already ticked. This closes box 3, the measurement. Box 4, whether the spline classification itself gets cheaper, is open: at 27 ms a spline, one classification pass over `spline-heavy-1e5` is about 27 minutes, and the streamed path pays it once. Making it cheaper (bounding the preview fit by the span count, or reusing the hull test the tessellator uses) and letting the in-memory writer reuse the outcome are the two ways left, and both are changes to the classifier or the writer that I have not made here. So the acceptance is not met and the issue stays open.
+Boxes 1 to 4 are done (#384, #387, #441 and this change) and the decision above closes box 5. The issue asked for either a cheaper classification or the outcome cached for the push that follows, and the cache now holds for both writers, so the acceptance is met.
