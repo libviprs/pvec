@@ -94,6 +94,10 @@ pick.rs: PickIndex::refine(&mut self, id: EntityId, curve: Curve) -> Result<Enti
 pick.rs: PickIndex::query_point(&self, p: Point2, tol: PickTolerance) -> Option<Pick>
 pick.rs: PickIndex::query_rect(&self, r: Bounds2, mode: RectMode) -> EntityIdBatch
 pick.rs: PickIndex::query_nearest(&self, p: Point2, max_dist: f64) -> Option<Pick>
+pick.rs: PickIndex::last_query_examined(&self) -> usize
+pick.rs: PickIndex::held(&self) -> usize
+pick.rs: PickIndex::fill_from_reader(&mut self, reader: &PvecReader) -> Result<usize, PvecError>
+pick.rs: PickIndex::fill_region(&mut self, reader: &PvecReader, region: Bounds2) -> Result<usize, PvecError>
 reader.rs: impl BlockSource for Source
 reader.rs: pub type LoadedEntity = (Option<u32>, EntityId, Curve, u32)
 reader.rs: pub struct PvecReader
