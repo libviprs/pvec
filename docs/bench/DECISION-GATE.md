@@ -20,7 +20,7 @@ The rows are in rank order: an armed exact count first, then the candidates that
 
 | Candidate | Primary metric | Baseline | A/A spread | Armed | Verdict |
 |---|---|---|---|---|---|
-| #338 `tessellate_into` | allocations per curve (count) | `allocs_per_tess` 1 on every kind and budget, facade 4 to 10 | 0 | armed (exact count) | runs |
+| #338 `tessellate_into` | allocations per curve (count) | `allocs_per_tess` 1 on every kind and budget, facade 4 to 22 | 0 | armed (exact count) | runs |
 | libviprs/libviprs#1832 flatten against instance | stored bytes (ADR 0017 sets the threshold) | `file_bytes` 17,824,896 (architectural-1e6), 122,753,728 (spline-heavy-1e6) | 0 | armed (exact count) | runs |
 | #344 leaf and payload block size, codecs | bytes moved per viewport, Tier 0 times held | `bytes_total` 962,507,059 and 1238 ranges (architectural-1e6), 3,500,230,923 and 5184 (spline-heavy-1e6) | bytes 0, Tier 0 time up to 1.5 | bytes armed (exact count), Tier 0 time not armed | runs after |
 | libviprs/libviprs#1831 streamed conversion | tracked peak at 4M entities | none in #334 (a libviprs row) | none | not armed, no baseline | runs after |
@@ -40,7 +40,7 @@ The derived display blocks have no issue and stay deferred, as the EPIC says.
 
 ## Per candidate
 
-- #338 runs first because its primary metric is an exact count and the baseline gives it a number the rule can use: one allocation per tessellation, ten through the facade.
+- #338 runs first because its primary metric is an exact count and the baseline gives it a number the rule can use: one allocation per tessellation, four to twenty-two through the facade.
 - libviprs/libviprs#1832 runs on its stored bytes, which are a count. The modelled viewport cost is a time and is not armed, so ADR 0017's threshold is read on the bytes.
 - #344 runs after a quiet baseline of the progressive report: its bytes are armed, but the rule holds the Tier 0 times, and those are not.
 - libviprs/libviprs#1831 runs after #343, which is in, and needs a baseline row for the tracked peak at 4M entities that #334 does not have. The 1e8 writer row (#366) did not run (disk on MERCURY).
