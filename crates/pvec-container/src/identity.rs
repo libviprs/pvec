@@ -39,8 +39,12 @@ pub const CARRY_BYTES_PER_ENTITY: u64 = 350;
 const VERSION: u16 = 1;
 const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32 + 2 + 2 + 4 + 24;
 const ROW: usize = 8 + 4;
-const MAP_MAGIC: [u8; 4] = *b"PVIM";
-const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
+pub(crate) const MAP_MAGIC: [u8; 4] = *b"PVIM";
+pub(crate) const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
+pub(crate) const MAP_VERSION: u16 = 1;
+
+/// The block kind of a page of the id map kept in the artifact (`docs/IDENTITY.md` section 10).
+pub const IDENTITY_MAP_KIND: u16 = 17;
 
 /// Why identity was refused. The section is, and the file is not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +75,8 @@ pub enum IdentityError {
     Overflow,
     /// IDENT-05: a successor record that names a live id as retired, an id the table does not hold as its successor, or that is out of order.
     Successor,
+    /// IDENT-12: map pages that disagree with the header (the flag, the cells, the counts) or whose bytes are not the map the header names.
+    EmbeddedMap,
 }
 
 impl IdentityError {
@@ -88,6 +94,7 @@ impl IdentityError {
             IdentityError::Directory => "IDENT-10",
             IdentityError::Overflow => "IDENT-11",
             IdentityError::Successor => "IDENT-05",
+            IdentityError::EmbeddedMap => "IDENT-12",
         }
     }
 }
@@ -122,6 +129,9 @@ impl fmt::Display for IdentityError {
             IdentityError::Successor => {
                 write!(f, "a successor record names a live id as retired or an id no entity holds ({r})")
             }
+            IdentityError::EmbeddedMap => {
+                write!(f, "the embedded id map disagrees with the header or is not the map it names ({r})")
+            }
         }
     }
 }
@@ -146,7 +156,7 @@ pub struct IdentityHeader {
     pub id_map: [u8; 32],
     /// How the id pages are laid out: 0 rows, 1 delta. This reader refuses a table that names 1.
     pub page_encoding: u16,
-    /// Bit 0 a lookup page is present, bit 1 successor records are present, bit 2 a weak list is present. Bits this reader does not know are ignored.
+    /// Bit 0 a lookup page is present, bit 1 successor records are present, bit 2 a weak list is present, bit 3 the id map is kept in the artifact (kind 17). Bits this reader does not know are ignored.
     pub flags: u32,
 }
 
@@ -417,27 +427,7 @@ impl IdentityTable {
     }
 
     pub(crate) fn blocks(&self) -> Vec<RawBlock> {
-        let raw = |kind: u16, cell: u32, count: u32, stored: Vec<u8>| RawBlock {
-            kind,
-            subtype: 0,
-            cell,
-            count,
-            bounds: None,
-            flags: 0,
-            codec: 0,
-            capability: IDENTITY_CAPABILITY.get() as u16,
-            uncompressed_length: stored.len() as u32,
-            stored,
-        };
-        let packed = |mut block: RawBlock| {
-            let deflated = compress(Codec::Deflate, &block.stored);
-            if deflated.len() < block.stored.len() && deflated.len() * 32 >= block.stored.len() {
-                block.codec = Codec::Deflate.id();
-                block.stored = deflated;
-            }
-            block
-        };
-        let mut out = vec![raw(IDENTITY_HEADER_KIND, 0, 1, encode_header(&self.header))];
+        let mut out = vec![raw_block(IDENTITY_HEADER_KIND, 0, 1, encode_header(&self.header))];
         if let Some(h) = &self.held {
             for (page, (ids, changed)) in h
                 .ids
@@ -455,7 +445,7 @@ impl IdentityTable {
                     b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
                     b
                 };
-                out.push(packed(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
+                out.push(packed_block(raw_block(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
             }
             if self.header.flags & 1 != 0 {
                 let mut firsts = Vec::new();
@@ -467,7 +457,12 @@ impl IdentityTable {
                             h.ids[*e as usize].get().to_le_bytes().into_iter().chain(e.to_le_bytes())
                         })
                         .collect();
-                    out.push(packed(raw(IDENTITY_LOOKUP_KIND, page as u32, rows.len() as u32, b)));
+                    out.push(packed_block(raw_block(
+                        IDENTITY_LOOKUP_KIND,
+                        page as u32,
+                        rows.len() as u32,
+                        b,
+                    )));
                 }
                 firsts.extend_from_slice(&(h.successors.len() as u32).to_le_bytes());
                 for (retired, live) in &h.successors {
@@ -475,7 +470,7 @@ impl IdentityTable {
                     firsts.extend_from_slice(&live.to_le_bytes());
                 }
                 firsts.extend_from_slice(&0u32.to_le_bytes());
-                out.push(packed(raw(IDENTITY_INDEX_KIND, 0, 1, firsts)));
+                out.push(packed_block(raw_block(IDENTITY_INDEX_KIND, 0, 1, firsts)));
             }
         }
         out
@@ -559,7 +554,7 @@ impl IdMap {
     /// Parses a map: keys strictly ascending and within the limits, every id below `next_id`, no byte left over.
     pub fn decode(b: &[u8]) -> Result<IdMap, IdentityError> {
         use IdentityError::Malformed;
-        if b.len() < MAP_FIXED || b[..4] != MAP_MAGIC || u16::from_le_bytes([b[4], b[5]]) != VERSION {
+        if b.len() < MAP_FIXED || b[..4] != MAP_MAGIC || u16::from_le_bytes([b[4], b[5]]) != MAP_VERSION {
             return Err(Malformed);
         }
         let count = u32::from_le_bytes(b[36..40].try_into().expect("four bytes")) as usize;
@@ -597,13 +592,13 @@ impl IdMap {
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out =
             Vec::with_capacity(MAP_FIXED + self.records.iter().map(|(k, _)| k.len() + 22).sum::<usize>());
-        out.extend_from_slice(&MAP_MAGIC);
-        out.extend_from_slice(&VERSION.to_le_bytes());
-        out.extend_from_slice(&self.scheme.to_le_bytes());
-        out.extend_from_slice(&self.ordinal.to_le_bytes());
-        out.extend_from_slice(&self.next_id.to_le_bytes());
-        out.extend_from_slice(&self.lineage);
-        out.extend_from_slice(&(self.records.len() as u32).to_le_bytes());
+        out.extend_from_slice(&map_fixed(
+            self.scheme,
+            self.ordinal,
+            self.next_id,
+            &self.lineage,
+            self.records.len() as u32,
+        ));
         for (k, r) in &self.records {
             out.extend_from_slice(&(k.len() as u16).to_le_bytes());
             out.extend_from_slice(k);
@@ -775,6 +770,92 @@ pub fn carry(
     let map = id_map(&header, entities, &table)?;
     table.header.id_map = sha256(&map);
     Ok((table, map))
+}
+
+pub(crate) fn map_fixed(scheme: u16, ordinal: u32, next_id: u64, lineage: &[u8; 16], count: u32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(MAP_FIXED);
+    out.extend_from_slice(&MAP_MAGIC);
+    out.extend_from_slice(&MAP_VERSION.to_le_bytes());
+    out.extend_from_slice(&scheme.to_le_bytes());
+    out.extend_from_slice(&ordinal.to_le_bytes());
+    out.extend_from_slice(&next_id.to_le_bytes());
+    out.extend_from_slice(lineage);
+    out.extend_from_slice(&count.to_le_bytes());
+    out
+}
+
+pub(crate) fn raw_block(kind: u16, cell: u32, count: u32, stored: Vec<u8>) -> RawBlock {
+    RawBlock {
+        kind,
+        subtype: 0,
+        cell,
+        count,
+        bounds: None,
+        flags: 0,
+        codec: 0,
+        capability: IDENTITY_CAPABILITY.get() as u16,
+        uncompressed_length: stored.len() as u32,
+        stored,
+    }
+}
+
+pub(crate) fn packed_block(mut block: RawBlock) -> RawBlock {
+    let deflated = compress(Codec::Deflate, &block.stored);
+    if deflated.len() < block.stored.len() && deflated.len() * 32 >= block.stored.len() {
+        block.codec = Codec::Deflate.id();
+        block.stored = deflated;
+    }
+    block
+}
+
+pub(crate) fn map_blocks(map: &[u8]) -> Result<Vec<RawBlock>, IdentityError> {
+    IdMap::decode(map).map_err(|_| IdentityError::WrongMap)?;
+    let mut out = Vec::new();
+    let (mut at, mut page_start, mut in_page) = (MAP_FIXED, MAP_FIXED, 0u32);
+    while at < map.len() {
+        let len = usize::from(u16::from_le_bytes([map[at], map[at + 1]]));
+        at += 2 + len + 20;
+        in_page += 1;
+        if in_page == IDS_PER_PAGE || at == map.len() {
+            out.push(packed_block(raw_block(
+                IDENTITY_MAP_KIND,
+                out.len() as u32,
+                in_page,
+                map[page_start..at].to_vec(),
+            )));
+            page_start = at;
+            in_page = 0;
+        }
+    }
+    Ok(out)
+}
+
+pub(crate) fn assemble_map(
+    header: &IdentityHeader,
+    entities: u64,
+    pages: impl Iterator<Item = Result<(u32, u32, Vec<u8>), IdentityError>>,
+    mut out: impl FnMut(&[u8]) -> Result<(), IdentityError>,
+) -> Result<(), IdentityError> {
+    let entities = u32::try_from(entities).map_err(|_| IdentityError::EmbeddedMap)?;
+    let fixed = map_fixed(header.scheme, header.ordinal, header.next_id, &header.lineage, entities);
+    let mut digest = crate::integrity::Sha256::new();
+    digest.update(&fixed);
+    out(&fixed)?;
+    let (mut total, mut short) = (0u64, false);
+    for (i, page) in pages.enumerate() {
+        let (cell, count, bytes) = page?;
+        if short || cell as usize != i || count == 0 || count > IDS_PER_PAGE {
+            return Err(IdentityError::EmbeddedMap);
+        }
+        short = count != IDS_PER_PAGE;
+        total += u64::from(count);
+        digest.update(&bytes);
+        out(&bytes)?;
+    }
+    if total != u64::from(entities) || digest.finalize() != header.id_map {
+        return Err(IdentityError::EmbeddedMap);
+    }
+    Ok(())
 }
 
 fn put_varint(mut v: u64, out: &mut Vec<u8>) {

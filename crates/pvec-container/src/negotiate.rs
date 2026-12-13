@@ -153,7 +153,7 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 16 belong to capability 30) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30) names another capability, or none",
     ),
 ];
 
@@ -161,7 +161,7 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
 /// (ADR 0018, ADR 0019). A block of one of these kinds must name its owner in its directory entry (`NEGOTIATE-06`);
 /// a reader that implements the owner is handed the block, and one that does not skips it as a kind it does
 /// not know. `DIR-02` is untouched: a kind the format defines still names no capability.
-pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 8] = [
+pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9] = [
     (9, "raster_index", CapabilityId::new(21)),
     (10, "raster_tiles", CapabilityId::new(21)),
     (11, "calibration", CapabilityId::new(22)),
@@ -170,6 +170,7 @@ pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 8] = [
     (14, "identity_ids", CapabilityId::new(30)),
     (15, "identity_lookup", CapabilityId::new(30)),
     (16, "identity_index", CapabilityId::new(30)),
+    (17, "identity_map", CapabilityId::new(30)),
 ];
 
 impl fmt::Display for Refusal {

@@ -15,6 +15,7 @@ mod engine;
 pub mod error;
 pub mod header;
 pub mod identity;
+pub mod identity_spill;
 pub mod integrity;
 pub mod limits;
 pub mod manifest;
