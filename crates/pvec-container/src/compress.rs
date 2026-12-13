@@ -13,6 +13,7 @@
 //! stream that ends short is [`CodecError::Short`], never a short block.
 
 use crate::directory::BlockKind;
+use crate::limits::Limits;
 use lz4_flex::block::DecompressError;
 use miniz_oxide::inflate::TINFLStatus;
 
@@ -181,6 +182,9 @@ pub fn decompress_into(codec: Codec, stored: &[u8], out: &mut [u8]) -> Result<()
 /// [`decompress_into`]. The reader decodes into aligned storage and does not call this; it is for callers
 /// that want the bytes owned.
 pub fn decompress(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, CodecError> {
+    if declared as u64 > u64::from(Limits::DEFAULT.max_block_bytes) {
+        return Err(CodecError::Overrun { declared: declared as u64 });
+    }
     let mut out = vec![0u8; declared];
     decompress_into(codec, stored, &mut out).map(|()| out)
 }
