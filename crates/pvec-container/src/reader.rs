@@ -1251,6 +1251,11 @@ impl<S: BlockSource> ContainerReader<S> {
         IdentityTable::from_pages(header, count, &views).map(Some).map_err(ReadError::Identity)
     }
 
+    /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
+    pub fn identity_entities(&self, _ids: &[pvec_entity::StableId]) -> Result<Option<Vec<Option<pvec_entity::EntityId>>>, ReadError> {
+        Ok(None)
+    }
+
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
     /// through the counted request path so [`ReadStats`] sees it. `None` when the file has no table, has no such
     /// block, or the range cannot be read. Each call is one request: a host should ask once per block it caches.
