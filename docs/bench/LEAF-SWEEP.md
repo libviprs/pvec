@@ -34,7 +34,7 @@ in every table. Deflate stands for the hot blocks, which is what `CodecPolicy::h
   block): pure-Rust decoders (lz4_flex, miniz_oxide, ruzstd), every block a viewport touches, mean seconds over the 200 viewports. A codec is not
   judged on bytes alone: zstd is only adopted if it wins by the rule's margin on bytes without losing decode time. On the shipped arm of
   architectural-1e6 the column reads lz4 0.013 s, deflate 0.074 s, zstd3 0.156 s, zstd9 0.138 s (ruzstd is the slow one here). The slow profile is still open.
-* The sweep was rerun untimed on the corpus refreshed by #332 (`corpus.lock.json` of 13 December): every column but `decode_s` came out identical to the first run, so the committed rows stand. The decode column is from the bench queue job `pvec-e344-sweep`. The bytes and ranges are host independent (an earlier NAS x86_64 run gave the same numbers); rustc 1.99.1.
+* The sweep was rerun untimed on the corpus refreshed by #332 (`corpus.post159.lock.json`, which #332 regenerated): every column but `decode_s` came out identical to the first run, so the committed rows stand. The decode column is from the bench queue job `pvec-e344-sweep`. The bytes and ranges are host independent (an earlier NAS x86_64 run gave the same numbers); rustc 1.99.1.
 
 ## Result: total bytes of the 200 viewports
 
