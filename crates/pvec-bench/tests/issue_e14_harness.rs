@@ -77,10 +77,19 @@ fn the_aa_rules_are_the_widest_spread_per_metric() {
     let a = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,tier0_s,1.00,\nstage,f,p,x,p95,tier0_s,2.00,\nstage,e,p,x,p95,gap,,n\n";
     let b = "table,entry,platform,arm,param,metric,value,note\nstage,e,p,x,p95,tier0_s,1.10,\nstage,f,p,x,p95,tier0_s,2.02,\nstage,e,p,x,p95,gap,,n\n";
     let toml = aa_rules(&[(a, b)]).expect("rules");
-    // |1.00 - 1.10| / mean 1.05 is the wider of the two
     assert!(toml.contains("[spread]"), "{toml}");
     assert!(toml.contains("\"tier0_s\" = 0.0952"), "{toml}");
     assert!(!toml.contains("gap"), "{toml}");
+}
+
+#[test]
+fn the_aa_rules_key_a_geometry_case_by_curve_transform_and_budget() {
+    let head = "table,entry,platform,curve,transform,budget_px,metric,value,note\n";
+    let a = format!("{head}eval,e,p,line,identity,,ns_per_tess,10.0,\neval,e,p,arc,identity,0.5,ns_per_tess,100.0,\n");
+    let b = format!("{head}eval,e,p,line,identity,,ns_per_tess,10.0,\neval,e,p,arc,identity,0.5,ns_per_tess,100.0,\n");
+    let toml = aa_rules(&[(a.as_str(), b.as_str())]).expect("rules");
+    assert!(toml.contains("\"ns_per_tess\" = 0.0000"), "{toml}");
+    assert!(!toml.contains("\"budget_px\""), "{toml}");
 }
 
 #[test]
