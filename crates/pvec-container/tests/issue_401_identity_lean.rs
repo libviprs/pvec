@@ -62,11 +62,11 @@ fn a_first_revision_is_answered_without_a_table_under_any_budget() {
 #[test]
 fn the_table_is_sixteen_bytes_an_entity_not_twenty_eight() {
     let (_, second) = two_revisions(N);
-    let r = open(file_of(&second), 1_900_000);
+    let r = open(file_of(&second), 2_100_000);
     let t = r.identity_table();
     assert!(
         t.is_ok(),
-        "65,541 entities at 16 bytes are 1,048,656 bytes, under 1,900,000 with one 787,192 byte page in flight: {t:?}"
+        "65,541 entities at 16 bytes are 1,048,656 bytes, under 2,100,000 with one deflated page decoded beside them (the least that fits is 2,082,763): {t:?}"
     );
 }
 

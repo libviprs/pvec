@@ -201,7 +201,6 @@ pub(crate) fn plan_layout(
         vec![DirectoryPointer { kind: DirectoryPointer::KIND_BLOCK, offset: 0, length: 0 }];
     manifest.block_checksums = sealed.then_some(ByteRange { offset: 0, length: 0 });
     manifest.artifact_digest = (integrity == Integrity::Full).then_some([0u8; 32]);
-
     let manifest_len = manifest.encode()?.len() as u64;
     let mut at = Header::LEN as u64 + manifest_len;
     let mut entries: Vec<BlockEntry> = Vec::with_capacity(blocks.len());
@@ -1225,7 +1224,6 @@ impl ContainerWriter {
                 bytes: t.bytes.clone(),
             });
         }
-
         blocks.sort_by_key(|b| b.first_seen);
         let by = |key: SortKey, a: Ordering| if self.sorts(key) { a } else { Ordering::Equal };
         blocks.sort_by(|a, b| {
@@ -1240,9 +1238,7 @@ impl ContainerWriter {
         for b in blocks {
             raw.push(pack_planned(policy, b)?);
         }
-
         raw.extend(self.raster_blocks()?);
-
         raw.extend(self.calibration.take());
         raw.extend(self.source_revision.take());
         if let Some(t) = self.identity.take() {
@@ -1340,7 +1336,6 @@ pub(crate) fn advanced_size(shape: &AdvancedShape) -> u64 {
 
 pub(crate) fn plan_chunks(curves: &[(EntityId, u64, &[EntityId])], limit: u32) -> Vec<Vec<usize>> {
     let at = |id: EntityId| curves.binary_search_by_key(&id, |c| c.0).ok();
-
     let mut parent: Vec<usize> = (0..curves.len()).collect();
     fn root(parent: &mut [usize], mut i: usize) -> usize {
         while parent[i] != i {
@@ -1456,7 +1451,6 @@ pub(crate) fn stream_block_of(
 
 pub(crate) fn pack_planned(policy: CodecPolicy, b: Planned) -> Result<RawBlock, WriteError> {
     let uncompressed_length = u32::try_from(b.bytes.len()).map_err(|_| WriteError::TooLarge)?;
-
     let (codec, stored) = pack(policy.for_kind(b.kind), b.bytes);
     let mut flags = if matches!(
         b.kind,
@@ -1489,11 +1483,8 @@ pub(crate) fn pack_planned(policy: CodecPolicy, b: Planned) -> Result<RawBlock, 
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RasterRules {
-    /// Bytes of the coarsest levels the index blocks hold inline, over every raster.
     pub(crate) inline_bytes: u64,
-    /// Bytes a chunk of tiles holds at most.
     pub(crate) chunk_bytes: u32,
-    /// Whether the headers of the tiles are checked.
     pub(crate) sniff: bool,
 }
 
@@ -1519,7 +1510,6 @@ pub(crate) fn raster_blocks_of<E>(
     let Some(&first) = metas.keys().next() else { return Ok(()) };
     let stream = placements.ok_or(WriteError::Raster(IndexError::NoIndex { raster: first }))?;
     let placements = decode_rasters(&stream.payload).map_err(WriteError::Placement)?;
-
     type Plan<'a> = (u32, &'a Placement, Vec<(u32, u32)>);
     let mut plans: Vec<Plan<'_>> = Vec::with_capacity(metas.len());
     for &id in metas.keys() {
@@ -1528,9 +1518,7 @@ pub(crate) fn raster_blocks_of<E>(
         let grid = (0..n).map(|l| raster::grid_of(p.width, p.height, u32::from(p.tile_edge), n, l)).collect();
         plans.push((id, p, grid));
     }
-
     let mut left = u64::from(Limits::DEFAULT.max_raster_tiles);
-
     let mut inline: BTreeMap<u32, u32> = plans.iter().map(|(id, _, _)| (*id, 0)).collect();
     let mut candidates: Vec<(u32, u32, u64)> = Vec::new();
     for (id, _, grid) in &plans {
@@ -1709,7 +1697,16 @@ impl std::error::Error for RecalibrateError {}
 /// layout, so the input is checked first: its digest when it has one (one whole-file read) and every block against
 /// its checksum when it has a table, so a damaged block is refused rather than sealed again.
 pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, RecalibrateError> {
+    rewrite(bytes, Some(calibration))
+}
+
+/// The canonical rewrite behind [`recalibrate`] and `pvec migrate` (issue 349): `None` keeps the calibration block as
+/// it is stored, `Some(c)` replaces it with `c` or removes it for `Some(None)`. The input is checked first, exactly
+/// as `recalibrate` says, so a damaged file is refused and never sealed again.
+pub fn rewrite(bytes: &[u8], calibration: Option<Option<&Calibration>>) -> Result<Vec<u8>, RecalibrateError> {
     use crate::integrity::IntegrityError;
+    let replace = calibration.is_some();
+    let calibration = calibration.flatten();
     use crate::reader::{BlockId, ContainerReader, ReadError, ReaderConfig};
     let read = RecalibrateError::Read;
     let block = calibration.map(calibration_block).transpose().map_err(RecalibrateError::Write)?;
@@ -1731,7 +1728,7 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
                 return Err(read(ReadError::Integrity(e)));
             }
         }
-        if e.kind == CALIBRATION_KIND {
+        if e.kind == CALIBRATION_KIND && replace {
             if block.is_some() {
                 let old = reader.read_block(BlockId(i as u32)).map_err(read)?;
                 let old = old.as_bytes();
@@ -1754,7 +1751,9 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             stored: stored.to_vec(),
         });
     }
-    manifest.capabilities.retain(|d| d.id != CALIBRATION_CAPABILITY);
+    if replace {
+        manifest.capabilities.retain(|d| d.id != CALIBRATION_CAPABILITY);
+    }
     if let Some(block) = block {
         let registry = Registry::v1();
         let entry = registry.get(CALIBRATION_CAPABILITY).expect("capability 22 is registered");
@@ -1764,7 +1763,6 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             version: entry.version,
         });
         manifest.capabilities.sort_by_key(|d| d.id);
-
         let at = blocks.partition_point(|b| b.kind <= CALIBRATION_KIND);
         blocks.insert(at, block);
     }

@@ -1,5 +1,3 @@
-//! The viewport plan for one raster (issue pvec#220, `docs/STREAMING.md` chapter 9).
-
 use crate::directory::Aabb;
 use crate::viewport::{PlanSource, ViewportQuery};
 use pvec_components::Placement;
@@ -76,9 +74,7 @@ pub enum RasterPlanError {
     Skipped,
 }
 
-/// The most cells of one level window the plan will look at. It is `LIMIT-14`'s default tile count: an
-/// index cannot hold more tiles than that, so a window past it is not one a plan hands on.
-const MAX_WINDOW_CELLS: u64 = 1 << 20;
+const MAX_WINDOW_CELLS: u64 = 1 << 16;
 
 /// The level whose pixels are not coarser than the device's sharper direction wants.
 ///
@@ -105,8 +101,6 @@ pub fn choose_level(pixel_to_source: &[f64; 6], scale: f64, levels: u32) -> u32 
     top - if halvings >= f64::from(top) { top } else { halvings as u32 }
 }
 
-/// The (col, row) window `[col0, col1] x [row0, row1]` of `level` that the viewport's box covers, or
-/// `None` when it misses the level. `inverse` maps source space to full-resolution pixels.
 fn window(grid: &RasterGrid, level: u32, inverse: &[f64; 6], query: &ViewportQuery) -> Option<[u64; 4]> {
     let shrink = (1u64 << (grid.levels - 1 - level)) as f64;
     let (lo, hi) = (query.bounds.min(), query.bounds.max());
@@ -131,7 +125,6 @@ fn window(grid: &RasterGrid, level: u32, inverse: &[f64; 6], query: &ViewportQue
         if c.is_nan() || (i < 2 && c >= count as f64) || (i >= 2 && c < 0.0) {
             return None;
         }
-        // saturated in f64 first, so the cast is exact
         out[i] = c.clamp(0.0, (count - 1) as f64) as u64;
     }
     (out[0] <= out[2] && out[1] <= out[3]).then_some(out)
@@ -202,8 +195,6 @@ pub fn plan_raster(
     }
 }
 
-/// The stored, non-inline tiles as byte ranges in file order, a gap of at most `gap` bytes bridged while a
-/// range stays within `max` bytes. A tile longer than `max` is a range of its own.
 fn merge_ranges(tiles: &[PlannedTile], gap: u32, max: u32) -> Vec<(u64, u32)> {
     let mut spans: Vec<(u64, u64)> = tiles
         .iter()
@@ -251,7 +242,6 @@ pub fn plan_placed<R: PlanSource>(
         height: placement.height,
         tile_edge: u32::from(placement.tile_edge),
         levels: u32::from(placement.levels),
-        // the host decodes every tile to RGBA whatever the placement says, so a decoded tile is four bytes a pixel
         channels: 4,
     };
     let slot = tile_slots(reader, raster, index);

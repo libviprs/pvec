@@ -11,7 +11,8 @@ use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IdentityError, IdentityHeader, IdentityTable, decode_header,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDS_PER_PAGE,
+    IdentityError, IdentityHeader, IdentityTable, decode_header, decode_index, decode_lookup_page,
     entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
@@ -25,6 +26,7 @@ use pvec_components::{
     SOURCE_REVISION_KIND, SourceRevision, SourceRevisionError, StreamError, decode_calibration,
     decode_source_revision, read_rasters, read_streams,
 };
+use pvec_entity::{EntityId, StableId};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -246,7 +248,6 @@ impl DecodedBlock {
         DecodedBlock { id, entry, bytes, _reservation: reservation }
     }
 
-    /// Gives up the storage and the room it is charged for, so the reader can pool them.
     pub(crate) fn into_parts(self) -> (AlignedBytes, Reservation) {
         (self.bytes, self._reservation)
     }
@@ -608,7 +609,6 @@ impl Shared {
         let id =
             self.core.raster_index_block(raster).ok_or(ReadError::Raster(IndexError::NoIndex { raster }))?;
         let entry = self.core.check_readable(id)?;
-
         if entry.codec != crate::directory::CODEC_NONE {
             return Err(ReadError::Raster(IndexError::Block { raster, subtype: 0 }));
         }
@@ -624,7 +624,6 @@ impl Shared {
         if let Some(index) = self.raster_cached(raster) {
             return Ok(index);
         }
-
         let ceiling = u64::from(self.config.limits.max_raster_tiles);
         let limit =
             |declared| LimitExceeded { limit: crate::limits::LimitKind::RasterTiles, declared, ceiling };
@@ -637,7 +636,6 @@ impl Shared {
                 IndexError::TooManyTiles { declared, .. } => ReadError::Limit(limit(before + declared)),
                 other => ReadError::Raster(other),
             })?;
-
         if index.levels().len() != usize::from(placement.levels) {
             return Err(ReadError::Raster(IndexError::Grid { level: index.levels().len() as u32 }));
         }
@@ -645,7 +643,6 @@ impl Shared {
             .check_grid(placement.width, placement.height, u32::from(placement.tile_edge))
             .map_err(ReadError::Raster)?;
         self.core.check_raster_blocks(raster, &index).map_err(ReadError::Raster)?;
-
         let room = (core::mem::size_of_val(index.tiles()) + block.as_bytes().len()) as u64;
         let reservation = self.reserve(room)?;
         let index = Arc::new(index);
@@ -727,7 +724,6 @@ impl Shared {
                 found,
             }));
         }
-
         sniff_tile(placement, self.config.limits.max_tile_bytes, &bytes).map_err(ReadError::Tile)?;
         Ok(bytes)
     }
@@ -1182,6 +1178,11 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         };
         let entries = self.entries();
+        for e in entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND || e.kind == IDENTITY_INDEX_KIND) {
+            if e.subtype != 0 || e.flags != 0 || (e.kind == IDENTITY_INDEX_KIND && e.cell != 0) {
+                return Err(ReadError::Identity(IdentityError::Directory));
+            }
+        }
         let count = entity_count(entries);
         self.shared.config.limits.check(LimitKind::EntitiesPerArtifact, count)?;
         let mut pages = Vec::new();
@@ -1191,18 +1192,94 @@ impl<S: BlockSource> ContainerReader<S> {
             }
             pages.push((i, e.cell, e.count));
         }
-        if header.ordinal == 0 {
+        let table = if header.ordinal == 0 {
             if !pages.is_empty() {
                 return Err(ReadError::Identity(IdentityError::Pages));
             }
-            return IdentityTable::first(header, u32::try_from(count).map_err(|_| IdentityError::Pages)?)
-                .map(Some)
-                .map_err(ReadError::Identity);
+            IdentityTable::first(header, u32::try_from(count).map_err(|_| IdentityError::Pages)?)
+                .map_err(ReadError::Identity)?
+        } else {
+            let room = self.shared.reserve(count.saturating_mul(16))?;
+            let rows = pages.iter().map(|(i, cell, n)| -> Result<_, ReadError> {
+                Ok((*cell, *n, self.read_block(BlockId(*i as u32))?))
+            });
+            IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())?
+                .with_room(room)
+        };
+        if table.header.flags & 2 == 0 {
+            return Ok(Some(table));
         }
-        let room = self.shared.reserve(count.saturating_mul(16))?;
-        let rows = pages.iter().map(|(i, cell, n)| Ok((*cell, *n, self.read_block(BlockId(*i as u32))?)));
-        IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())
-            .map(|t| Some(t.with_room(room)))
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(ReadError::Identity(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(ReadError::Identity)?
+            .successors;
+        let records = records.into_iter().map(|(r, l)| (StableId::new(r), StableId::new(l))).collect();
+        table.with_successors(records).map(Some).map_err(ReadError::Identity)
+    }
+
+    /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
+    pub fn identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError> {
+        let entries = self.entries();
+        let bad = |e: IdentityError| ReadError::Identity(e);
+        let mut indexes = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_INDEX_KIND);
+        let pages: Vec<(usize, &BlockEntry)> =
+            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_LOOKUP_KIND).collect();
+        let Some((ii, ie)) = indexes.next() else {
+            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
+        };
+        if indexes.next().is_some()
+            || ie.cell != 0
+            || ie.subtype != 0
+            || ie.flags != 0
+            || pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0)
+        {
+            return Err(bad(IdentityError::Directory));
+        }
+        let index_id = BlockId(ii as u32);
+        if self.partial_open().is_some_and(|p| p.blocks.iter().any(|b| b.block == index_id)) {
+            return Ok(None);
+        }
+        let entities = entity_count(entries);
+        let mut total = 0u64;
+        for (i, (_, e)) in pages.iter().enumerate() {
+            let last = i + 1 == pages.len();
+            if e.cell as usize != i
+                || e.count == 0
+                || e.count > IDS_PER_PAGE
+                || (e.count != IDS_PER_PAGE && !last)
+            {
+                return Err(bad(IdentityError::Pages));
+            }
+            total += u64::from(e.count);
+        }
+        if total != entities {
+            return Err(bad(IdentityError::Pages));
+        }
+        if ids.is_empty() {
+            return Ok(Some(Vec::new()));
+        }
+        let firsts = decode_index(self.read_block(index_id)?.as_bytes(), pages.len()).map_err(bad)?.firsts;
+        let mut wanted: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (n, id) in ids.iter().enumerate() {
+            if let Some(p) = firsts.partition_point(|f| *f <= id.get()).checked_sub(1) {
+                wanted.entry(p).or_default().push(n);
+            }
+        }
+        let mut out = vec![None; ids.len()];
+        for (p, slots) in wanted {
+            let (block, e) = pages[p];
+            let bytes = self.read_block(BlockId(block as u32))?;
+            let rows = decode_lookup_page(bytes.as_bytes(), e.count, firsts[p], entities).map_err(bad)?;
+            for n in slots {
+                if let Ok(r) = rows.binary_search_by_key(&ids[n].get(), |r| r.0) {
+                    out[n] = Some(EntityId::new(rows[r].1).map_err(|_| bad(IdentityError::Pages))?);
+                }
+            }
+        }
+        Ok(Some(out))
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
