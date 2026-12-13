@@ -41,7 +41,11 @@ fn big(t: &IdentityTable) -> Vec<u8> {
 }
 
 fn open(bytes: Vec<u8>) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: ReaderCapabilities::v1(), limits: Limits::DEFAULT, ..ReaderConfig::default() };
+    let cfg = ReaderConfig {
+        capabilities: ReaderCapabilities::v1(),
+        limits: Limits::DEFAULT,
+        ..ReaderConfig::default()
+    };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
 
@@ -57,12 +61,15 @@ fn entity(i: u32) -> EntityId {
 fn issue_426_a_table_with_the_lookup_flag_writes_one_kind_15_page_per_32768_ids_and_one_kind_16_block() {
     let t = reversed_second(N, 1);
     let a = Art::new(big(&t));
-    let pages: Vec<(u32, u32, u16)> =
+    let pages: Vec<_> =
         a.entries.iter().filter(|e| e.kind == 15).map(|e| (e.cell, e.count, e.capability)).collect();
     assert_eq!(pages, [(0, IDS_PER_PAGE, 30), (1, IDS_PER_PAGE, 30), (2, 5, 30)]);
     let index: Vec<_> = a.entries.iter().filter(|e| e.kind == 16).collect();
     assert_eq!(index.len(), 1);
-    assert_eq!((index[0].cell, index[0].count, index[0].capability, index[0].subtype, index[0].flags), (0, 1, 30, 0, 0));
+    assert_eq!(
+        (index[0].cell, index[0].count, index[0].capability, index[0].subtype, index[0].flags),
+        (0, 1, 30, 0, 0)
+    );
     let r = open(a.bytes);
     assert_eq!(r.identity().unwrap().unwrap().flags & 1, 1);
     assert_eq!(r.identity_table().unwrap().unwrap(), t, "the table still reads from the id pages");
@@ -90,7 +97,9 @@ fn issue_426_the_lookup_answers_every_id_the_table_answers() {
     for (i, g) in ids.iter().zip(&got) {
         let lineage = t.header.lineage;
         let expected = t.resolve(&lineage, 0, *i);
-        assert!(matches!(expected, pvec_container::identity::Resolution::Exact(e) | pvec_container::identity::Resolution::Changed(e) if Some(e) == *g));
+        assert!(
+            matches!(expected, pvec_container::identity::Resolution::Exact(e) | pvec_container::identity::Resolution::Changed(e) if Some(e) == *g)
+        );
     }
 }
 
@@ -149,7 +158,7 @@ fn crafted(t: &IdentityTable, extra: Vec<RawBlock>) -> Art {
             version: Version::new(1, 0, 0),
         });
         m.capabilities.sort_by_key(|d| d.id);
-        all.push(header.clone());
+        all.push(header);
         all.extend(extra);
     })
 }
@@ -194,22 +203,49 @@ fn issue_426_a_crafted_good_lookup_reads() {
     let t = small();
     let a = crafted(&t, vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, index(&[0]))]);
     let r = open(a.bytes);
-    assert_eq!(r.identity_entities(&[id(0), id(141)]).unwrap().unwrap(), [Some(entity(141)), Some(entity(0))]);
+    assert_eq!(
+        r.identity_entities(&[id(0), id(141)]).unwrap().unwrap(),
+        [Some(entity(141)), Some(entity(0))]
+    );
 }
 
 #[test]
 fn issue_426_an_index_that_disagrees_with_the_directory_is_refused_for_the_section_only() {
     let t = small();
     let cases: Vec<(&str, Vec<RawBlock>, &str)> = vec![
-        ("two firsts for one page", vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, index(&[0, 5]))], "IDENT-09"),
+        (
+            "two firsts for one page",
+            vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, index(&[0, 5]))],
+            "IDENT-09",
+        ),
         ("a cut index", vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, vec![0; 3])], "IDENT-09"),
-        ("bytes after the end", vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, [index(&[0]), vec![1]].concat())], "IDENT-09"),
-        ("a first that is not the page's first row", vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, index(&[3]))], "IDENT-03"),
-        ("a page of the wrong length", vec![blk(15, 0, 142, rows(&good_rows()[..100])), blk(16, 0, 1, index(&[0]))], "IDENT-03"),
-        ("rows not ascending", vec![blk(15, 0, 2, rows(&[(5, 0), (4, 1)])), blk(16, 0, 1, index(&[5]))], "IDENT-03"),
+        (
+            "bytes after the end",
+            vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, [index(&[0]), vec![1]].concat())],
+            "IDENT-09",
+        ),
+        (
+            "a first that is not the page's first row",
+            vec![blk(15, 0, 142, rows(&good_rows())), blk(16, 0, 1, index(&[3]))],
+            "IDENT-03",
+        ),
+        (
+            "a page of the wrong length",
+            vec![blk(15, 0, 142, rows(&good_rows()[..100])), blk(16, 0, 1, index(&[0]))],
+            "IDENT-03",
+        ),
+        (
+            "rows not ascending",
+            vec![blk(15, 0, 2, rows(&[(5, 0), (4, 1)])), blk(16, 0, 1, index(&[5]))],
+            "IDENT-03",
+        ),
         ("a page with no index", vec![blk(15, 0, 142, rows(&good_rows()))], "IDENT-10"),
         ("an index with no page", vec![blk(16, 0, 1, index(&[]))], "IDENT-03"),
-        ("an entity past the file's count", vec![blk(15, 0, 1, rows(&[(0, 142)])), blk(16, 0, 1, index(&[0]))], "IDENT-03"),
+        (
+            "an entity past the file's count",
+            vec![blk(15, 0, 1, rows(&[(0, 142)])), blk(16, 0, 1, index(&[0]))],
+            "IDENT-03",
+        ),
     ];
     for (name, blocks, rule) in cases {
         let a = crafted(&t, blocks);
