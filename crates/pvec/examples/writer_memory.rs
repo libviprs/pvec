@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 use pvec::unstable::CELL_CAPACITY;
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecWriter};
 use pvec_container::integrity::Sha256;
@@ -68,7 +70,8 @@ fn main() {
     if identity == "second" {
         let parent = revision_file("first", "pvec");
         if !parent.exists() || !revision_file("first", "map").exists() {
-            let mut args: Vec<String> = all[1..].iter().filter(|s| !s.starts_with("identity=")).cloned().collect();
+            let mut args: Vec<String> =
+                all[1..].iter().filter(|s| !s.starts_with("identity=")).cloned().collect();
             args.push("identity=first".into());
             let status = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(args)
@@ -79,7 +82,8 @@ fn main() {
         }
         let file = std::fs::File::open(&parent).unwrap();
         let len = file.metadata().unwrap().len();
-        let first = ContainerReader::open(ReadAtSource::new(FileAt(file), len), ReaderConfig::default()).unwrap();
+        let first =
+            ContainerReader::open(ReadAtSource::new(FileAt(file), len), ReaderConfig::default()).unwrap();
         let stream = pvec::unstable::PreviousStream {
             header: first.identity().unwrap().expect("the first revision has identity"),
             artifact_digest: first.manifest().artifact_digest.expect("the first revision is sealed"),
@@ -116,7 +120,9 @@ fn main() {
     let finishing = Instant::now();
     let mut id_map_bytes = 0;
     let (len, digest) = if identity != "off" {
-        let file = |extension| std::io::BufWriter::new(std::fs::File::create(revision_file(&identity, extension)).unwrap());
+        let file = |extension| {
+            std::io::BufWriter::new(std::fs::File::create(revision_file(&identity, extension)).unwrap())
+        };
         let mut h = Hash(Sha256::new(), 0, Some(file("pvec")));
         let mut map = file("map");
         let n = w.finish_to_with_id_map(&mut h, &mut map).unwrap();

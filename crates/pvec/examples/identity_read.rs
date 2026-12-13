@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 use pvec_container::reader::{ContainerReader, ReaderConfig};
 use pvec_container::source::ReadAtSource;
 use pvec_entity::{EntityId, StableId};
@@ -12,7 +14,8 @@ fn main() {
     let path = std::env::args().nth(1).expect("an artifact");
     let file = std::fs::File::open(&path).unwrap();
     let len = file.metadata().unwrap().len();
-    let reader = ContainerReader::open(ReadAtSource::new(FileAt(file), len), ReaderConfig::default()).unwrap();
+    let reader =
+        ContainerReader::open(ReadAtSource::new(FileAt(file), len), ReaderConfig::default()).unwrap();
     let header = reader.identity().unwrap().expect("the artifact has identity");
     let before = peak_rss_kib();
     let started = Instant::now();
