@@ -1,13 +1,7 @@
-//! The registry snapshot and the compatibility lint (issue P7.6).
-//!
-//! `docs/capabilities.toml` is the machine-readable snapshot of the registry. [`lint_transition`] compares
-//! two snapshots, the one on the base branch and the one in a change, and reports every transition the
-//! compatibility rules of `docs/COMPATIBILITY.md` forbid.
-
 use crate::{Registry, Version};
 
 /// The version of the format (container and registry together) this build writes.
-pub const FORMAT_VERSION: Version = Version::new(1, 5, 0);
+pub const FORMAT_VERSION: Version = Version::new(1, 6, 0);
 
 /// Minor releases a capability stays `deprecated` before it may become `write-disabled`.
 pub const DEPRECATED_MIN_MINORS: u16 = 2;
@@ -15,8 +9,7 @@ pub const DEPRECATED_MIN_MINORS: u16 = 2;
 /// Minor releases a capability stays `write-disabled` before it may be removed.
 pub const WRITE_DISABLED_MIN_MINORS: u16 = 2;
 
-/// Where a capability is in the deprecation lifecycle. `removed` is not a status: a removed capability
-/// leaves the entry list and joins the retired list.
+/// Where a capability is in the deprecation lifecycle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
     /// Written and read.
@@ -68,7 +61,6 @@ impl Status {
         }
     }
 
-    /// The minor releases a capability must spend in this status before it moves on.
     fn min_minors(self) -> u16 {
         match self {
             Status::Active => 0,
@@ -100,8 +92,7 @@ impl Snapshot {
         Snapshot { format_version: FORMAT_VERSION, entries, retired }
     }
 
-    /// Parses the TOML subset the snapshot is written in: `key = "text"` and `key = number` lines under
-    /// `[[capability]]` and `[[retired]]` headers, and `#` comments.
+    /// Parses the TOML subset the snapshot is written in: `key = "text"` and `key = number` lines under `[[capability]]` and `[[retired]]` headers, and `#` comments.
     pub fn parse(text: &str) -> Result<Snapshot, String> {
         enum In {
             Top,
@@ -120,7 +111,6 @@ impl Snapshot {
         let mut section = In::Top;
         let mut open: Vec<(String, String)> = Vec::new();
 
-        // a section is complete when the next header or the end of the text arrives
         let mut flush = |section: &In, open: &mut Vec<(String, String)>| -> Result<(), String> {
             let get = |k: &str| -> Result<String, String> {
                 open.iter()
@@ -318,8 +308,6 @@ pub enum LintFinding {
     },
 }
 
-/// Minor releases between the format version a status was entered at and `now`. A new major version
-/// counts as long enough, since it is a release of its own.
 fn minors_between(since: Version, now: Version) -> u16 {
     if now.major > since.major { u16::MAX } else { now.minor.saturating_sub(since.minor) }
 }

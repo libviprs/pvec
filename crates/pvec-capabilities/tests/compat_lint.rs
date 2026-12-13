@@ -1,12 +1,10 @@
-//! The registry lint (issue P7.6): a capability may not leave the registry without passing through
-//! `deprecated` and `write-disabled`, and a breaking change may not land on a minor format version.
+//! The registry lint (issue P7.6): a capability may not leave the registry without passing through `deprecated` and `write-disabled`, and a breaking change may not land on a minor format version.
 
 use pvec_capabilities::{
     Breaking, DEPRECATED_MIN_MINORS, FORMAT_VERSION, LintFinding, Registry, Snapshot, Status, Version,
     WRITE_DISABLED_MIN_MINORS, lint_transition,
 };
 
-/// A snapshot with one capability (id 7) and the given format version, status and retired list.
 fn snap(
     format: &str,
     version: &str,
@@ -35,19 +33,17 @@ fn active(format: &str) -> Snapshot {
 #[test]
 fn the_committed_policy_numbers_are_the_ones_the_document_states() {
     assert_eq!((DEPRECATED_MIN_MINORS, WRITE_DISABLED_MIN_MINORS), (2, 2));
-    assert_eq!(FORMAT_VERSION, Version::new(1, 5, 0));
+    assert_eq!(FORMAT_VERSION, Version::new(1, 6, 0));
 }
 
 #[test]
 fn the_v1_registry_round_trips_through_its_snapshot_text() {
     let s = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(s.entries.len(), 30);
+    assert_eq!(s.entries.len(), 31);
     assert!(s.entries.iter().all(|e| e.status == Status::Active));
-    // an entry carries the format version it entered at: 21 is the first 1.1.0 addition, 22 the first 1.2.0 one
     let since = |id: u32| match id {
         21 => Version::new(1, 1, 0),
         22 => Version::new(1, 2, 0),
-        // 23 to 26 entered at 1.3.0 27, 28 at 1.4.0 and 29, 30 at 1.5.0, but a snapshot carries min_reader, which is 1.0.0
         _ => Version::new(1, 0, 0),
     };
     assert!(s.entries.iter().all(|e| e.status_since == since(e.id)));
@@ -127,7 +123,6 @@ fn leaving_a_state_before_its_minimum_number_of_minor_releases_is_refused() {
     }));
     let w = snap("1.3.0", "1.0.0", "optional", "write-disabled", "1.3.0", &[]);
     let gone = snap("2.0.0", "1.0.0", "optional", "", "", &[7]);
-    // a major release counts as long enough
     assert_eq!(lint_transition(&w, &gone), vec![]);
 }
 
@@ -187,7 +182,7 @@ fn the_step_from_1_0_0_to_1_1_0_that_adds_the_raster_entry_is_a_legal_non_breaki
     let old = Snapshot::parse(
         &Snapshot::from_registry(&Registry::v1())
             .render()
-            .replace("format_version = \"1.5.0\"", "format_version = \"1.0.0\""),
+            .replace("format_version = \"1.6.0\"", "format_version = \"1.0.0\""),
     )
     .unwrap();
     let mut old = old;
@@ -222,7 +217,6 @@ fn the_step_from_1_2_0_to_1_3_0_that_adds_the_paint_entries_is_a_legal_non_break
         vec![],
         "23 and 24 are optional components at 1.0.0 with min reader 1.0.0"
     );
-    // the new entries are the two of P1, in id order
     let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 23).map(|e| e.name.as_str()).collect();
     assert_eq!(added, vec!["paint_order", "stroke_paint", "fill_paint", "clip"]);
 }
@@ -247,8 +241,9 @@ fn the_step_from_1_3_0_to_1_4_0_that_adds_background_fill_and_entity_link_is_a_l
 #[test]
 fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entries_is_a_legal_non_breaking_one()
  {
-    let new = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(new.format_version, Version::new(1, 5, 0));
+    let mut new = Snapshot::from_registry(&Registry::v1());
+    new.format_version = Version::new(1, 5, 0);
+    new.entries.retain(|e| e.id < 31);
     let mut old = new.clone();
     old.format_version = Version::new(1, 4, 0);
     old.entries.retain(|e| e.id < 29);
@@ -259,4 +254,25 @@ fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entri
     );
     let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 29).map(|e| e.name.as_str()).collect();
     assert_eq!(added, vec!["source_revision", "identity"]);
+}
+
+#[test]
+fn the_step_from_1_5_0_to_1_6_0_that_adds_the_leaf_subblocks_entry_is_a_legal_non_breaking_one() {
+    let new = Snapshot::from_registry(&Registry::v1());
+    assert_eq!(new.format_version, Version::new(1, 6, 0));
+    let mut old = new.clone();
+    old.format_version = Version::new(1, 5, 0);
+    old.entries.retain(|e| e.id < 31);
+    assert_eq!(
+        lint_transition(&old, &new),
+        vec![],
+        "31 is a required layout capability at 1.0.0, min reader 1.0.0"
+    );
+    let added: Vec<_> = new
+        .entries
+        .iter()
+        .filter(|e| e.id >= 31)
+        .map(|e| (e.name.as_str(), e.class.as_str(), e.requirement.as_str()))
+        .collect();
+    assert_eq!(added, vec![("leaf_subblocks", "layout", "required")]);
 }
