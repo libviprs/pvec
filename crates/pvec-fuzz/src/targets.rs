@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 17] = [
+pub const TARGETS: [(&str, Target); 20] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -46,10 +46,11 @@ pub const TARGETS: [(&str, Target); 17] = [
     ("fuzz_vector_plan", fuzz_vector_plan),
     ("fuzz_source_revision", fuzz_source_revision),
     ("fuzz_budget_walk", crate::budget::fuzz_budget_walk),
+    ("fuzz_identity_blocks", crate::identity::fuzz_identity_blocks),
+    ("fuzz_id_map", crate::identity::fuzz_id_map),
+    ("fuzz_identity_carry", crate::identity::fuzz_identity_carry),
 ];
 
-/// The input as the target sees it: with the `no-checksum-gate` feature, resealed when it still lays out as
-/// a container.
 fn input(data: &[u8]) -> Cow<'_, [u8]> {
     if cfg!(feature = "no-checksum-gate") {
         reseal(data).map_or(Cow::Borrowed(data), Cow::Owned)
@@ -173,8 +174,6 @@ pub fn fuzz_immediate_blocks(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// Splits `data` into the six advanced blocks: six little-endian `u32` lengths, then the blocks, each length
-/// clamped to what is left. Fewer than 24 bytes is no frame.
 fn six_blocks(data: &[u8]) -> Option<[&[u8]; 6]> {
     let (lens, mut rest) = data.split_at_checked(24)?;
     let mut out: [&[u8]; 6] = [&[]; 6];
@@ -249,11 +248,8 @@ pub fn fuzz_advanced_blocks(data: &[u8]) -> String {
 /// What the reader did with a block whose codec, declared length and stored bytes the input chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Boundary {
-    /// The input is shorter than its frame.
     NotFramed,
-    /// The reader refused, naming the rule.
     Refused(String),
-    /// The block decoded to this many bytes.
     Decoded(usize),
 }
 
@@ -330,9 +326,6 @@ pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
     }
 }
 
-/// The into-slice entry of the codecs (#336): the same stream decompressed into a slice of zeros and into one
-/// of 0xFF gives the same verdict and, when it decodes, the same bytes, so what the output held before never
-/// shows through. The declared length is held to the expansion ratio first, as the reader does.
 fn into_slice_ignores_what_the_output_held(data: &[u8]) {
     let Some((head, stored)) = data.split_at_checked(5) else { return };
     let Some(codec) = Codec::from_id(head[0]) else { return };
@@ -371,8 +364,6 @@ pub fn fuzz_component_streams(data: &[u8]) -> String {
                 opened.streams.iter().all(|s| registry.get(s.capability).is_some()),
                 "a stream of an unknown capability was read"
             );
-            // the raster placements (issue 217): what decodes is valid, and writes back to something that decodes
-            // to the same placements
             if let pvec_components::RasterRead::Present(placements) = pvec_components::read_rasters(&opened) {
                 let again = pvec_components::encode_rasters(&placements)
                     .and_then(|bytes| pvec_components::decode_rasters(&bytes));
@@ -392,7 +383,6 @@ pub fn fuzz_component_streams(data: &[u8]) -> String {
 /// A block that parses is checked against everything the layout promises, and must encode to the bytes it came
 /// from, so a parser that accepts a block the writer would not write is a crash.
 pub fn fuzz_raster_index(data: &[u8]) -> String {
-    // LIMIT-14, the default ceiling on the entries of the tile tables of an artifact
     let index = match RasterIndex::parse(data, u64::from(Limits::DEFAULT.max_raster_tiles)) {
         Ok(i) => i,
         Err(e) => return e.rule().to_string(),
@@ -428,7 +418,6 @@ pub fn fuzz_raster_index(data: &[u8]) -> String {
     }
     assert_eq!(ordinal, index.tiles().len() as u64);
     assert_eq!(stored, index.stored());
-    // the chunk blocks the tiles describe are exactly as long as their tiles
     let chunk_end = |l: u32, c: u32| {
         index
             .level_tiles(l)?
@@ -438,8 +427,6 @@ pub fn fuzz_raster_index(data: &[u8]) -> String {
             .max()
     };
     index.check_chunks(chunk_end).expect("the chunks the tiles describe");
-    // the size a placement would have to give the last level for this index to be its pyramid, and some that it
-    // would not: a check against a placement is an answer and never a crash
     let last = index.levels().last().expect("a level");
     for (w, h, edge) in [
         (last.cols.saturating_mul(256), last.rows.saturating_mul(256), 256),
@@ -473,7 +460,6 @@ pub fn fuzz_raster_headers(data: &[u8]) -> String {
     match codec {
         PNG => {
             assert_eq!(&bytes[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-            // IEND is the last chunk and the last byte (its CRC is the decoder's, not the sniffer's)
             assert_eq!(&bytes[bytes.len() - 12..bytes.len() - 4], &[0, 0, 0, 0, b'I', b'E', b'N', b'D'][..]);
             assert_eq!(u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]), edge);
             assert_eq!(u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]), edge);
@@ -601,7 +587,6 @@ pub fn fuzz_raster_plan(data: &[u8]) -> String {
     let v: [f64; 5] = std::array::from_fn(|i| f64_at(76 + 8 * i));
     let Ok(bounds) = Aabb::new([v[0], v[1]], [v[2], v[3]]) else { return "bad_box".to_string() };
     let query = ViewportQuery::new(bounds, v[4]);
-    // a tile's slot is a pure function of where it is, so the same lookup answers every call
     let slot = |level: u32, col: u32, row: u32| {
         let h = (u64::from(level) << 40 ^ u64::from(col) << 20 ^ u64::from(row))
             .wrapping_add(u64::from(seed))
@@ -610,7 +595,6 @@ pub fn fuzz_raster_plan(data: &[u8]) -> String {
             0 => TileSlot::NotStored,
             1 => TileSlot::Inline,
             _ => {
-                // RASTER-02 keeps tiles of one chunk apart, so a tile owns the 256 KiB slot its index names
                 let index = (h >> 20) & 0xF_FFFF;
                 TileSlot::Stored {
                     block: BlockId((h >> 40) as u32 & 0xFF),
@@ -653,7 +637,6 @@ pub fn fuzz_raster_plan(data: &[u8]) -> String {
         plan.tiles.iter().all(|t| t.slot != TileSlot::NotStored),
         "a tile that is not stored was planned"
     );
-    // the tiles are disjoint and sorted, so both ends ascend and a binary search finds the tiles of a range
     let (mut last_end, mut covered) = (0u64, 0usize);
     for &(offset, len) in &plan.ranges {
         let end = offset + u64::from(len);
@@ -843,7 +826,6 @@ pub fn fuzz_scene_plan(data: &[u8]) -> String {
         payload: payload.to_vec(),
     };
     let streams = [stream(ids::PAINT_ORDER, order), stream(ids::CLIP, clip)];
-    // a ring the page cannot give, one of two points, one with a NaN, and a square
     let ring_of = |e: EntityId| match e.index() % 4 {
         0 => None,
         1 => Some(vec![[0.0, 0.0], [1.0, 0.0]]),
