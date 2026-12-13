@@ -30,17 +30,6 @@ impl Write for Hash {
 
 const SCHEME: u16 = 5;
 
-fn entities_of(identity: &str, n: u32) -> Vec<(u64, bool)> {
-    match identity {
-        "second" => (0..n)
-            .filter(|i| i % 20 != 7)
-            .map(|i| (u64::from(i), i % 20 == 3))
-            .chain((0..n / 20).map(|k| (u64::from(n) + u64::from(k), false)))
-            .collect(),
-        _ => (0..n).map(|i| (u64::from(i), false)).collect(),
-    }
-}
-
 fn hex(d: [u8; 32]) -> String {
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -101,7 +90,17 @@ fn main() {
         w.identity(SCHEME, b"writer-memory", None).unwrap();
     }
     let started = Instant::now();
-    for (j, (key, edited)) in entities_of(&identity, n).into_iter().enumerate() {
+    let entities: Box<dyn Iterator<Item = (u64, bool)>> = if identity == "second" {
+        Box::new(
+            (0..n)
+                .filter(|i| i % 20 != 7)
+                .map(|i| (u64::from(i), i % 20 == 3))
+                .chain((0..n / 20).map(move |k| (u64::from(n) + u64::from(k), false))),
+        )
+    } else {
+        Box::new((0..n).map(|i| (u64::from(i), false)))
+    };
+    for (j, (key, edited)) in entities.enumerate() {
         let x = f64::from((key % 1000) as u32) * 10.0 + if edited { 1.0 } else { 0.0 };
         let y = f64::from((key / 1000) as u32) * 10.0;
         let p = Polyline::new(vec![Point2 { x, y }, Point2 { x: x + 4.0, y: y + 3.0 }]).unwrap();
