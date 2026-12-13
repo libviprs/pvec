@@ -64,12 +64,16 @@ fn an_empty_script_is_a_walk_with_nothing_in_it() {
 #[test]
 fn the_decompress_target_names_the_into_slice_and_recycled_buffer_checks() {
     let doc = std::fs::read_to_string(repo().join("docs/FUZZING.md")).unwrap();
-    let row = doc.lines().find(|l| l.starts_with("| `fuzz_decompress_boundary` | `[codec]")).expect("its row");
+    let row =
+        doc.lines().find(|l| l.starts_with("| `fuzz_decompress_boundary` | `[codec]")).expect("its row");
     for word in ["decompress_into", "recycled", "allocating"] {
         assert!(row.contains(word), "the fuzz_decompress_boundary row does not name {word}");
     }
     let src = std::fs::read_to_string(repo().join("crates/pvec-fuzz/src/targets.rs")).unwrap();
-    assert!(src.contains("fn into_slice_agrees_with_the_allocating_path"), "the into-slice check is not extended");
+    assert!(
+        src.contains("fn into_slice_agrees_with_the_allocating_path"),
+        "the into-slice check is not extended"
+    );
 }
 
 #[test]

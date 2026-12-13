@@ -313,7 +313,7 @@ pub fn decompress_boundary(data: &[u8]) -> Boundary {
 /// What a decompress boundary does with the stream: see [`decompress_boundary`]. It asserts the expansion
 /// ratio, so a bomb that is decoded is a crash and not a slow input.
 pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
-    into_slice_ignores_what_the_output_held(data);
+    into_slice_agrees_with_the_allocating_path(data);
     match decompress_boundary(data) {
         Boundary::NotFramed => "short".to_string(),
         Boundary::Refused(rule) => rule,
@@ -330,10 +330,12 @@ pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
     }
 }
 
-/// The into-slice entry of the codecs (#336): the same stream decompressed into a slice of zeros and into one
-/// of 0xFF gives the same verdict and, when it decodes, the same bytes, so what the output held before never
-/// shows through. The declared length is held to the expansion ratio first, as the reader does.
-fn into_slice_ignores_what_the_output_held(data: &[u8]) {
+/// The into-slice entry of the codecs (#336) against the allocating one and against a recycled buffer. The same
+/// stream decompressed into zeros, into 0xFF and into a buffer still holding another block (here the stored
+/// bytes, cycled) gives the same verdict and, when it decodes, the same bytes, so what the output held before
+/// never shows through; and the allocating `decompress` gives that verdict and those bytes too. The declared
+/// length is held to the expansion ratio first, as the reader does.
+fn into_slice_agrees_with_the_allocating_path(data: &[u8]) {
     let Some((head, stored)) = data.split_at_checked(5) else { return };
     let Some(codec) = Codec::from_id(head[0]) else { return };
     let declared = u32::from_le_bytes([head[1], head[2], head[3], head[4]]) as usize;
@@ -343,11 +345,21 @@ fn into_slice_ignores_what_the_output_held(data: &[u8]) {
         return;
     }
     let (mut zeros, mut ones) = (vec![0u8; declared], vec![0xFFu8; declared]);
+    let mut recycled: Vec<u8> = stored.iter().copied().cycle().take(declared).collect();
+    if stored.is_empty() {
+        recycled.fill(0xA5);
+    }
     let a = pvec_container::compress::decompress_into(codec, stored, &mut zeros);
     let b = pvec_container::compress::decompress_into(codec, stored, &mut ones);
+    let c = pvec_container::compress::decompress_into(codec, stored, &mut recycled);
     assert_eq!(a, b, "the verdict depends on what the output held");
+    assert_eq!(a, c, "the verdict depends on a recycled buffer");
+    let allocating = pvec_container::compress::decompress(codec, stored, declared);
+    assert_eq!(a, allocating.as_ref().map(|_| ()).map_err(|e| *e), "into and allocating paths differ");
     if a.is_ok() {
         assert_eq!(zeros, ones, "a decoded block shows what the output held");
+        assert_eq!(zeros, recycled, "a decoded block shows a previous block");
+        assert_eq!(Ok(zeros), allocating, "the decoded bytes differ between the paths");
     }
 }
 
