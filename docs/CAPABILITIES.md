@@ -37,7 +37,7 @@ The STEP and GIS columns are what the semantic profile declares for each capabil
 | 27 | `background_fill` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | hatch records painted as the background the viewer shows behind the drawing, the record's own colour staying as the fallback; embeds no curve; see issue 324 |
 | 28 | `entity_link` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324 |
 | 29 | `source_revision` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | what the artifact was compiled from, as the digest and length of the source, the digest of the conversion parameters and a display label, in one block of kind 12 read at open; embeds no curve; see issue 346 |
-| 30 | `identity` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14; embeds no curve; see issue 347 |
+| 30 | `identity` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 reserved for the lookup pages and the index; embeds no curve; see issues 347 and 400 |
 
 ## Retired ids
 

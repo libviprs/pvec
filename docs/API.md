@@ -21,8 +21,7 @@ Each component stream carries its own stream version (ADR 0014), and that is its
 file-local `EntityId`s and source-space bounds. Hit testing on exact geometry is analytic, never against a
 tessellation, and a Tier 0 preview and its exact replacement answer with the same id and bounds. The
 tolerance is in screen pixels and converts through the scale of a `Transform2`. `EntityIdBatch` is one
-flat `u32` array. The index is filled by the caller for now, because the facade reader does not decode
-curves yet, and it refuses any id the file's entity count does not cover. The anisotropic screen context of
+flat `u32` array. `fill_from_reader` fills the index with every entity of the file and `fill_region` with the entities of the cells whose blocks touch a rectangle, reading only those blocks. A query then looks only at the entries in the grid cells it touches, so it does not scan the index, and `last_query_examined` says how many it looked at. The caller can still insert entries by hand, and the index refuses any id the file's entity count does not cover. The anisotropic screen context of
 P7.2 and the full packed layout of P7.3 are not here yet.
 ## Reading curves back
 
@@ -94,6 +93,7 @@ What each item is after the promotion, and the semver rule it carries.
 | `Tessellate::tessellate_into`, `TessScratch`, `TessellationReport` | root | stable since E2.3, additive |
 | `curve_distance`, `curve_meets_box` | root | stable since E2.5, additive |
 | `ArtifactDescriptor`, `SourceRevision`, `PvecReader::descriptor`, `PvecReader::block_checksum` | root | stable, `ArtifactDescriptor` is `#[non_exhaustive]`: a field added later is a minor version |
+| `StableId`, `IdentityHeader`, `Resolution`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges` | root | stable, the read side of stable ids (issue 347); `IdentityHeader` and `Resolution` are `#[non_exhaustive]`. The identity items at the root follow the provisional status of capability 30, so they can change in a minor version until it is made stable. The writer side (`push_keyed`, `PvecWriter::identity`) is not here yet |
 | `HostBudget`, `ByteClass`, `Accountant` | `pvec::unstable` only | unstable: the facade names no container type as stable |
 | `ReaderConfig`, `ReadStats` | `pvec::unstable` | unchanged in this step; `#[non_exhaustive]` on `ReaderConfig` is a break and waits for 0.2.0 |
 | `BlockLease`, `PolylineSink`, `walk` | `pvec::unstable` | stays unstable one more release, if #339 builds them |

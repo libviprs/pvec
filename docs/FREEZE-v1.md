@@ -1,6 +1,6 @@
 # PVec v1 freeze record
 
-Status: prepared for review, 2026-10-25. v1 is not tagged and nothing is released from this page. It records what v1
+Status: brought up to date against main at 89b94b3, 2026-12-13, for the 0.2.0 release (pvec#352). The first record was prepared for review on 2026-10-25. v1 is not tagged and nothing is released from this page. It records what v1
 promises, what is ready to be frozen, and what is not, so that whoever tags it can see the state in one place. It decides
 nothing that an ADR has not already decided, and it re-runs and amends no measurement.
 
@@ -20,14 +20,14 @@ result file records a failure, so the table cannot say more than the files do.
 | progressive tiers | ADR 0007 | P8.5 coverage stages | docs/bench/PROGRESSIVE.md records 8 of 9 gates red on x64 and 7 of 9 on arm64 (directory 2.1 s against 0.3 s, Tier 0 3.3 s against 1.5 s, full refinement 10.4 s against 5 s on architectural-1e6), pvec#192 | NOT FROZEN |
 | extension rules | ADR 0008 and ADR 0013 | registry lint + P7.6 matrix | tests/compat/matrix.txt; since 2026-10-31 a capability may own block kinds (kinds 9 and 10, capability 21, ADR 0018), and since 2026-11-07 kind 11 belongs to capability 22 (ADR 0019), on purpose and dated | FROZEN |
 | capability registry + compatibility contract | ADR 0010 | P7.8 capability matrix | docs/capabilities.toml | FROZEN |
-| security and resource limits (P4.8) | ADR 0008 and docs/SECURITY_LIMITS.md | P7.8 findings all fixed | the findings are fixed, but the 4 hour nightly fuzz run is still outstanding (pvec#190), so the gate is not closed | NOT FROZEN |
+| security and resource limits (P4.8) | ADR 0008 and docs/SECURITY_LIMITS.md | P7.8 findings all fixed | the findings are fixed, and the long run now exists in part: `docs/FUZZING.md` records 4.0 h each for `fuzz_directory_traversal` and `fuzz_decompress_boundary` on x86_64, and 1.94 h for four more targets, with no crash. Not every target has run 4 hours on both architectures, and the targets of pvec#350 (E4.3) have their own runs still to come, so the gate is not closed | NOT FROZEN |
 | fixture corpus revision | EPIC O revision pin | corpus.lock.json digests | pvec#332 (E1.2) regenerated the current lock on purpose: `corpus.post159.lock.json` now pins 44 entries (the seven new ones are `hatch-text-1e5`, `raster-mix`, `repeated-blocks-1e5`, `architectural-1e7` (already there, now streamed for its counts), `synthetic-1e8`, `two-revisions` and `revision-chain`), `every_digest_in_the_lock_matches_the_rebuilt_artifact` in crates/pvec-bench/tests/issue_60_corpus.rs is green again and the new entries are held by crates/pvec-bench/tests/issue_e12_corpus.rs. `gen_corpus -- write` and `check` now work on that lock. corpus.lock.json is untouched, it stays the corpus the benchmark reports were measured on and cite (its digest below), and which of the two is the v1 revision pin is still not decided, so the corpus is not frozen. The 10^8 row has its digest (arm64 and x86_64 agree) and its MERCURY run (1,170,754 ms, peak resident set 372,460 KiB, about 23 MiB over the 341 MiB the issue allows) | NOT FROZEN |
 | C/FFI answer | docs/adr/ADR-P7.4-c-ffi-strategy.md | prototype result in that ADR | the ADR is still Proposed; v1 ships no C header, so the C/FFI surface is deferred and nothing about it is frozen | NOT FROZEN |
 
 ## Constants
 
 At the freeze the constants are: container 1.0 (`Header::MAJOR` 1, `Header::MINOR` 0), capability format version 1.5.0
-(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
+(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30; issue 400 changed the layout of capability 30's blocks, which no release carries yet, and so moved neither the format version nor the registry), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
 `91576ccb260b8087bac2155a6c7fbb53101bcf8d4bd60e605740da9363bd6825`, and the corpus lock
 `crates/pvec-bench/benches/corpus/corpus.lock.json` has sha256
 `9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b`. The freeze tests recompute both, so changing the
@@ -45,16 +45,34 @@ regenerated lock shows up here, but the corpus is not frozen yet (see its row ab
 The red gates are listed, with the proposed way to deal with each, in pvec#192. I have not hidden or relaxed any of them
 and I have not changed a threshold to make a row green.
 
+## What moved since the 2026-10-25 record
+
+None of these turns a NOT FROZEN row into a FROZEN one, because a row changes only when its result file does. They are here so that
+whoever tags v1 does not have to read the history to find them.
+
+* Two optional capabilities joined the registry on top of 1.4.0: capability 29 `source_revision` (block kind 12, pvec#346, LIMIT-19)
+  and capability 30 `identity` (block kinds 13 and 14, pvec#347, LIMIT-20). The format version is 1.5.0, the container is still
+  1.0 and `wasm_abi_version` is still 2. The registry digest below is the one the freeze tests recompute.
+* The source revision record, the identity section and the id map are new, and an older reader opens a file that carries them degraded.
+  `docs/ENTITY_ID.md` and `docs/SOURCE_REVISION.md` say what they promise.
+* The reader counts its copies (`ReadStats`), takes a host budget (`HostBudget`, `ByteClass`) and decodes into recycled aligned storage.
+  None of that changes a byte of a file, so no container row moves.
+* The leaf sweep (`docs/bench/LEAF-SWEEP.md`, pvec#344 step 1) measures the index and block size alternatives on bytes and ranges. It
+  does not close the red index row of the table above, and it changes nothing until a change is adopted by the rule in `docs/bench/rules.toml`.
+* The 10^8 writer row, the Tier 0 cost and the prefetch rows are in `docs/bench/TUNING.md`; the baseline CSVs of pvec#334 and the
+  release-commit reports are not on main yet, so the benchmark rows above still cite the reports they cited in October.
+* The breaking changes of 0.2.0 are in `docs/MIGRATION.md` and the release plan is `docs/RELEASE-0.2.0.md`.
+
 ## What is outstanding, and not decided here
 
-* The 4 hour nightly fuzz run is still outstanding (pvec#190). The shorter smoke runs in `docs/FUZZING.md` found nothing,
-  but they are not the gate the issue names.
+* The 4 hour nightly fuzz run is done for two targets only (pvec#190, pvec#350). The other runs in `docs/FUZZING.md` found nothing,
+  but they are shorter than the gate the issue names, and `docs/FUZZING.md` lists what they do not claim.
 * The C/FFI header is deferred. v1 ships no C header, following the C/FFI ADR, which is itself still Proposed.
 * The EPIC L decision (whether the analytic PVec path or L's tessellated DWG, MVT and PMTiles path is the default blueprint
   path) needs L's measured PMTiles numbers on the same drawings next to the P8.2 and P8.5 numbers. Those live in another
   repository and P8.5 is not merged, so I have not written the decision and I will not guess it. It is the owner's call.
   The reversal conditions and the cross-reference to N8.7 go in with it.
-* Capability 30 (identity) is provisional in 0.2.0: the layout of its id pages may still change, because a typical box select touches more than 25% of them (issue 429, ADR 0023 addendum, `docs/IDENTITY.md` section 8).
+* Capability 30 (identity) is provisional in 0.2.0: the layout of its blocks (kinds 14, 15 and 16 and the page encodings) may still change, because a typical box select touches more than 25% of the id pages. A change arrives as a new page encoding or a new kind, never as a new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (issue 429, ADR 0023 addendum, `docs/IDENTITY.md` section 9).
 
 ## The ISO statement
 

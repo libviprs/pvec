@@ -1,6 +1,3 @@
-//! Issue E1.5 (pvec#335): `docs/bench/rules.toml` holds the adoption rule every candidate of EPIC E is judged by, and
-//! the A/A spread of every metric the rule can name. The file is read as lines: the tables are flat, so no TOML
-//! crate is pulled in for it.
 #![allow(missing_docs)]
 
 use std::collections::BTreeSet;
@@ -12,7 +9,6 @@ fn bench_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench")
 }
 
-/// The `key = value` lines of table `[name]`, in order, with the value text as written.
 fn table(text: &str, name: &str) -> Vec<(String, String)> {
     let mut in_table = false;
     let mut out = Vec::new();
@@ -60,8 +56,19 @@ fn the_adopt_table_has_the_four_numbers_and_the_hard_list() {
 fn every_spread_metric_is_a_metric_of_some_report() {
     let text = rules();
     let mut ids = BTreeSet::new();
-    for e in fs::read_dir(bench_dir()).expect("docs/bench") {
-        let p = e.expect("entry").path();
+    let mut stack = vec![bench_dir()];
+    let mut files = Vec::new();
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                files.push(p);
+            }
+        }
+    }
+    for p in files {
         if p.extension().is_none_or(|x| x != "csv") {
             continue;
         }
@@ -90,7 +97,6 @@ fn the_adopt_table_comes_first_so_a_regenerated_spread_table_cannot_replace_it()
     assert_eq!(text.matches("[adopt]").count(), 1);
 }
 
-/// Runs `tools/rules-keep.sh OLD NEW`, the step `tools/aa-rules.sh` ends with, and returns the file it prints.
 fn keep(old: &Path, new: &Path) -> String {
     let script = bench_dir().join("../../tools/rules-keep.sh");
     let out = Command::new("bash")

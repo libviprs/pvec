@@ -10,7 +10,7 @@ use support::*;
 #[global_allocator]
 static ALLOCATOR: counting_alloc::Counting = counting_alloc::Counting;
 
-const NAMES: [&str; 17] = [
+const NAMES: [&str; 20] = [
     "fuzz_header",
     "fuzz_directory_traversal",
     "fuzz_immediate_blocks",
@@ -28,6 +28,9 @@ const NAMES: [&str; 17] = [
     "fuzz_vector_plan",
     "fuzz_source_revision",
     "fuzz_budget_walk",
+    "fuzz_identity_blocks",
+    "fuzz_id_map",
+    "fuzz_identity_carry",
 ];
 
 #[test]
@@ -140,14 +143,12 @@ fn the_raster_index_target_reaches_its_parser_and_each_rule_it_is_for() {
 
 #[test]
 fn an_index_that_parses_is_the_one_the_writer_would_write() {
-    // the target asserts it, so a seed that parses and does not re-encode to itself would be a crash
     let seeds = corpus();
     for input in for_target("fuzz_raster_index", &seeds) {
         assert_eq!(panics(|| drop(pvec_fuzz::fuzz_raster_index(&input))), None);
     }
 }
 
-/// The `(kind, capability)` of every directory entry of `bytes`, when its header, manifest and directory parse.
 fn entry_pairs(bytes: &[u8]) -> Vec<(u16, u16)> {
     use pvec_container::directory::parse_directory;
     use pvec_container::{DirectoryPointer, Header, Manifest};
@@ -168,7 +169,6 @@ fn entry_pairs(bytes: &[u8]) -> Vec<(u16, u16)> {
 
 #[test]
 fn the_directory_traversal_seeds_carry_kind_9_and_10_entries_with_capability_21_0_and_an_unregistered_one() {
-    // issue 216: this is where the traversal changed, so the corpus has the capability-owned kinds in it
     let seeds = corpus();
     let seen: std::collections::BTreeSet<(u16, u16)> =
         for_target("fuzz_directory_traversal", &seeds).iter().flat_map(|bytes| entry_pairs(bytes)).collect();
@@ -184,7 +184,6 @@ fn the_directory_traversal_seeds_carry_kind_9_and_10_entries_with_capability_21_
 
 #[test]
 fn fuzz_component_streams_is_seeded_with_one_valid_raster_placement_and_decodes_it() {
-    // issue 217: the target decodes the raster stream, so the corpus has a valid placement in a set
     use pvec_capabilities::{Reader, Registry, Version};
     use pvec_components::{RASTER_CAPABILITY, decode_rasters};
     let seeds = corpus();
@@ -206,7 +205,6 @@ fn fuzz_component_streams_is_seeded_with_one_valid_raster_placement_and_decodes_
 fn the_raster_headers_target_reaches_ok_and_each_rule_it_is_for() {
     let seeds = corpus();
     let inputs = for_target("fuzz_raster_headers", &seeds);
-    // one tile of each codec and variant libviprs writes, at three edges, and the hostile corpus
     assert!(inputs.len() >= 36 + 13, "only {} seeds", inputs.len());
     let words: std::collections::BTreeSet<String> =
         inputs.iter().map(|i| pvec_fuzz::fuzz_raster_headers(i)).collect();
@@ -233,7 +231,6 @@ fn the_calibration_target_reaches_its_parser_and_each_rule_it_is_for() {
     for want in ["ok", "CAL-01", "CAL-02", "CAL-04", "CAL-08"] {
         assert!(words.contains(want), "no seed reaches {want}: {words:?}");
     }
-    // the seeds the panel named: GeoPDF-shaped, plan scale, measured, 1,024 points, a 16 KiB definition
     let ok: Vec<&Vec<u8>> = inputs.iter().filter(|i| pvec_fuzz::fuzz_calibration(i) == "ok").collect();
     assert!(ok.len() >= 5, "only {} seeds parse", ok.len());
     assert!(ok.iter().any(|i| i.len() > 32 * 1024), "no seed with 1,024 points");
@@ -245,7 +242,6 @@ fn the_calibration_target_reaches_its_parser_and_each_rule_it_is_for() {
 
 #[test]
 fn the_source_revision_target_reaches_its_parser_and_each_rule_it_is_for() {
-    // issue 346 (E3.6): the record of kind 12, read at open
     let seeds = corpus();
     let inputs = for_target("fuzz_source_revision", &seeds);
     assert!(inputs.len() >= 20, "only {} seeds", inputs.len());

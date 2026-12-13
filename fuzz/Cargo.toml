@@ -4,9 +4,6 @@ version = "0.0.0"
 publish = false
 edition = "2024"
 
-# The libFuzzer glue. This is a workspace of its own on purpose: libfuzzer-sys builds C++ through `cc`, and the
-# root lock is kept free of native source (a test reads it). The targets themselves are plain functions in
-# `crates/pvec-fuzz`, so they also run on stable, in `cargo test`, without this directory.
 [workspace]
 
 [package.metadata]
@@ -16,8 +13,6 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 pvec-fuzz = { path = "../crates/pvec-fuzz" }
 
-# The fuzz-only flag: re-seal each input so executions are spent past the checksum.
-# cargo +nightly fuzz run fuzz_header --features no-checksum-gate
 [features]
 no-checksum-gate = ["pvec-fuzz/no-checksum-gate"]
 
@@ -139,6 +134,27 @@ bench = false
 [[bin]]
 name = "fuzz_vector_plan"
 path = "fuzz_targets/fuzz_vector_plan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_identity_blocks"
+path = "fuzz_targets/fuzz_identity_blocks.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_id_map"
+path = "fuzz_targets/fuzz_id_map.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_identity_carry"
+path = "fuzz_targets/fuzz_identity_carry.rs"
 test = false
 doc = false
 bench = false

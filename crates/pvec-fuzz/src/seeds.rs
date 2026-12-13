@@ -61,8 +61,6 @@ fn is_sweep(name: &str) -> bool {
 
 /// Every seed, deterministic.
 pub fn corpus() -> Vec<Seed> {
-    /// The base with a kind 9 and a kind 10 entry added (ADR 0018), once naming capability 21, once none and once
-    /// an unregistered one, so the traversal meets the capability-owned kinds in every state the rules decide.
     fn capability_owned(base: &bases::Base) -> Vec<Seed> {
         use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
         use pvec_container::integrity::Integrity;
@@ -130,10 +128,6 @@ pub fn corpus() -> Vec<Seed> {
 
     let bundle = Bundle::vendored().expect("the vendored bundle opens");
     let mut out = Vec::new();
-    // The known-truth seeds are written without compression, as the corpus always was: the mutator and the
-    // checksum-gate statistics are about files whose blocks are bytes a flip can land in. The same fixtures
-    // as the writer's defaults make them (compressed since P8.6) are seeds too, so the fuzzer starts from the
-    // shipped configuration as well.
     let plain = WriterOptions { codecs: CodecPolicy::NONE, ..WriterOptions::default() };
     for o in generate_all_with(&bundle, plain).expect("the bundle registers") {
         if let Ok(a) = o.result {
@@ -169,7 +163,6 @@ pub fn corpus() -> Vec<Seed> {
         )
     }) {
         out.push(Seed { name: format!("writer/{}", b.name), source: Source::Writer, bytes: b.bytes.clone() });
-        // the manifest with one field changed, sealed again so the file still verifies
         for k in 0..4u64 {
             let mut m = b.bytes.clone();
             crate::mutate::mutate_manifest(&mut m, k);
@@ -215,38 +208,38 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         return raster_archive_inputs();
     }
     if target == "fuzz_raster_index" {
-        // not made of artifacts: the index blocks of the tiler's pyramids, and mutants of them
         return raster_index_inputs();
     }
     if target == "fuzz_calibration" {
-        // not made of artifacts: the calibration blocks the panel named on #263, and mutants of them
         return calibration_inputs();
     }
     if target == "fuzz_source_revision" {
-        // not made of artifacts: source revision records of each shape, and mutants of them
         return source_revision_inputs();
     }
     if target == "fuzz_fill_paint" {
-        // not made of artifacts: fill paint payloads (a gradient of each kind, a tiling, assignments) and mutants
         return fill_paint_inputs();
     }
     if target == "fuzz_vector_plan" {
-        // not a bare artifact: a frame (viewport, scale, margin, two budgets) in front of one that has a directory
         return vector_plan_inputs();
     }
     if target == "fuzz_scene_plan" {
-        // not made of artifacts: a page's counts, then a paint order payload and a clip payload, and mutants
         return scene_plan_inputs();
     }
+    if target == "fuzz_identity_blocks" {
+        return crate::identity::identity_blocks_inputs();
+    }
+    if target == "fuzz_id_map" {
+        return crate::identity::id_map_inputs();
+    }
+    if target == "fuzz_identity_carry" {
+        return crate::identity::identity_carry_inputs();
+    }
     if target == "fuzz_budget_walk" {
-        // scripts, not artifacts: a local ceiling, a host cap, how often the host says no, and reserve and drop steps
         return budget_walk_inputs();
     }
     if target == "fuzz_spill_writer" {
-        // not made of artifacts either: scripts of pushes, a budget, a store that fails and a sink that fills
         return spill_inputs();
     }
-    /// A stream set with one valid raster placement in it (issue 217): the test vector of `docs/RASTER.md`.
     fn raster_seed() -> Option<Vec<u8>> {
         use pvec_components::{
             Band, PixelFormat, Placement, RASTER_CAPABILITY, Stream, TileCodec, encode_rasters,
@@ -282,7 +275,6 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         match target {
             "fuzz_header" => out.push(bytes[..bytes.len().min(4096)].to_vec()),
             "fuzz_directory_traversal" => out.push(bytes.clone()),
-            // not a container: the plan target is fed placements and viewports, framed (see `raster_plan_frames`)
             "fuzz_raster_plan" => {
                 if out.is_empty() {
                     out = raster_plan_frames();
@@ -313,7 +305,6 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
                             .map(|e| e.cell)
                             .collect();
                         for cell in cells {
-                            // records first, then the arenas by payload kind: knots, weights, points, segments, trims
                             let pick = |kind: BlockKind, subtype: u16| {
                                 layout
                                     .entries
@@ -347,7 +338,6 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
                             framed.extend(e.uncompressed_length.to_le_bytes());
                             framed.extend(stored);
                             out.push(framed);
-                            // and the same block packed by each codec, so every codec has a stream that decodes
                             if let Some(raw) = decoded(&layout, bytes, i) {
                                 for codec in [Codec::Lz4, Codec::Deflate] {
                                     let mut packed = vec![codec.id()];
@@ -366,17 +356,12 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
     one_of(out, |v| v.as_slice())
 }
 
-/// The inputs of `fuzz_raster_index`: the index blocks of the test-only tiler's pyramids (a single tile, a
-/// pyramid with inline levels, a sparse one, a split one, one with a tile table of 65,000
-/// entries), each with a handful of mutants from the structure-aware mutator, and the header-only blocks that
-/// claim more than the ceiling.
 fn raster_index_inputs() -> Vec<Vec<u8>> {
     use pvec_container::blocks::raster::build;
     use pvec_testkit::tiler::{Shape, tiles};
     let shape = |width, height| Shape { width, height, tile_edge: 256, channels: 1, bit_depth: 1 };
     let mut out: Vec<Vec<u8>> = Vec::new();
     let mut valid: Vec<Vec<u8>> = Vec::new();
-    // (shape, tiles kept, inline levels, bytes a chunk)
     type Keep = fn(u32, u32, u32) -> bool;
     let all: Keep = |_, _, _| true;
     let sparse: Keep = |l, c, r| (l + c + r) % 3 != 0;
@@ -393,7 +378,6 @@ fn raster_index_inputs() -> Vec<Vec<u8>> {
         let built = build(&grid, tiles(s, keep), inline, chunk, 1 << 20).expect("the tiler's pyramid builds");
         valid.push(built.index.encode());
     }
-    // a wide level that is all entries and no bytes
     let wide = build(&[(65_000, 1)], Vec::new(), 0, 1 << 20, 1 << 20).expect("a wide pyramid");
     valid.push(wide.index.encode());
     for (k, v) in valid.iter().enumerate() {
@@ -406,7 +390,6 @@ fn raster_index_inputs() -> Vec<Vec<u8>> {
             }
         }
     }
-    // a header that claims more than any block holds, and more than the ceiling
     for tiles in [1u32, 4096, (1 << 20) + 1, u32::MAX] {
         let mut h = vec![0u8; 32];
         h[..4].copy_from_slice(b"PVX1");
@@ -419,8 +402,6 @@ fn raster_index_inputs() -> Vec<Vec<u8>> {
     one_of(out, |v| v.as_slice())
 }
 
-/// The inputs of `fuzz_raster_headers`: one tile of each codec and variant libviprs writes, at each edge, framed
-/// with the placement it is under, and the thirteen hostile tiles, each with a few mutants of its header.
 fn raster_header_inputs() -> Vec<Vec<u8>> {
     use pvec_container::blocks::sniff::{JPEG, PNG, WEBP};
     use pvec_testkit::raster_hostile::{Tile, accepted, hostile};
@@ -454,7 +435,6 @@ fn raster_header_inputs() -> Vec<Vec<u8>> {
     for t in accepted().iter().chain(hostile().iter()) {
         let Tile { codec, edge, channels, depth, bytes, .. } = t;
         out.push(frame(*codec, *edge, *channels, *depth, bytes));
-        // a few mutants of the first bytes, where the headers are
         if bytes.len() <= 4096 {
             for m in 0..4u64 {
                 let mut mutant = out.last().cloned().unwrap_or_default();
@@ -471,10 +451,7 @@ fn raster_header_inputs() -> Vec<Vec<u8>> {
     one_of(out, |v| v.as_slice())
 }
 
-/// Placements and viewports for `fuzz_raster_plan`: an upright image, a rotated and sheared one, a tiny scale
-/// that LIMIT-16 has to coarsen, overzoom, a viewport off the image, a huge viewport and a singular map.
 fn raster_plan_frames() -> Vec<Vec<u8>> {
-    // (width, height, edge selector, levels, channels, slot seed, max decoded bytes, map, [min x, min y, max x, max y, scale])
     type Case = (u32, u32, u8, u8, u8, u8, u64, [f64; 6], [f64; 5]);
     let (s, c) = (30f64.to_radians().sin(), 30f64.to_radians().cos());
     let cases: [Case; 8] = [
@@ -565,9 +542,6 @@ fn raster_plan_frames() -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// Archives for `fuzz_raster_archive` (pvec#222): sparse pyramids of each tile type, with and without the
-/// `vnd.pvec` placement and the attribution, and for each the archive cut short and with single bytes of the
-/// header and of the first directory flipped, so the mutants reach the parts behind the header checks.
 fn raster_archive_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{Band, PixelFormat, Placement, TileCodec};
     use pvec_interchange::pmtiles::{
@@ -628,10 +602,6 @@ fn raster_archive_inputs() -> Vec<Vec<u8>> {
     one_of(out, |v| v.as_slice())
 }
 
-/// The scripts of `fuzz_spill_writer`: a budget, the call at which the store fails, the room of the sink, and
-/// pushes of seven bytes each (kind, id, cell, x, y, size, style; a composite adds the id it names). Most have
-/// distinct ids and a store that never fails, so they are accepted; the rest fail the store at a call, fill the
-/// sink, repeat an id, or give a spline a cell, so each refusal and each failure is reached.
 fn budget_walk_inputs() -> Vec<Vec<u8>> {
     let mut x = 0x0350_5eed_u64;
     let mut next = move || {
@@ -640,7 +610,6 @@ fn budget_walk_inputs() -> Vec<Vec<u8>> {
         x ^= x << 17;
         x
     };
-    // each outcome by hand: nothing refused, the host refusing, the local ceiling refusing, both, and a drop of nothing
     let mut out: Vec<Vec<u8>> = vec![
         vec![],
         vec![3, 255, 0, 0, 10, 1, 20, 3, 0, 3, 0],
@@ -686,7 +655,6 @@ fn spill_inputs() -> Vec<Vec<u8>> {
         for i in 0..pushes {
             let kind = (next() % 6) as u8;
             let id = if case % 10 == 9 && i == pushes - 1 { 0 } else { i as u8 };
-            // a spline with a cell is a refusal at the push
             let cell = if case % 10 == 8 && i == 0 { 1 } else { (next() % 3) as u8 };
             let cell = if matches!(kind, 4 | 5) && case % 10 != 8 { 0 } else { cell };
             v.extend_from_slice(&[
@@ -708,9 +676,6 @@ fn spill_inputs() -> Vec<Vec<u8>> {
     out
 }
 
-/// The inputs of `fuzz_source_revision` (issue 346): a record with a file name, one with no label, one with a
-/// 255 byte label and one of multi-byte text, then mutants of each: the version, the label length (short, long, past
-/// the cap), a byte of the label set to 0xff, a byte left over, the record cut short and a record over 1 KiB.
 fn source_revision_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{SourceRevision, encode_source_revision};
     let record = |seed: u8, label: &str| SourceRevision {
@@ -758,10 +723,6 @@ fn source_revision_inputs() -> Vec<Vec<u8>> {
     out
 }
 
-/// The inputs of `fuzz_calibration` (issue #266): a GeoPDF-shaped block (four corners to longitude and latitude,
-/// fitted, with a WKT2 definition), a plan-scale block, a measured block, a block with 1,024 points and one with a
-/// 16 KiB PROJJSON definition, then mutants of each: a byte of the header, the length, a float set to NaN or to
-/// `-0.0`, a tag set past its range, the flags cleared, a count raised past its cap and the block cut short.
 fn calibration_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{
         Calibration, CalibrationExt, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod,
@@ -921,8 +882,6 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
         out.push(mutant(16, &(-0.0f64).to_le_bytes()));
         out.push(b[..b.len() - 1].to_vec());
         if let Some(e) = &c.ext {
-            // the extension record follows the fixed records: the transform kind and source, the point count and
-            // the first point's frame
             let at = 16 + c.scale.as_ref().map_or(0, |_| 80);
             out.push(mutant(at + 18, &[4]));
             out.push(mutant(at + 19, &[9]));
@@ -946,9 +905,6 @@ fn calibration_inputs() -> Vec<Vec<u8>> {
     out
 }
 
-/// The inputs of `fuzz_fill_paint` (issue 286): a payload with an axial and a radial gradient, one with a coloured
-/// tiling, one with only assignments, then mutants of each: a count raised past its ceiling, a tag set past its
-/// range, a reserved byte set, a float set to NaN or to zero (a zero-length axis), and the payload cut short.
 fn fill_paint_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{
         FillAssignment, FillPaintStream, FillRule, FillSource, Gradient, GradientCoords, Stop, Tiling,
@@ -1040,9 +996,6 @@ fn fill_paint_inputs() -> Vec<Vec<u8>> {
     out
 }
 
-/// The inputs of `fuzz_vector_plan` (pvec#345): two small drawings with a spatial directory (one with a Tier 0
-/// block per leaf, one without), each behind frames for a full view, a window, a tiny one, a wide margin, a tight
-/// tier budget and a tight decoded budget, then a frame with a NaN, a frame over a cut file and short inputs.
 fn vector_plan_inputs() -> Vec<Vec<u8>> {
     use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
     use pvec_container::{Bounds, LengthUnit, Metadata};
@@ -1105,7 +1058,6 @@ fn vector_plan_inputs() -> Vec<Vec<u8>> {
         }
         w.finish().expect("an artifact")
     };
-    // (min x, min y, max x, max y, scale, margin px, tier budget, decoded budget)
     let frames: [[f64; 4]; 6] = [
         [0.0, 0.0, 1000.0, 1000.0],
         [200.0, 200.0, 500.0, 500.0],
@@ -1139,7 +1091,6 @@ fn vector_plan_inputs() -> Vec<Vec<u8>> {
         for (v, r) in frames.iter().zip(rest) {
             out.push([frame(*v, r), file.clone()].concat());
         }
-        // a flipped byte in the directory area, and the file cut short
         let mut hurt = file.clone();
         let at = hurt.len() / 2;
         hurt[at] ^= 0x55;
@@ -1151,10 +1102,6 @@ fn vector_plan_inputs() -> Vec<Vec<u8>> {
     out
 }
 
-/// The inputs of `fuzz_scene_plan` (issue 300): the page of the golden files (eight strokes, three fills, one
-/// text, one underlay raster) with a paint order payload and a clip payload that decode, then mutants: a count
-/// raised past the page, a kind tag set past its range, the batch limit 0 and 1, the split moved into a payload,
-/// and each payload cut or extended by a byte.
 fn scene_plan_inputs() -> Vec<Vec<u8>> {
     use pvec_capabilities::Registry;
     use pvec_components::{ClipRecord, ClipRun, ClipStream, FillRule, ItemKind, PaintOrderStream, PaintRun};
@@ -1174,7 +1121,6 @@ fn scene_plan_inputs() -> Vec<Vec<u8>> {
     let clip_run = |kind, first, count, clip| ClipRun { kind, first, count, clip };
     let clip = |clips, runs| ClipStream { clips, runs }.into_stream(&Registry::v1()).expect("a seed").payload;
     let clips = [
-        // entity 3 gives a square, 1 a ring of two points, 2 one with a NaN, 4 none at all
         clip(vec![record(None, 3)], vec![clip_run(ItemKind::Stroke, 0, 4, 0)]),
         clip(
             vec![record(None, 3), record(Some(0), 7), record(None, 1)],
