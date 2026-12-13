@@ -30,7 +30,7 @@ if [ "$MODE" = profile ]; then
   done
   [ -z "$RF" ] || PENV="$PENV; export RUSTFLAGS='$RF'"
   TARGET_ARG=${TARGET:+--target $TARGET}
-  NODE_IMAGE=${NODE_IMAGE:-node:22-bookworm-slim}
+  NODE_IMAGE=${NODE_IMAGE:-node:22-bookworm}
   . "$ROOT/tools/bench-host.sh" "pvec-e26-$CELL"
   mkdir -p "$OUT/$CELL"
   trap host_cleanup EXIT
@@ -56,8 +56,7 @@ if [ "$MODE" = profile ]; then
            cargo bench -q -p pvec-bench --bench tess_spline > /work/out/tessellate.csv
            cat /proc/loadavg >&2"
   else
-    bh_ssh "$D pull --platform $PLATFORM $NODE_IMAGE" >/dev/null
-    bench_raw "$D run --rm --platform $PLATFORM -v ${MOUNT}/work -w /work -e PVEC_ROOT=/work $NODE_IMAGE sh -c 'node tools/wasi-run.mjs out/codec.wasm --ignored --nocapture print_the_codec_measurement > out/codec.md; node tools/wasi-run.mjs out/tess.wasm > out/tessellate.csv; cat /proc/loadavg >&2'"
+    bench_raw "$D run --rm --pull never --platform $PLATFORM -v ${MOUNT}/work -w /work -e PVEC_ROOT=/work $NODE_IMAGE sh -c 'node tools/wasi-run.mjs out/codec.wasm --ignored --nocapture print_the_codec_measurement > out/codec.md; node tools/wasi-run.mjs out/tess.wasm > out/tessellate.csv; cat /proc/loadavg >&2'"
   fi
   for F in cell.kv deps.txt codec.md tessellate.csv; do fetch "out/$F" > "$OUT/$CELL/$F"; done
   echo "done: profile $CELL in $OUT/$CELL"

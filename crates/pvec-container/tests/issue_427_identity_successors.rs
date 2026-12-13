@@ -185,3 +185,47 @@ fn issue_427_a_reader_refuses_a_successor_record_that_breaks_the_rule_and_keeps_
         r.identity().expect("the header still reads");
     }
 }
+
+#[test]
+fn issue_427_lazy_resolution_answers_what_the_whole_table_answers_for_every_id() {
+    let t = linked(&[(b"h3", b"n3"), (b"h9", b"n9")]);
+    let r = open(written(&t));
+    let lineage = t.header.lineage;
+    let successors = (0..146)
+        .filter(|i| {
+            let lazy = r.identity_resolution(&lineage, 0, id(*i)).unwrap();
+            assert_eq!(lazy, Some(t.resolve(&lineage, 0, id(*i))), "id {i}");
+            matches!(lazy, Some(Resolution::Successor(_)))
+        })
+        .count();
+    assert_eq!(successors, 2);
+    assert_eq!(r.identity_resolution(&[0; 16], 0, id(3)).unwrap(), Some(Resolution::Unknown));
+}
+
+#[test]
+fn issue_427_a_successor_is_answered_from_the_index_and_two_lookup_pages_without_the_id_pages() {
+    let t = linked(&[(b"h3", b"n3")]);
+    let r = open(written(&t));
+    let before = r.stats().cache_misses;
+    let answer = r.identity_resolution(&t.header.lineage, 0, id(3)).unwrap();
+    assert_eq!(answer, Some(Resolution::Successor(id(142))));
+    assert!(r.stats().cache_misses - before <= 4);
+}
+
+#[test]
+fn issue_427_every_payload_block_has_the_same_checksum_with_successor_records_on_and_off() {
+    let sums = |bytes: Vec<u8>| {
+        let r = open(bytes);
+        r.entries()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind < 13)
+            .map(|(i, e)| (e.kind, e.cell, e.subtype, r.block_checksum(i as u32).unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let mut plain = revs().second;
+    plain.header.flags = 1;
+    let off = sums(written(&plain));
+    assert!(!off.is_empty());
+    assert_eq!(sums(written(&linked(&[(b"h3", b"n3")]))), off);
+}

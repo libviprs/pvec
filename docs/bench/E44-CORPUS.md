@@ -26,3 +26,14 @@
 arm64 and amd64 agree on every row. wasm32 agrees on every `exact` row and differs only in the `FR-LIBM` rows of the two entries that hold circles or ellipses (and in the whole-entry rows that contain them). `issue_351_the_corpus_digests_agree_across_arm64_amd64_and_wasm32_except_fr_libm` (ignored without `PVEC_E44_DIR`) fails on any other difference, and `issue_351_the_curves_without_a_libm_function_have_the_same_digest_on_every_target` checks the `exact` rows against a table on whichever target runs it. The wasm32 build run on the amd64 host segfaulted under node 22 on the NAS, so there is no wasm32 column from amd64; the module is the same bytes, so the arm64 run stands for it.
 
 The float rule FR-LIBM that explains the differing rows is in `docs/READER.md`.
+
+## Artifact bytes, native against wasm32 (#413)
+
+On architectural-1e5, mep-1e5 and industrial-1e5 the artifact has a different length on wasm32 (architectural-1e5: 0x1b9ff0 native, 0x1b9898 wasm32), while the decoded curves are equal. `issue_413_artifact_blocks` groups the blocks of each artifact by kind, subtype and codec and compares stored lengths and digests of the stored and the decoded bytes (arm64 native against wasm32-wasip1, node 22, MERCURY, one run).
+
+- Decoded bytes of every group: equal on all three entries.
+- Stored bytes: equal in every group except one per entry, kind 3 subtype 3 (an advanced arena), codec 1 (LZ4): 60,268 against 58,392 bytes on architectural-1e5, 281,753 against 275,998 on mep-1e5, 377,984 against 369,909 on industrial-1e5. Every deflate group and every block stored as it is has the same digest on both targets.
+- Cause: `lz4_flex` picks its match-finder hash by pointer width (`hash5` over a 64-bit read on 64-bit targets, `hash` over 32 bits otherwise, `block/hashtable.rs`), so it finds different matches and writes different, equally valid, LZ4 blocks. `issue_413_lz4_stores_bytes_that_depend_on_the_pointer_width_and_decode_alike` compresses one fixed 256 KiB buffer and pins 83,962 bytes on 64-bit and 85,545 on 32-bit, and checks both decode to the buffer.
+- No float rule is involved: these artifacts hold no Tier 0 block, and the FR-LIBM rule of `docs/READER.md` does not reach the writer. The rule that applies is `docs/CONTAINER.md` section 4.7: a compressed artifact is canonical for the codec version and the pointer width.
+
+A comparison of artifact bytes across targets is therefore made per group on the decoded bytes, or within one pointer width.

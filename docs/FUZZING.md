@@ -25,6 +25,7 @@ The fifteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> Str
 | `fuzz_budget_walk` | `[local ceiling][host cap][host says no every nth call]`, then pairs of `[op][size or index]` (pvec#337, issue 350) | the accountant and the host hold the same bytes after every step; a refusal leaves both where they were and a local refusal never reaches the host; the host never holds more than it allowed or is released bytes it did not hold; every reservation dropped leaves both at zero |
 | `fuzz_identity_blocks` | `[entities: u8][header length: u16 le]`, the header block bytes, then one id page (kind 13 and 14, `docs/IDENTITY.md`, issue 347) | the section is refused whole with its `IDENT-NN` or `LIMIT-20` rule and the file still opens with every block in place; one that is read has an id below `next_id` for every entity, no id twice, no `changed_at` above the ordinal, ids equal to entity ids at ordinal 0, and every id resolves `Exact` at its own revision; nothing is sized from a count before the bytes are checked |
 | `fuzz_id_map` | one id map (`PVIM`, `docs/IDENTITY.md`) | refused with `IDENT-09` or encoded back to the same bytes, which also says its keys are strictly ascending, with every id below `next_id`; the key count fits the bytes |
+| `fuzz_leaf_subblocks` | the bytes of one block of kind 18, a sub-blocked leaf (capability 31, issue 430) | the count, every offset and every length are checked against the block before anything is sized by them (SUBBLK-01 to SUBBLK-06); a table that parses names ranges inside the block, in order, and each sub-block it names decodes to its declared length or is refused by its checksum or its codec (SUBBLK-07, SUBBLK-08) |
 | `fuzz_identity_carry` | `[revisions][alphabet]` then a script of keys and digests per revision, or with the top bit set a previous map with bits flipped (issue 347) | no id live for two keys, a key keeps its id, a key not in the previous map gets an id at or above its `next_id`, no retired id comes back and each answers `Gone`, `next_id` never falls, the map a compile writes parses and is named by the header's digest; a previous map that is not the parent's is refused with `IDENT-07` |
 | `fuzz_source_revision` | one source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346) | a record that parses encodes back to the same bytes; its label is inside 255 bytes and is UTF-8; the size is held to `LIMIT-19` before anything is read |
 
@@ -119,7 +120,7 @@ On `fuzz_directory_traversal`, arm64, the mutator alone reached 4,271 edges in 3
 
 ## Results
 
-`tools/fuzz.sh` runs libFuzzer in throw-away containers (`--platform` always passed; the image, the sources and the corpus are in named volumes that the script removes). The smoke budget of a pull request is 300 seconds per target. I ran 300 s per target on arm64, and 120 s per target on x86_64 because mars is shared with two other agents' gates. Platforms: mercury is an Apple silicon Mac running Colima (native arm64), jupiter is the MacBook (Docker Desktop, native arm64), mars is native x86_64. No emulated result is reported.
+`tools/fuzz.sh` runs libFuzzer in throw-away containers (`--platform` always passed; the image is the host's `rust:1.99.1-bookworm`, never built or pulled by the script, and nightly Rust and `cargo-fuzz` are installed at run time into the named volume `pvec-fuzz-tool`, which `--drop-tools` removes; the sources and the corpus are in named volumes that the script removes). The smoke budget of a pull request is 300 seconds per target. I ran 300 s per target on arm64, and 120 s per target on x86_64 because mars is shared with two other agents' gates. Platforms: mercury is an Apple silicon Mac running Colima (native arm64), jupiter is the MacBook (Docker Desktop, native arm64), mars is native x86_64. No emulated result is reported.
 
 | target | host | platform | checksum gate in play | time | executions | exec/s | edges | features | corpus | peak RSS |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -167,7 +168,7 @@ Both are far past 10^6 executions. The corpora are in the docker volumes `pvec-f
 
 ## The long run (P7.8, issue #190)
 
-`--seconds` is per target and the targets of one invocation run one after the other, so six targets at 14,400 s on one host is 24 hours. To fit the window I ran separate `tools/fuzz.sh` invocations in parallel, one container each (`--cpus 1`, libFuzzer is single threaded), each with its own `RUN_ID` and its own corpus volume (`CORPUS_VOL`), after building the image once on every host so they did not race on the image tag. All of it started at 00:07 PDT on 2026-10-28 and ended by 04:12.
+`--seconds` is per target and the targets of one invocation run one after the other, so six targets at 14,400 s on one host is 24 hours. To fit the window I ran separate `tools/fuzz.sh` invocations in parallel, one container each (`--cpus 1`, libFuzzer is single threaded), each with its own `RUN_ID` and its own corpus volume (`CORPUS_VOL`), after installing the toolchain volume once on every host (a first run of `tools/fuzz.sh --seconds 1 fuzz_header`) so they did not race on it. All of it started at 00:07 PDT on 2026-10-28 and ended by 04:12.
 
 | target | host | platform | time | executions | exec/s | corpus | peak RSS |
 |---|---|---|---|---|---|---|---|
@@ -188,7 +189,7 @@ None. Neither the 187 million libFuzzer executions of the smoke runs, the 3.17 b
 
 ## Capability matrix
 
-`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (twenty-seven, with the outcome written in the fixture), builds the five readers (`S_old`, `S_new`, `S_raster`, the tagged 0.1.0 reader, this build), and checks that each declared pair keeps its outcome, that every one of the 5 x 29 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
+`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (thirty-two, with the outcome written in the fixture), builds the six readers (`S_old`, `S_new`, `S_raster`, `S_150`, the tagged 0.1.0 reader, this build), and checks that each declared pair keeps its outcome, that every one of the 6 x 34 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
 
 ## Running it
 
@@ -197,7 +198,7 @@ tools/fuzz.sh --host mercury --seconds 300                      # all ten target
 tools/fuzz.sh --host mars --seconds 300 fuzz_header             # one target, native x86_64
 tools/fuzz.sh --host jupiter --no-checksum-gate fuzz_directory_traversal
 tools/fuzz.sh --host mars --seconds 14400                       # the nightly: 4 hours per target, one after the other
-RUN_ID=a CORPUS_VOL=corpus-a FUZZ_CPUS=1 tools/fuzz.sh --host nas --seconds 14400 fuzz_header   # parallel: one invocation per target, image built first
+RUN_ID=a CORPUS_VOL=corpus-a FUZZ_CPUS=1 tools/fuzz.sh --host nas --seconds 14400 fuzz_header   # parallel: one invocation per target, toolchain volume filled first
 ```
 
 Crash reproducers come back to `.fuzz-out/<run>/<host>/<target>/`. Hosted CI is off, so nothing schedules the nightly; the long run above was started by hand.
