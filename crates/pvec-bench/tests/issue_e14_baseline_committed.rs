@@ -39,7 +39,9 @@ fn every_committed_row_has_the_pin_columns_filled_in_at_the_pinned_commit() {
         let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
         let at: Vec<usize> = PIN_COLUMNS
             .iter()
-            .map(|c| header.iter().position(|h| h == c).unwrap_or_else(|| panic!("{} has no {c}", p.display())))
+            .map(|c| {
+                header.iter().position(|h| h == c).unwrap_or_else(|| panic!("{} has no {c}", p.display()))
+            })
             .collect();
         let commit = at[0];
         let mut rows = 0;
