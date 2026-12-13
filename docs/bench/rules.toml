@@ -1,0 +1,8 @@
+# The adoption rule of EPIC E (pvec#335). A candidate is kept only if it passes every line, and a candidate that
+# loses gets a row in TUNING.md like the ones that win. The spread table below is written by
+# tools/aa-rules.sh from the A/A runs of the baseline (#334) and is replaced whole each time; the adopt table is not.
+[adopt]
+primary_gain = 0.15          # at least this much better on the candidate's primary metric
+max_regression = 0.05        # no other tracked metric worse by more than this
+resolve = 3.0                # a margin counts only if it is this many times the A/A spread of that metric on MERCURY
+hard = ["conformance", "hostile", "limits", "fidelity", "identity"]   # never traded

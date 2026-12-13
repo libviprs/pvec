@@ -35,6 +35,24 @@ impl AlignedBytes {
         AlignedBytes { words, len: bytes.len() }
     }
 
+    /// A copy of `bytes` in aligned storage, reusing the words of `recycled` when its capacity allows. Every
+    /// word is written, so nothing of the block `recycled` held is visible.
+    pub fn from_bytes_in(bytes: &[u8], recycled: Option<AlignedBytes>) -> AlignedBytes {
+        let mut words = recycled.map(|r| r.words).unwrap_or_default();
+        words.clear();
+        words.extend(bytes.chunks(8).map(|chunk| {
+            let mut b = [0u8; 8];
+            b[..chunk.len()].copy_from_slice(chunk);
+            u64::from_ne_bytes(b)
+        }));
+        AlignedBytes { words, len: bytes.len() }
+    }
+
+    /// Whether `len` bytes fit in the words this buffer already owns, so [`AlignedBytes::from_bytes_in`] would not allocate.
+    pub(crate) fn fits(&self, len: usize) -> bool {
+        self.words.capacity() >= len.div_ceil(8)
+    }
+
     /// The bytes, starting on an 8-byte boundary.
     pub fn as_bytes(&self) -> &[u8] {
         // SAFETY: `words` owns `words.len() * 8 >= len` initialised bytes, `u8` has alignment 1 and no

@@ -78,6 +78,7 @@ dependencies = [
  "pvec-facade",
  "pvec-geometry",
  "pvec-interchange",
+ "pvec-mmap",
  "pvec-numeric",
  "pvec-sources",
  "pvec-stream",
