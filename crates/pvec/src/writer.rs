@@ -12,18 +12,16 @@ use pvec_container::writer::{ContainerWriter, EntityMeta, WriteError};
 #[derive(Debug)]
 pub struct PvecWriter {
     pub(crate) inner: ContainerWriter,
-    /// What `inner` was made with, for a writer that is switched to keep its pushes in files.
     #[cfg(feature = "unstable-stream")]
     pub(crate) config: WriterConfig,
-    /// Whether anything has been pushed, which is when it is too late to switch to files.
     #[cfg(feature = "unstable-stream")]
     pub(crate) touched: bool,
-    /// Set by `PvecWriter::new_indexed`: what `finish` needs to lay the file out again with a spatial directory.
     #[cfg(feature = "unstable-stream")]
     pub(crate) index: Option<crate::unstable::Indexing>,
-    /// Set by `PvecWriter::with_spill`: the pushes are in files, and `finish_to` builds from them.
     #[cfg(feature = "unstable-stream")]
     pub(crate) spill: Option<Box<crate::unstable::Spill>>,
+    #[cfg(feature = "unstable-stream")]
+    pub(crate) keys: crate::unstable::Keys,
 }
 
 pub(crate) fn refused(e: WriteError) -> PvecError {
@@ -48,6 +46,8 @@ impl PvecWriter {
             index: None,
             #[cfg(feature = "unstable-stream")]
             spill: None,
+            #[cfg(feature = "unstable-stream")]
+            keys: Default::default(),
         })
     }
 
@@ -62,6 +62,10 @@ impl PvecWriter {
             }
         }
         self.inner.push_curve(id, 0, 0, curve).map_err(refused)?;
+        #[cfg(feature = "unstable-stream")]
+        {
+            self.keys.pushed += 1;
+        }
         #[cfg(feature = "unstable-stream")]
         if let Some(index) = &mut self.index {
             index.log.push(crate::unstable::Op::Curve(id, curve.clone()));
@@ -87,6 +91,10 @@ impl PvecWriter {
             }
         }
         self.inner.push_composite(meta, &ids, None, closed).map_err(refused)?;
+        #[cfg(feature = "unstable-stream")]
+        {
+            self.keys.pushed += 1;
+        }
         #[cfg(feature = "unstable-stream")]
         if let Some(index) = &mut self.index {
             index.log.push(crate::unstable::Op::Composite { id, segments: ids, bounds, closed });
@@ -120,7 +128,7 @@ impl PvecWriter {
         }
         #[cfg(feature = "unstable-stream")]
         if let Some(index) = self.index {
-            return index.lay_out(self.inner);
+            return index.lay_out(self.inner, None);
         }
         self.inner.finish().map_err(refused)
     }

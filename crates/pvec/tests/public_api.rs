@@ -106,11 +106,12 @@ fn issue_52_the_unstable_snapshot_names_the_stream_types() {
     }
 }
 
-const UNSTABLE_CONTAINER_REEXPORTS: [&str; 4] = [
+const UNSTABLE_CONTAINER_REEXPORTS: [&str; 5] = [
     "pvec_container::negotiate::{Effect, ReaderCapabilities}",
     "pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}",
     "pvec_container::reader::ReaderConfig",
     "pvec_container::blocks::raster::TileIn",
+    "pvec_container::identity::Previous",
 ];
 
 const STABLE_CONTAINER_REEXPORTS: [&str; 1] = ["pvec_container::identity::{IdentityHeader, Resolution}"];
