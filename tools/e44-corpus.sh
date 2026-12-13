@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Issue #351 (E4.4): the corpus digests of issue_e23_golden_corpus (it includes the 1e5 spline-heavy entry), native on
-# one host and as a release build for wasm32-wasip1 under node 22's WASI, in containers only.
-#
-#   tools/e44-corpus.sh <host> <outdir>      host: mars | nas | mercury | local (see `$DH hosts`)
-#   DH must name the dh.sh wrapper that runs containers on a host (required, no default)
-#
-# Leaves <outdir>/corpus-<arch>.txt (arm64 or amd64, by the host) and <outdir>/corpus-wasm32-<arch>.txt (the wasm32
-# build, run on that host). Run it on an arm64 host and on an amd64 host into the same <outdir>, then check with
-#   PVEC_E44_DIR=<outdir> cargo test -p pvec-wasm --test issue_e44_corpus -- --ignored
-# Nothing here times anything.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DH=${DH:?set DH to the dh.sh path}

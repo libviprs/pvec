@@ -87,7 +87,6 @@ impl ReadAt for PositionalFile {
         std::os::unix::fs::FileExt::read_at(&self.file, buf, offset).map_err(io)
     }
 
-    // wasm32-wasip1 has no stable positional read: seek then read on a shared handle (a wasm32 module is one thread)
     #[cfg(not(any(unix, windows)))]
     fn read_at(&self, buf: &mut [u8], offset: u64) -> Result<usize, SourceError> {
         use std::io::{Read, Seek, SeekFrom};
