@@ -3,13 +3,14 @@
 #![allow(missing_docs)]
 
 use pvec_bench::layout_bench::Row;
-use pvec_bench::prefetch_bench::{MARGINS_PX, rows};
+use pvec_bench::prefetch_bench::rows;
 use pvec_bench::progressive_bench::LINKS;
 use pvec_bench::{bounds, build, viewports};
 use pvec_container::source::MemorySource;
 use pvec_container::{ContainerReader, ReaderConfig};
 
 const ENTRY: &str = "architectural-1e5";
+const MARGINS_PX: [f64; 4] = [0.0, 64.0, 128.0, 256.0];
 
 fn sweep() -> Vec<Row> {
     let bytes = build(ENTRY).expect("the entry");

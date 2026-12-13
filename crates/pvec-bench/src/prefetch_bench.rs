@@ -20,13 +20,6 @@ use pvec_container::{BlockId, ContainerReader};
 use pvec_stream::{Aabb, Priority, SpatialDirectory, ViewportConfig, ViewportQuery};
 use std::collections::{HashMap, HashSet};
 
-/// The margins the sweep prices, in display pixels. 128 is the default (`DEFAULT_PREFETCH_MARGIN_PX`).
-pub const MARGINS_PX: [f64; 4] = [0.0, 64.0, 128.0, 256.0];
-/// The pans after the first view of a script, each half a viewport wide.
-pub const PANS: usize = 4;
-/// The scripts of one entry: this many of the recorded viewports, evenly spread, each starting one.
-pub const SCRIPTS: usize = 40;
-
 /// The rows for the file `r` holds: per margin, the pan latency on each network link (mean, median, p95 over every pan
 /// of every script) and the bytes (visible fetched per pan, prefetched and wasted per script, the wasted share).
 pub fn rows<S: BlockSource>(
@@ -35,6 +28,11 @@ pub fn rows<S: BlockSource>(
     r: &ContainerReader<S>,
     wins: &[[f64; 4]],
 ) -> Result<Vec<Row>, String> {
+    // The margins priced, in display pixels (128 is the default, `DEFAULT_PREFETCH_MARGIN_PX`); the pans after the first
+    // view of a script, each half a viewport wide; the scripts of one entry, evenly spread over the recorded viewports.
+    const MARGINS_PX: [f64; 4] = [0.0, 64.0, 128.0, 256.0];
+    const PANS: usize = 4;
+    const SCRIPTS: usize = 40;
     let dir =
         SpatialDirectory::open(r).map_err(|e| e.to_string())?.ok_or("the file has no spatial directory")?;
     let world = *wins.first().ok_or("no viewports")?;
