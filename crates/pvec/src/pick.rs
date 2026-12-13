@@ -141,11 +141,10 @@ struct Grid {
     large: Vec<u32>,
 }
 
-const MAX_GRID_DIM: usize = 1024;
-const MAX_CELLS_PER_ENTRY: usize = 64;
-
 impl Grid {
     fn build(entries: &[Entry]) -> Grid {
+        const MAX_GRID_DIM: usize = 1024;
+        const MAX_CELLS_PER_ENTRY: usize = 64;
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
         for e in entries {
@@ -174,13 +173,12 @@ impl Grid {
         grid
     }
 
-    fn at(&self, k: usize, v: f64) -> usize {
-        let c = ((v - self.min[k]) / self.cell[k]).floor();
-        if c.is_nan() || c < 0.0 { 0 } else { (c as usize).min(self.dim - 1) }
-    }
-
     fn span(&self, k: usize, lo: f64, hi: f64) -> (usize, usize) {
-        (self.at(k, lo), self.at(k, hi))
+        let at = |v: f64| {
+            let c = ((v - self.min[k]) / self.cell[k]).floor();
+            if c.is_nan() || c < 0.0 { 0 } else { (c as usize).min(self.dim - 1) }
+        };
+        (at(lo), at(hi))
     }
 
     fn candidates(&self, lo: [f64; 2], hi: [f64; 2], all: usize) -> Vec<usize> {
