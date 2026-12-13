@@ -232,3 +232,25 @@ fn issue_428_a_delta_page_that_is_not_exactly_two_columns_of_count_values_is_ref
         r.identity().expect("the header still reads");
     }
 }
+
+#[test]
+fn issue_428_a_revision_that_carries_every_id_opens_under_the_browser_ratio() {
+    let ks: Vec<Vec<u8>> = (0..N).map(|i| format!("h{i}").into_bytes()).collect();
+    let e: Vec<Keyed<'_>> = ks.iter().map(|k| Keyed { key: k, digest: 0 }).collect();
+    let first = carry(1, b"big", None, &e).unwrap();
+    let (mut t, _) = carry(
+        1,
+        b"",
+        Some(Previous { header: &first.0.header, artifact_digest: [1; 32], map: &first.1 }),
+        &e,
+    )
+    .unwrap();
+    t.header.page_encoding = 1;
+    let cfg = ReaderConfig {
+        capabilities: ReaderCapabilities::v1(),
+        limits: Limits::BROWSER,
+        ..ReaderConfig::default()
+    };
+    let r = ContainerReader::open(MemorySource::new(big(&t)), cfg).expect("the file opens");
+    assert_eq!(r.identity_table().unwrap().unwrap(), t);
+}
