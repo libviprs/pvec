@@ -34,7 +34,8 @@ fn manifests() -> Vec<Manifest> {
         let path = entry.expect("entry").path().join("Cargo.toml");
         let Ok(text) = fs::read_to_string(&path) else { continue };
         let mut section = String::new();
-        let mut m = Manifest { name: String::new(), version: String::new(), publish: false, deps: Vec::new() };
+        let mut m =
+            Manifest { name: String::new(), version: String::new(), publish: false, deps: Vec::new() };
         for line in text.lines() {
             let line = line.trim();
             if line.starts_with('[') {
@@ -53,8 +54,12 @@ fn manifests() -> Vec<Manifest> {
                 }
                 "[dependencies]" => {
                     if let Some((name, rest)) = line.split_once(" = ") {
-                        let pin = rest.split("version = \"").nth(1).map(|v| v.split('"').next().unwrap_or("").to_string());
-                        let name = if rest.contains("package = \"pvec-facade\"") { "pvec-facade" } else { name };
+                        let pin = rest
+                            .split("version = \"")
+                            .nth(1)
+                            .map(|v| v.split('"').next().unwrap_or("").to_string());
+                        let name =
+                            if rest.contains("package = \"pvec-facade\"") { "pvec-facade" } else { name };
                         m.deps.push((name.to_string(), pin));
                     }
                 }
@@ -136,7 +141,13 @@ fn issue_352_the_plan_and_the_freeze_record_say_nothing_private() {
 #[test]
 fn issue_352_the_plan_names_the_blockers_and_the_steps_that_stay_with_the_owner() {
     let doc = fs::read_to_string(repo_root().join("docs/RELEASE-0.2.0.md")).expect("docs/RELEASE-0.2.0.md");
-    for heading in ["## Breaking changes", "## Version bump plan", "## Dry runs", "## What blocks publishing", "## Not done by this change"] {
+    for heading in [
+        "## Breaking changes",
+        "## Version bump plan",
+        "## Dry runs",
+        "## What blocks publishing",
+        "## Not done by this change",
+    ] {
         assert!(doc.contains(heading), "no `{heading}` section");
     }
 }
