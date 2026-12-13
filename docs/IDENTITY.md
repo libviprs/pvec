@@ -15,11 +15,13 @@ The lineage is linear. Two compiles from the same parent allocate the same new i
 | kind | name | holds | when it is written |
 |---|---|---|---|
 | 13 | identity_header | the header below, `cell` 0, `subtype` 0, count 1, codec 0 | always |
-| 14 | identity_ids | one page of `stable_id` (u64 each, little-endian) for up to 32,768 entities in `EntityId` order, then the same number of `changed_at` (u32 each), `cell` = the page index, count = entities in the page, codec 0 | from the second revision on |
+| 14 | identity_ids | one page of `stable_id` (u64 each, little-endian) for up to 32,768 entities in `EntityId` order, then the same number of `changed_at` (u32 each), `cell` = the page index, count = entities in the page, codec 2 (deflate) when that is smaller than the page and codec 0 when it is not | from the second revision on |
+| 15 | identity_lookup | reserved, section 8: rows of (stable id, entity) in id order, `cell` = the page index | no writer emits it yet |
+| 16 | identity_index | reserved, section 8: the first id of each lookup page, the successor records and the weak list, `cell` 0 | no writer emits it yet |
 
-Both name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12), as the last blocks, because the directory ascends by kind (LAYOUT-04). The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
+All four name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12), as the last blocks, because the directory ascends by kind (LAYOUT-04). The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
 
-The header is 96 bytes, little-endian, and is held to LIMIT-20 (`max_identity_header_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched.
+The header is 128 bytes, little-endian, and is held to LIMIT-20 (`max_identity_header_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched.
 
 | offset | bytes | field |
 |---|---|---|
@@ -30,8 +32,14 @@ The header is 96 bytes, little-endian, and is held to LIMIT-20 (`max_identity_he
 | 16 | 16 | `lineage`: SHA-256 of the scheme (u16, little-endian) and the seed of the first revision, first 16 bytes |
 | 32 | 32 | `parent`: the artifact digest of the revision this one was compiled from, zero at ordinal 0 |
 | 64 | 32 | `id_map`: SHA-256 of the id map this compile wrote |
+| 96 | 2 | `page_encoding`: 0 rows (the layout of kind 14 above), 1 delta (specified, not written yet, section 7). Any other value is IDENT-09 |
+| 98 | 2 | reserved, written as zero, not read |
+| 100 | 4 | `flags`: bit 0 lookup pages (kind 15) and the index (kind 16) are present, bit 1 successor records are in the index, bit 2 a weak list is in the index. Bits above 2 are not read |
+| 104 | 24 | reserved, written as zero, not read |
 
-Pages are row-per-column, not delta coded: the container codec is 0 for these blocks in this step (section 7).
+The version stays 1: a reader still refuses another version and a length other than 128, but a flag or a use of the reserved bytes added later is not a version change, because a reader that does not know it reads nothing from it. Nothing has been released with capability 30 in the 96 byte layout, so the wider header is the layout of version 1.
+
+In this step the id pages are rows (page encoding 0). Each page is stored deflated when that is smaller and raw when it is not, the same rule the Tier 0 and hot blocks follow, and the reader decodes by the entry's codec. The decoded page is still 12 bytes an entity and IDENT-03 holds it to that.
 
 ## 3. The id map
 
@@ -74,8 +82,8 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-04 | a `changed_at` above the header's ordinal |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
-| IDENT-09 | bytes that end early, a version this reader does not know, or bytes after the end |
-| IDENT-10 | a second kind 13 block, or a kind 13 or 14 entry with a `subtype` or flag set, or a kind 13 entry with a `cell` |
+| IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, a table whose header names page encoding 1 (this reader does not read it), or bytes after the end |
+| IDENT-10 | a second kind 13 block, or a kind 13 to 16 entry with a `subtype` or flag set, or a kind 13 or 16 entry with a `cell` |
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
 | LIMIT-20 | the header block is stored as, or decodes to, more than `max_identity_header_bytes` |
 
@@ -83,4 +91,14 @@ The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDEN
 
 ## 7. What this step does not do
 
-This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; the lookup pages and index block (a reader here reads every id page and builds the lookup in memory); the successor records; delta coding of the pages; the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; the lookup pages and index block (a reader here reads every id page and builds the lookup in memory); the successor records; delta coding of the pages (page encoding 1); writing kinds 15 and 16; the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+
+## 8. Kinds 15 and 16, reserved
+
+Capability 30 owns kinds 15 and 16 from this step on. A reader that implements 30 is handed them and ignores them (it reads kinds 13 and 14 only), and a reader that does not skips them as unknown kinds naming 30. No writer emits either yet, so none of the layouts below is exercised by a file, and a later step may fill in what they leave open without a version change, through the header flags and reserved bytes.
+
+**Kind 15, identity_lookup.** One page of up to 32,768 rows in ascending stable id order, each row a stable id (u64) and the entity that holds it (u32), little-endian, 12 bytes a row, so a pick from an id reads one index and at most one page instead of the whole artifact. `cell` is the page index, `count` the rows in the page, and only the last page may be short. Header flag bit 0 says the lookup pages and the index are present, and the pages hold exactly the live ids.
+
+**Kind 16, identity_index.** One block, `cell` 0, `count` 1, three parts in this order, all little-endian: the first stable id (u64) of each kind 15 page, in page order (one per page, so the count is the number of kind 15 blocks); then `successor_count` (u32) and that many successor records, each a retired id (u64) and the live id (u64) the producer proved from keys, ascending by retired id (header flag bit 1); then `weak_count` (u32) and that many ids (u64), ascending, of live entities whose key matched only weakly (header flag bit 2). A part a flag does not announce is empty and its count is zero.
+
+Both kinds are optional, carry no bounds and may be stored with codec 0 or 2 under the rule of kind 14. Their entries follow IDENT-10. A kind 16 block is the one place a viewer reads to answer "which lookup page" and "is this a successor", and the header names what it holds, so a reader never has to fetch it to know it is absent.

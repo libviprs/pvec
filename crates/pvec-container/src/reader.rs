@@ -31,8 +31,8 @@ use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IdentityError, IdentityHeader, IdentityTable, decode_header,
-    entity_count,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IdentityError,
+    IdentityHeader, IdentityTable, decode_header, entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
@@ -645,7 +645,6 @@ impl Shared {
         let id =
             self.core.raster_index_block(raster).ok_or(ReadError::Raster(IndexError::NoIndex { raster }))?;
         let entry = self.core.check_readable(id)?;
-        // stored as it is (RASTER-06): refused before a compressed block is decoded for nothing
         if entry.codec != crate::directory::CODEC_NONE {
             return Err(ReadError::Raster(IndexError::Block { raster, subtype: 0 }));
         }
@@ -660,12 +659,9 @@ impl Shared {
         block: &DecodedBlock,
         placement: &Placement,
     ) -> Result<Arc<RasterIndex>, ReadError> {
-        // another thread may have been first
         if let Some(index) = self.raster_cached(raster) {
             return Ok(index);
         }
-        // LIMIT-14: the entries of the tile tables over the whole artifact, so what is held already counts. This
-        // reads the total for an early refusal; the insert below checks it again under the lock.
         let ceiling = u64::from(self.config.limits.max_raster_tiles);
         let limit =
             |declared| LimitExceeded { limit: crate::limits::LimitKind::RasterTiles, declared, ceiling };
@@ -678,7 +674,6 @@ impl Shared {
                 IndexError::TooManyTiles { declared, .. } => ReadError::Limit(limit(before + declared)),
                 other => ReadError::Raster(other),
             })?;
-        // the grid of the index is the grid of the placement, not one the file chose (RASTER-02)
         if index.levels().len() != usize::from(placement.levels) {
             return Err(ReadError::Raster(IndexError::Grid { level: index.levels().len() as u32 }));
         }
@@ -686,7 +681,6 @@ impl Shared {
             .check_grid(placement.width, placement.height, u32::from(placement.tile_edge))
             .map_err(ReadError::Raster)?;
         self.core.check_raster_blocks(raster, &index).map_err(ReadError::Raster)?;
-        // the tile table is held for as long as the reader holds the index, and that room is taken from the budget
         let room = (core::mem::size_of_val(index.tiles()) + block.as_bytes().len()) as u64;
         let reservation = self.reserve(room)?;
         let index = Arc::new(index);
@@ -774,8 +768,6 @@ impl Shared {
                 found,
             }));
         }
-        // RASTER-03 and RASTER-04: the header says what the placement says, and the tile is one image and nothing
-        // after it, before the bytes leave the reader
         sniff_tile(placement, self.config.limits.max_tile_bytes, &bytes).map_err(ReadError::Tile)?;
         Ok(bytes)
     }
@@ -808,14 +800,10 @@ impl Shared {
             match self.acct.reserve_as(class, bytes) {
                 Ok(r) => return Ok(r),
                 Err(e) => {
-                    // pooled storage goes first: it is charged and serves nobody until a decode takes it
                     let evicted = self
                         .cache
                         .lock()
-                        .map(|mut c| {
-                            // room came back: try the reserve again before evicting anything
-                            c.release_pool() || c.evict_unreferenced()
-                        })
+                        .map(|mut c| c.release_pool() || c.evict_unreferenced())
                         .unwrap_or(false);
                     if !evicted {
                         return Err(ReadError::Limit(e));
@@ -845,8 +833,6 @@ impl Shared {
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        // storage of an evicted block, when one is pooled and big enough: its room stays charged until the
-        // decode has used it, and goes back to the pool when the decode fails
         let wanted = self.core.check_readable(id)?.uncompressed_length as usize;
         let pooled = self.cache.lock().ok().and_then(|mut c| c.take_recycled(wanted));
         let (mut recycled, held) = match pooled {
@@ -1246,8 +1232,11 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         };
         let entries = self.entries();
-        // What the directory proves, before a page is read or a vector sized: the entity count held to LIMIT-07, and
-        // the table (id 8, changed_at 4, by_id 16 bytes an entity) reserved as decoded bytes while it is built.
+        for e in entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND || e.kind == IDENTITY_INDEX_KIND) {
+            if e.subtype != 0 || e.flags != 0 || (e.kind == IDENTITY_INDEX_KIND && e.cell != 0) {
+                return Err(ReadError::Identity(IdentityError::Directory));
+            }
+        }
         let count = entity_count(entries);
         self.shared.config.limits.check(LimitKind::EntitiesPerArtifact, count)?;
         let _table_room = self.shared.reserve(count.saturating_mul(28))?;
@@ -1341,7 +1330,6 @@ impl<S: BlockSource> ContainerReader<S> {
         let placement = self.raster_placement(raster)?;
         let index = self.raster_index(raster)?;
         for l in 0..index.levels().len() as u32 {
-            // the chunk numbers rise along the table, so each chunk block is read once, when its first tile comes
             let mut current: Option<(u32, Arc<DecodedBlock>)> = None;
             for t in index.level_tiles(l).into_iter().flatten().filter(|t| t.is_stored()) {
                 let bytes = if t.is_inline() {
@@ -1577,7 +1565,6 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         let placement = self.raster_placement(raster).await?;
         let index = self.raster_index(raster).await?;
         for l in 0..index.levels().len() as u32 {
-            // the chunk numbers rise along the table, so each chunk block is read once, when its first tile comes
             let mut current: Option<(u32, Arc<DecodedBlock>)> = None;
             for t in index.level_tiles(l).into_iter().flatten().filter(|t| t.is_stored()) {
                 let bytes = if t.is_inline() {

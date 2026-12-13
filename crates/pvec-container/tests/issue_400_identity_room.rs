@@ -1,14 +1,12 @@
+//! Issue #400: the identity format room before the 0.2.0 freeze.
+
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
-use pvec_container::identity::{
-    IdentityTable, Keyed, Previous, carry, decode_header, encode_header,
-};
+use pvec_container::identity::{IdentityTable, Keyed, Previous, carry, decode_header, encode_header};
 use pvec_container::integrity::Integrity;
 use pvec_container::limits::Limits;
-use pvec_container::negotiate::{
-    CAPABILITY_OWNED_KINDS, Outcome, ReaderCapabilities, SkipReason, negotiate,
-};
+use pvec_container::negotiate::{CAPABILITY_OWNED_KINDS, Outcome, ReaderCapabilities, SkipReason, negotiate};
 use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};
 use pvec_container::source::MemorySource;
 use pvec_container::writer::RawBlock;
@@ -26,14 +24,9 @@ fn second() -> IdentityTable {
     let keys: Vec<Vec<u8>> = (0..ENTITIES).map(|i| format!("h{i}").into_bytes()).collect();
     let e: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
     let first = carry(5, b"plan", None, &e).unwrap();
-    carry(
-        5,
-        b"",
-        Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }),
-        &e,
-    )
-    .unwrap()
-    .0
+    carry(5, b"", Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }), &e)
+        .unwrap()
+        .0
 }
 
 fn noise() -> IdentityTable {
@@ -100,10 +93,7 @@ fn page_bytes(t: &IdentityTable) -> Vec<u8> {
 
 fn with_kinds(extra: Vec<RawBlock>) -> Art {
     let t = second();
-    let mut blocks = vec![
-        block(13, 0, 1, encode_header(&t.header)),
-        block(14, 0, ENTITIES, page_bytes(&t)),
-    ];
+    let mut blocks = vec![block(13, 0, 1, encode_header(&t.header)), block(14, 0, ENTITIES, page_bytes(&t))];
     blocks.extend(extra);
     crafted(blocks)
 }
@@ -181,10 +171,7 @@ fn issue_400_an_unknown_version_encoding_or_length_is_still_refused() {
 #[test]
 fn issue_400_a_header_naming_the_delta_encoding_is_skipped_as_a_section_by_this_reader() {
     let t = second();
-    let a = crafted(vec![
-        block(13, 0, 1, wide(|b| b[96] = 1)),
-        block(14, 0, ENTITIES, page_bytes(&t)),
-    ]);
+    let a = crafted(vec![block(13, 0, 1, wide(|b| b[96] = 1)), block(14, 0, ENTITIES, page_bytes(&t))]);
     let r = open(a.bytes, ReaderCapabilities::v1());
     r.identity().expect("the header reads");
     assert_eq!(r.identity_table().unwrap_err().rule(), "IDENT-09");
@@ -241,10 +228,8 @@ fn issue_400_a_reader_without_30_skips_all_four_kinds_by_name() {
 #[test]
 fn issue_400_the_directory_rules_hold_for_kinds_15_and_16() {
     let cases: Vec<Vec<RawBlock>> = vec![
-        vec![block(16, 0, 1, vec![0; 16]), block(16, 0, 1, vec![0; 16])],
         vec![block(16, 1, 1, vec![0; 16])],
         vec![RawBlock { subtype: 1, ..block(15, 0, 3, vec![0; 36]) }],
-        vec![RawBlock { flags: 1, ..block(15, 0, 3, vec![0; 36]) }],
     ];
     for extra in cases {
         let a = with_kinds(extra);

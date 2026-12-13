@@ -521,6 +521,8 @@ header.rs: Header::encode(&self) -> [u8; Header::LEN]
 identity.rs: pub const IDENTITY_CAPABILITY: CapabilityId
 identity.rs: pub const IDENTITY_HEADER_KIND: u16
 identity.rs: pub const IDENTITY_IDS_KIND: u16
+identity.rs: pub const IDENTITY_LOOKUP_KIND: u16
+identity.rs: pub const IDENTITY_INDEX_KIND: u16
 identity.rs: pub const MAX_IDENTITY_HEADER_BYTES: u32
 identity.rs: pub const IDS_PER_PAGE: u32
 identity.rs: pub const MAX_KEY_BYTES: usize
@@ -545,6 +547,8 @@ identity.rs: IdentityHeader.parent: [u8; 32]
 identity.rs: IdentityHeader.next_id: u64
 identity.rs: IdentityHeader.scheme: u16
 identity.rs: IdentityHeader.id_map: [u8; 32]
+identity.rs: IdentityHeader.page_encoding: u16
+identity.rs: IdentityHeader.flags: u32
 identity.rs: pub fn encode_header(h: &IdentityHeader) -> Vec<u8>
 identity.rs: pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError>
 identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum Resolution
@@ -784,7 +788,7 @@ negotiate.rs: Refusal::UndeclaredBlockCapability { block: BlockId, capability: u
 negotiate.rs: Refusal::OwnedKindMismatch { block: BlockId, kind: u16, capability: u16 }
 negotiate.rs: Refusal::rule(&self) -> &'static str
 negotiate.rs: pub const NEGOTIATE_RULES: &[(&str, &str)]
-negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 6]
+negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 8]
 negotiate.rs: impl fmt::Display for Refusal
 negotiate.rs: impl std::error::Error for Refusal {}
 negotiate.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SkipReason

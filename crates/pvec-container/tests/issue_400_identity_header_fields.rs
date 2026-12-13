@@ -1,18 +1,15 @@
+//! Issue #400: the page encoding and flags fields of the identity header.
+
 use pvec_container::identity::{IdentityHeader, Keyed, Previous, carry, decode_header, encode_header};
 
 fn second_header() -> IdentityHeader {
     let keys: Vec<Vec<u8>> = (0..10u32).map(|i| format!("h{i}").into_bytes()).collect();
     let e: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
     let first = carry(5, b"plan", None, &e).unwrap();
-    carry(
-        5,
-        b"",
-        Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }),
-        &e,
-    )
-    .unwrap()
-    .0
-    .header
+    carry(5, b"", Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }), &e)
+        .unwrap()
+        .0
+        .header
 }
 
 #[test]

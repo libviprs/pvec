@@ -231,8 +231,11 @@ fn main() {
             let wins = viewports(&a[1], bounds(&fs::read(&file).expect("the file")).expect("bounds"));
             let f = fs::File::open(&file).expect("open");
             let len = f.metadata().expect("metadata").len();
-            let r = ContainerReader::open(ReadAtSource::new(FileAt(f), len), ReaderConfig::default()).expect("opens");
-            for row in pvec_bench::prefetch_bench::rows(&a[1], &a[3], &r, &wins).unwrap_or_else(|e| panic!("{e}")) {
+            let r = ContainerReader::open(ReadAtSource::new(FileAt(f), len), ReaderConfig::default())
+                .expect("opens");
+            for row in
+                pvec_bench::prefetch_bench::rows(&a[1], &a[3], &r, &wins).unwrap_or_else(|e| panic!("{e}"))
+            {
                 println!("{}", row.line());
             }
         }
