@@ -12,8 +12,8 @@ use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
     IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDS_PER_PAGE,
-    IdentityError, IdentityHeader, IdentityTable, decode_header, decode_index, decode_lookup_page,
-    entity_count,
+    IdentityError, IdentityHeader, IdentityTable, Resolution, decode_header, decode_ids_page, decode_index,
+    decode_lookup_page, entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
@@ -1281,6 +1281,67 @@ impl<S: BlockSource> ContainerReader<S> {
             }
         }
         Ok(Some(out))
+    }
+
+    /// What became of `id` read at revision `seen` of `lineage`, from the header, the index, one lookup page and one id page; `None` when there are no lookup pages.
+    pub fn identity_resolution(
+        &self,
+        lineage: &[u8; 16],
+        seen: u32,
+        id: StableId,
+    ) -> Result<Option<Resolution>, ReadError> {
+        let bad = ReadError::Identity;
+        let Some(header) = self.identity()? else {
+            return Ok(Some(Resolution::Unknown));
+        };
+        if !header.admits(lineage, seen, id) {
+            return Ok(Some(Resolution::Unknown));
+        }
+        if header.ordinal == 0 || header.flags & 1 == 0 {
+            return Ok(None);
+        }
+        let Some(found) = self.identity_entities(&[id])? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        if let Some(entity) = found[0] {
+            let cell = entity.index() / IDS_PER_PAGE;
+            let (block, e) = entries
+                .iter()
+                .enumerate()
+                .find(|(_, e)| e.kind == IDENTITY_IDS_KIND && e.cell == cell)
+                .ok_or(bad(IdentityError::Pages))?;
+            let bytes = self.read_block(BlockId(block as u32))?;
+            let (ids, changed) =
+                decode_ids_page(header.page_encoding, bytes.as_bytes(), e.count as usize).map_err(bad)?;
+            let row = (entity.index() % IDS_PER_PAGE) as usize;
+            if ids.get(row) != Some(&id.get()) {
+                return Err(bad(IdentityError::Pages));
+            }
+            return Ok(Some(if changed[row] <= seen {
+                Resolution::Exact(entity)
+            } else {
+                Resolution::Changed(entity)
+            }));
+        }
+        if header.flags & 2 == 0 {
+            return Ok(Some(Resolution::Gone));
+        }
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(bad(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(bad)?
+            .successors;
+        let Ok(at) = records.binary_search_by_key(&id.get(), |r| r.0) else {
+            return Ok(Some(Resolution::Gone));
+        };
+        let live = StableId::new(records[at].1);
+        match self.identity_entities(&[live])? {
+            Some(held) if held[0].is_some() => Ok(Some(Resolution::Successor(live))),
+            _ => Err(bad(IdentityError::Successor)),
+        }
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
