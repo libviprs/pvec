@@ -1,24 +1,4 @@
-//! The safe range-readable reader (issue P4.5).
-//!
-//! One reader for a local file, memory the caller mapped, a positional-read interface and async HTTP
-//! ranges. The checks live in `core` and are written once, sans IO: they say which range they need
-//! next and are fed the bytes, so [`ContainerReader`] (blocking) and [`AsyncContainerReader`] (async)
-//! are the same loop around the same code, and the tests drive both through one shared body.
-//!
-//! What the reader promises about a hostile file:
-//!
-//! * every offset, length and count is checked against the artifact length and against the [`Limits`]
-//!   before a buffer is reserved, so a lie is refused for what it would have cost and not paid for;
-//! * the live buffers are counted by an [`Accountant`], so the budget covers their sum;
-//! * a range that comes back short is an error and is never decoded;
-//! * there is no `unsafe` in this module, and mapped memory is passed in as a slice and held to the same
-//!   checks as bytes from a socket;
-//! * it does not panic: a refusal is a [`ReadError`] that names its rule.
-//!
-//! Opening a file costs three requests at most (the first 4 KiB, which holds the header and the
-//! manifest; the block directory; and, once a block is wanted, the block), and `plan` coalesces the
-//! blocks a caller wants into as few requests as the gap threshold allows. `docs/READER.md` is the
-//! contract.
+//! The container reader.
 
 use crate::blocks::AlignedBytes;
 use crate::blocks::advanced::{AdvancedCurveRecord, AdvancedView, BlockSlices, CurveView};
@@ -234,6 +214,12 @@ impl From<SourceError> for ReadError {
     }
 }
 
+impl From<IdentityError> for ReadError {
+    fn from(e: IdentityError) -> ReadError {
+        ReadError::Identity(e)
+    }
+}
+
 impl From<LimitExceeded> for ReadError {
     fn from(e: LimitExceeded) -> ReadError {
         ReadError::Limit(e)
@@ -411,10 +397,6 @@ struct CacheEntry {
     tick: u64,
 }
 
-/// The decoded-block cache: least recently used first out, each entry costing its decoded length, and
-/// an entry bigger than the whole budget is not kept. Dropping an entry drops the cache's reference
-/// only; the bytes go back to the accountant when the last caller lets go of the block, which is why
-/// making room for the allocation budget only evicts entries nobody else holds.
 struct Cache {
     map: HashMap<BlockId, CacheEntry>,
     /// Entries by the tick they were last used at, so the oldest is the first.
@@ -442,7 +424,6 @@ impl Cache {
         }
     }
 
-    /// Keeps the storage of a block nobody holds, when the pool has room. False when it is let go.
     fn pool_push(&mut self, bytes: AlignedBytes, room: Reservation) -> bool {
         let len = bytes.len() as u64;
         if self.pool_bytes + len > self.recycle_budget {
@@ -453,7 +434,6 @@ impl Cache {
         true
     }
 
-    /// The smallest pooled storage that holds `len` bytes, with the room it is charged for.
     fn take_recycled(&mut self, len: usize) -> Option<(AlignedBytes, Reservation)> {
         let at = (0..self.pool.len())
             .filter(|i| self.pool[*i].0.fits(len))
@@ -463,7 +443,6 @@ impl Cache {
         Some(taken)
     }
 
-    /// Lets go of everything pooled, giving its room back. True when there was something.
     fn release_pool(&mut self) -> bool {
         self.pool_bytes = 0;
         !std::mem::take(&mut self.pool).is_empty()
@@ -483,8 +462,6 @@ impl Cache {
         block.as_bytes().len() as u64
     }
 
-    /// Takes an entry out. Returns the bytes that went back to the accountant: none when somebody still
-    /// holds the block (it stays charged until the lease drops) or when its storage went to the pool.
     fn remove(&mut self, id: BlockId) -> u64 {
         let Some(e) = self.map.remove(&id) else { return 0 };
         self.order.remove(&e.tick);
@@ -499,8 +476,6 @@ impl Cache {
         }
     }
 
-    /// Lowers the budget and drops least recently used entries until the cache fits it. Returns the bytes
-    /// that went back to the accountant, which leaves out an entry a caller still holds.
     fn shrink(&mut self, budget: u64) -> (u64, u64) {
         self.budget = budget;
         let (mut freed, mut evicted) = (0, 0);
@@ -512,15 +487,12 @@ impl Cache {
         (freed, evicted)
     }
 
-    /// Drops the least recently used entry, whoever else holds the block. False when there is none.
     fn evict_oldest(&mut self) -> bool {
         let Some(victim) = self.order.values().next().copied() else { return false };
         self.remove(victim);
         true
     }
 
-    /// Drops the least recently used entry that only the cache holds, since dropping one a caller still
-    /// holds frees nothing. False when there is none.
     fn evict_unreferenced(&mut self) -> bool {
         let victim = self
             .order
@@ -554,7 +526,6 @@ impl Cache {
     }
 }
 
-/// What both readers hold: the checked layout, the accountant, the cache and the counters.
 struct Shared {
     core: Core,
     config: ReaderConfig,
@@ -569,7 +540,6 @@ struct Shared {
     placements: Mutex<Option<Result<Arc<Vec<Placement>>, ReadError>>>,
 }
 
-/// Where the bytes of a tile are, once its index entry is known.
 enum TilePlan {
     /// The tile is not stored: no bytes and no error.
     NotStored,
@@ -593,12 +563,10 @@ impl Shared {
         }
     }
 
-    /// The placements when they were read before (a damaged stream is remembered as damaged).
     fn placements_cached(&self) -> Option<Result<Arc<Vec<Placement>>, ReadError>> {
         self.placements.lock().ok()?.clone()
     }
 
-    /// The block that holds the component streams, when the file has one.
     fn components_block(&self) -> Option<BlockId> {
         self.core
             .entries
@@ -607,9 +575,6 @@ impl Shared {
             .map(|i| BlockId(i as u32))
     }
 
-    /// Reads the raster stream out of the component set `block` and keeps what it found. A file with no component
-    /// set, or none with a raster stream, places no raster; a damaged stream is an error for the rasters and for
-    /// nothing else, and is not read again.
     fn placements_parsed(&self, block: Option<&DecodedBlock>) -> Result<Arc<Vec<Placement>>, ReadError> {
         let parsed = match block {
             None => Ok(Vec::new()),
@@ -635,37 +600,31 @@ impl Shared {
         parsed
     }
 
-    /// The parsed index of `raster` when it was read before.
     fn raster_cached(&self, raster: u32) -> Option<Arc<RasterIndex>> {
         self.rasters.lock().ok()?.get(&raster).map(|(i, _)| Arc::clone(i))
     }
 
-    /// The block to read for the index of `raster`: an error that refuses the raster when there is none.
     fn raster_index_id(&self, raster: u32) -> Result<BlockId, ReadError> {
         let id =
             self.core.raster_index_block(raster).ok_or(ReadError::Raster(IndexError::NoIndex { raster }))?;
         let entry = self.core.check_readable(id)?;
-        // stored as it is (RASTER-06): refused before a compressed block is decoded for nothing
+
         if entry.codec != crate::directory::CODEC_NONE {
             return Err(ReadError::Raster(IndexError::Block { raster, subtype: 0 }));
         }
         Ok(id)
     }
 
-    /// Parses the index block of `raster`, checks it against the directory, and keeps it. The tile table is
-    /// held for as long as the reader holds the index, and that room is taken from the budget.
     fn raster_parsed(
         &self,
         raster: u32,
         block: &DecodedBlock,
         placement: &Placement,
     ) -> Result<Arc<RasterIndex>, ReadError> {
-        // another thread may have been first
         if let Some(index) = self.raster_cached(raster) {
             return Ok(index);
         }
-        // LIMIT-14: the entries of the tile tables over the whole artifact, so what is held already counts. This
-        // reads the total for an early refusal; the insert below checks it again under the lock.
+
         let ceiling = u64::from(self.config.limits.max_raster_tiles);
         let limit =
             |declared| LimitExceeded { limit: crate::limits::LimitKind::RasterTiles, declared, ceiling };
@@ -678,7 +637,7 @@ impl Shared {
                 IndexError::TooManyTiles { declared, .. } => ReadError::Limit(limit(before + declared)),
                 other => ReadError::Raster(other),
             })?;
-        // the grid of the index is the grid of the placement, not one the file chose (RASTER-02)
+
         if index.levels().len() != usize::from(placement.levels) {
             return Err(ReadError::Raster(IndexError::Grid { level: index.levels().len() as u32 }));
         }
@@ -686,7 +645,7 @@ impl Shared {
             .check_grid(placement.width, placement.height, u32::from(placement.tile_edge))
             .map_err(ReadError::Raster)?;
         self.core.check_raster_blocks(raster, &index).map_err(ReadError::Raster)?;
-        // the tile table is held for as long as the reader holds the index, and that room is taken from the budget
+
         let room = (core::mem::size_of_val(index.tiles()) + block.as_bytes().len()) as u64;
         let reservation = self.reserve(room)?;
         let index = Arc::new(index);
@@ -702,8 +661,6 @@ impl Shared {
         Ok(index)
     }
 
-    /// What is decided about a stored tile before a byte of it is asked for: a raster whose codec this build does
-    /// not know is skipped and reported (`RASTER-04`), and the length in the index is held to `LIMIT-15`.
     fn tile_admitted(&self, placement: &Placement, tile: &Tile) -> Result<(), ReadError> {
         if let Some(RasterSkip::UnknownCodec(id)) = placement.skip() {
             return Err(ReadError::Tile(TileRefusal::UnknownCodec { id }));
@@ -719,9 +676,6 @@ impl Shared {
         Ok(())
     }
 
-    /// What it takes to read tile `(col, row)` of `level`: nothing for a tile that is not stored, the bytes for
-    /// an inline tile (checked against the index entry), or the range of the chunk to fetch, checked to lie
-    /// inside the chunk block and charged to the budget before it is requested.
     fn tile_plan(
         &self,
         raster: u32,
@@ -754,7 +708,6 @@ impl Shared {
         Ok(TilePlan::Range { tile, offset: entry.offset + u64::from(tile.offset), len: tile.length })
     }
 
-    /// Holds the bytes of a tile to the checksum of its index entry, before they leave the reader.
     fn tile_verified(
         &self,
         raster: u32,
@@ -774,8 +727,7 @@ impl Shared {
                 found,
             }));
         }
-        // RASTER-03 and RASTER-04: the header says what the placement says, and the tile is one image and nothing
-        // after it, before the bytes leave the reader
+
         sniff_tile(placement, self.config.limits.max_tile_bytes, &bytes).map_err(ReadError::Tile)?;
         Ok(bytes)
     }
@@ -785,7 +737,6 @@ impl Shared {
         self.counters.bytes.fetch_add(u64::from(len), Ordering::Relaxed);
     }
 
-    /// A range the source handed back: every source copies (ADR 0016), into a buffer of its own.
     fn note_copied(&self, bytes: &Bytes) {
         self.counters.copied_source.fetch_add(bytes.as_slice().len() as u64, Ordering::Relaxed);
         self.counters.buffers.fetch_add(1, Ordering::Relaxed);
@@ -798,7 +749,6 @@ impl Shared {
         hit
     }
 
-    /// Reserves `bytes`, evicting cache entries (least recently used first) while the budget refuses.
     fn reserve(&self, bytes: u64) -> Result<Reservation, ReadError> {
         self.reserve_as(ByteClass::Decoded, bytes)
     }
@@ -808,14 +758,10 @@ impl Shared {
             match self.acct.reserve_as(class, bytes) {
                 Ok(r) => return Ok(r),
                 Err(e) => {
-                    // pooled storage goes first: it is charged and serves nobody until a decode takes it
                     let evicted = self
                         .cache
                         .lock()
-                        .map(|mut c| {
-                            // room came back: try the reserve again before evicting anything
-                            c.release_pool() || c.evict_unreferenced()
-                        })
+                        .map(|mut c| c.release_pool() || c.evict_unreferenced())
                         .unwrap_or(false);
                     if !evicted {
                         return Err(ReadError::Limit(e));
@@ -826,9 +772,6 @@ impl Shared {
         }
     }
 
-    /// Everything a block costs, charged before a byte of it is fetched: the decode work, the room for
-    /// the decoded block, and the room for the bytes in flight. A block the budget would refuse is
-    /// refused here, without a request.
     fn admit(&self, id: BlockId) -> Result<(Reservation, Reservation), ReadError> {
         let entry = self.core.check_readable(id)?;
         self.acct.charge_work(u64::from(entry.stored_length) + u64::from(entry.uncompressed_length))?;
@@ -838,15 +781,12 @@ impl Shared {
         Ok((decoded, transient))
     }
 
-    /// Decodes the bytes fetched for block `id` into the room reserved for it and caches the result.
     fn finish_block(
         &self,
         id: BlockId,
         stored: &[u8],
         decoded: Reservation,
     ) -> Result<Arc<DecodedBlock>, ReadError> {
-        // storage of an evicted block, when one is pooled and big enough: its room stays charged until the
-        // decode has used it, and goes back to the pool when the decode fails
         let wanted = self.core.check_readable(id)?.uncompressed_length as usize;
         let pooled = self.cache.lock().ok().and_then(|mut c| c.take_recycled(wanted));
         let (mut recycled, held) = match pooled {
@@ -913,13 +853,11 @@ impl Shared {
         Ok(AdvancedSet { blocks, limits: self.config.limits })
     }
 
-    /// The padding between blocks is fetched in chunks, and each chunk is charged like anything else.
     fn admit_gap(&self, len: u32) -> Result<Reservation, ReadError> {
         self.acct.charge_work(u64::from(len))?;
         self.reserve(u64::from(len))
     }
 
-    /// For each request of a plan: the room for what it fetches, reserved before it is asked for.
     fn admit_request(&self, request: &RangeRequest) -> Result<(Vec<Reservation>, Reservation), ReadError> {
         let mut decoded = Vec::with_capacity(request.blocks.len());
         let mut decoder_room = 0u64;
@@ -942,8 +880,6 @@ fn open_options(config: &ReaderConfig) -> OpenOptions<'_> {
     }
 }
 
-/// Exactly `len` bytes, or an error: a source that answers with another length is refused here too,
-/// whatever its own contract says.
 fn checked(bytes: Bytes, len: u32) -> Result<Bytes, ReadError> {
     if bytes.len() as u64 == u64::from(len) {
         Ok(bytes)
@@ -1246,20 +1182,27 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         };
         let entries = self.entries();
-        // What the directory proves, before a page is read or a vector sized: the entity count held to LIMIT-07, and
-        // the table (id 8, changed_at 4, by_id 16 bytes an entity) reserved as decoded bytes while it is built.
         let count = entity_count(entries);
         self.shared.config.limits.check(LimitKind::EntitiesPerArtifact, count)?;
-        let _table_room = self.shared.reserve(count.saturating_mul(28))?;
         let mut pages = Vec::new();
         for (i, e) in entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_IDS_KIND) {
             if e.subtype != 0 || e.flags != 0 {
                 return Err(ReadError::Identity(IdentityError::Directory));
             }
-            pages.push((e.cell, e.count, self.read_block(BlockId(i as u32))?));
+            pages.push((i, e.cell, e.count));
         }
-        let views: Vec<(u32, u32, &[u8])> = pages.iter().map(|(c, n, b)| (*c, *n, b.as_bytes())).collect();
-        IdentityTable::from_pages(header, count, &views).map(Some).map_err(ReadError::Identity)
+        if header.ordinal == 0 {
+            if !pages.is_empty() {
+                return Err(ReadError::Identity(IdentityError::Pages));
+            }
+            return IdentityTable::first(header, u32::try_from(count).map_err(|_| IdentityError::Pages)?)
+                .map(Some)
+                .map_err(ReadError::Identity);
+        }
+        let room = self.shared.reserve(count.saturating_mul(16))?;
+        let rows = pages.iter().map(|(i, cell, n)| Ok((*cell, *n, self.read_block(BlockId(*i as u32))?)));
+        IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())
+            .map(|t| Some(t.with_room(room)))
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
@@ -1341,7 +1284,6 @@ impl<S: BlockSource> ContainerReader<S> {
         let placement = self.raster_placement(raster)?;
         let index = self.raster_index(raster)?;
         for l in 0..index.levels().len() as u32 {
-            // the chunk numbers rise along the table, so each chunk block is read once, when its first tile comes
             let mut current: Option<(u32, Arc<DecodedBlock>)> = None;
             for t in index.level_tiles(l).into_iter().flatten().filter(|t| t.is_stored()) {
                 let bytes = if t.is_inline() {
@@ -1577,7 +1519,6 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         let placement = self.raster_placement(raster).await?;
         let index = self.raster_index(raster).await?;
         for l in 0..index.levels().len() as u32 {
-            // the chunk numbers rise along the table, so each chunk block is read once, when its first tile comes
             let mut current: Option<(u32, Arc<DecodedBlock>)> = None;
             for t in index.level_tiles(l).into_iter().flatten().filter(|t| t.is_stored()) {
                 let bytes = if t.is_inline() {

@@ -1,17 +1,7 @@
-//! Stable entity ids (issue 347, E3.8, EPIC E): an id that survives a recompile of the same source.
-//!
-//! [`EntityId`] stays a dense file-local u32. The stable id is a second, cold thing beside it, held in capability 30:
-//! one header block (kind 13, read the first time identity is asked for) and, from the second revision of a lineage on,
-//! id pages (kind 14, one per [`IDS_PER_PAGE`] entities, in `EntityId` order). The first revision writes the header and nothing
-//! else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId`.
-//!
-//! The next compile needs the keys and content digests, which no reader does, so they live in the id map: a small sorted
-//! byte string the producer keeps beside the artifact and the header names by its SHA-256. [`carry`] joins the keys of
-//! a compile with the previous map and hands out ids: a key that is in the map keeps its id, one that is not gets
-//! `next_id`, in ascending `EntityId` order, and an id below `next_id` that no live entity holds is retired by definition,
-//! so a retired id is never handed out again. The rules and layouts are `docs/IDENTITY.md`.
+//! Stable entity ids (capability 30).
 
 use crate::integrity::sha256;
+use crate::limits::Reservation;
 use crate::writer::RawBlock;
 use pvec_capabilities::CapabilityId;
 use pvec_entity::{EntityId, StableId};
@@ -35,13 +25,14 @@ pub const IDS_PER_PAGE: u32 = 32_768;
 /// The longest key, in bytes (IDENT-06).
 pub const MAX_KEY_BYTES: usize = 1_024;
 
+/// What [`carry`] holds for each entity with 22-byte keys, rounded up: the key slices, the order, the held rows, the table, the
+/// previous map decoded and the new map's rows. A writer with a memory budget refuses identity above `budget / this` entities (WRT-21).
+pub const CARRY_BYTES_PER_ENTITY: u64 = 350;
+
 const VERSION: u16 = 1;
-/// version, scheme, ordinal, next_id, lineage, parent, id_map.
 const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32;
-/// A row of an id page: the id and the revision it last changed at.
 const ROW: usize = 8 + 4;
 const MAP_MAGIC: [u8; 4] = *b"PVIM";
-/// magic, version, scheme, ordinal, next_id, lineage, count.
 const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
 
 /// Why identity was refused. The section is, and the file is not.
@@ -190,20 +181,56 @@ pub enum Resolution {
 }
 
 /// The stable id and the revision of last change of every entity, in `EntityId` order, with the header they belong to.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A first revision holds no row: its ids are the entity ids. Later revisions hold 16 bytes an entity (id 8, changed_at 4, and
+/// a u32 permutation of the entities in id order, which answers "which entity holds this id" without a scan).
+#[derive(Debug)]
 pub struct IdentityTable {
     /// The header of the artifact.
     pub header: IdentityHeader,
+    count: usize,
+    held: Option<Held>,
+}
+
+#[derive(Debug)]
+struct Held {
     ids: Vec<StableId>,
     changed_at: Vec<u32>,
-    /// (id, entity) ascending by id: what answers "which entity holds this id" without a scan.
-    by_id: Vec<(u64, u32)>,
+    by_id: Vec<u32>,
+    room: Option<Reservation>,
 }
+
+impl Clone for IdentityTable {
+    fn clone(&self) -> IdentityTable {
+        IdentityTable {
+            header: self.header.clone(),
+            count: self.count,
+            held: self.held.as_ref().map(|h| Held {
+                ids: h.ids.clone(),
+                changed_at: h.changed_at.clone(),
+                by_id: h.by_id.clone(),
+                room: None,
+            }),
+        }
+    }
+}
+
+impl PartialEq for IdentityTable {
+    fn eq(&self, other: &IdentityTable) -> bool {
+        self.header == other.header
+            && self.count == other.count
+            && (0..self.count as u32).all(|e| {
+                let e = EntityId::new(e).expect("an index below the count");
+                self.stable_id(e) == other.stable_id(e) && self.changed_at(e) == other.changed_at(e)
+            })
+    }
+}
+
+impl Eq for IdentityTable {}
 
 impl IdentityTable {
     /// A table, held to IDENT-01 to IDENT-04 and to the first revision's rule (ids equal entity ids, changed at 0),
     /// since a first revision's pages are not written and a reader rebuilds them. Writer and reader both build here, so
-    /// a table has one set of rules whichever side made it.
+    /// a table has one set of rules whichever side made it. A first revision keeps no row.
     pub fn new(
         header: IdentityHeader,
         ids: Vec<StableId>,
@@ -212,63 +239,77 @@ impl IdentityTable {
         if ids.len() != changed_at.len() {
             return Err(IdentityError::Pages);
         }
-        let count = ids.len() as u64;
+        let count = ids.len();
         if (header.ordinal == 0 && header.parent != [0; 32])
-            || header.next_id < count
-            || (header.ordinal == 0 && header.next_id != count)
+            || header.next_id < count as u64
+            || (header.ordinal == 0 && header.next_id != count as u64)
         {
             return Err(IdentityError::Contradiction);
         }
-        let mut by_id: Vec<(u64, u32)> = Vec::with_capacity(ids.len());
-        for (e, id) in ids.iter().enumerate() {
-            if id.get() >= header.next_id {
-                return Err(IdentityError::BadId);
-            }
-            by_id.push((id.get(), e as u32));
+        if ids.iter().any(|id| id.get() >= header.next_id) {
+            return Err(IdentityError::BadId);
         }
-        by_id.sort_unstable();
-        if by_id.windows(2).any(|w| w[0].0 == w[1].0) {
+        let mut by_id: Vec<u32> = (0..u32::try_from(count).map_err(|_| IdentityError::Overflow)?).collect();
+        by_id.sort_unstable_by_key(|e| ids[*e as usize].get());
+        if by_id.windows(2).any(|w| ids[w[0] as usize] == ids[w[1] as usize]) {
             return Err(IdentityError::BadId);
         }
         if changed_at.iter().any(|c| *c > header.ordinal) {
             return Err(IdentityError::ChangedAt);
         }
-        if header.ordinal == 0
-            && (ids.iter().enumerate().any(|(e, id)| id.get() != e as u64)
-                || changed_at.iter().any(|c| *c != 0))
-        {
-            return Err(IdentityError::Pages);
+        if header.ordinal == 0 {
+            if ids.iter().enumerate().any(|(e, id)| id.get() != e as u64)
+                || changed_at.iter().any(|c| *c != 0)
+            {
+                return Err(IdentityError::Pages);
+            }
+            return Ok(IdentityTable { header, count, held: None });
         }
-        Ok(IdentityTable { header, ids, changed_at, by_id })
+        Ok(IdentityTable { header, count, held: Some(Held { ids, changed_at, by_id, room: None }) })
     }
 
-    /// The table of a first revision of `count` entities: no page is written for it, the id is the entity id.
+    /// The table of a first revision of `count` entities: no page is written for it, the id is the entity id, and nothing
+    /// per entity is held.
     pub fn first(header: IdentityHeader, count: u32) -> Result<IdentityTable, IdentityError> {
-        IdentityTable::new(
-            header,
-            (0..u64::from(count)).map(StableId::new).collect(),
-            vec![0; count as usize],
-        )
+        if header.ordinal != 0 {
+            return IdentityTable::new(
+                header,
+                (0..u64::from(count)).map(StableId::new).collect(),
+                vec![0; count as usize],
+            );
+        }
+        if header.parent != [0; 32] || header.next_id != u64::from(count) {
+            return Err(IdentityError::Contradiction);
+        }
+        Ok(IdentityTable { header, count: count as usize, held: None })
     }
 
     /// The number of entities.
     pub fn len(&self) -> usize {
-        self.ids.len()
+        self.count
     }
 
     /// Whether there is no entity.
     pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
+        self.count == 0
     }
 
     /// The stable id of an entity.
     pub fn stable_id(&self, entity: EntityId) -> Option<StableId> {
-        self.ids.get(entity.index() as usize).copied()
+        let e = entity.index() as usize;
+        match &self.held {
+            None => (e < self.count).then(|| StableId::new(e as u64)),
+            Some(h) => h.ids.get(e).copied(),
+        }
     }
 
     /// The revision an entity last changed at (the one it was born at, if it never did).
     pub fn changed_at(&self, entity: EntityId) -> Option<u32> {
-        self.changed_at.get(entity.index() as usize).copied()
+        let e = entity.index() as usize;
+        match &self.held {
+            None => (e < self.count).then_some(0),
+            Some(h) => h.changed_at.get(e).copied(),
+        }
     }
 
     /// What became of `id`, read at revision `seen` of `lineage`. Nothing is answered by position.
@@ -276,11 +317,17 @@ impl IdentityTable {
         if *lineage != self.header.lineage || seen > self.header.ordinal || id.get() >= self.header.next_id {
             return Resolution::Unknown;
         }
-        match self.by_id.binary_search_by_key(&id.get(), |p| p.0) {
+        let Some(h) = &self.held else {
+            return match EntityId::new(id.get() as u32) {
+                Ok(e) if id.get() < self.count as u64 => Resolution::Exact(e),
+                _ => Resolution::Gone,
+            };
+        };
+        match h.by_id.binary_search_by_key(&id.get(), |e| h.ids[*e as usize].get()) {
             Ok(i) => {
-                let entity = self.by_id[i].1;
+                let entity = h.by_id[i];
                 let e = EntityId::new(entity).expect("an index the table was built from");
-                if self.changed_at[entity as usize] <= seen {
+                if h.changed_at[entity as usize] <= seen {
                     Resolution::Exact(e)
                 } else {
                     Resolution::Changed(e)
@@ -288,6 +335,13 @@ impl IdentityTable {
             }
             Err(_) => Resolution::Gone,
         }
+    }
+
+    pub(crate) fn with_room(mut self, room: Reservation) -> IdentityTable {
+        if let Some(h) = &mut self.held {
+            h.room = Some(room);
+        }
+        self
     }
 
     /// The kind 13 block and, from the second revision, the kind 14 pages, in the order the writers place them.
@@ -305,11 +359,11 @@ impl IdentityTable {
             stored,
         };
         let mut out = vec![raw(IDENTITY_HEADER_KIND, 0, 1, encode_header(&self.header))];
-        if self.header.ordinal > 0 {
-            for (page, (ids, changed)) in self
+        if let Some(h) = &self.held {
+            for (page, (ids, changed)) in h
                 .ids
                 .chunks(IDS_PER_PAGE as usize)
-                .zip(self.changed_at.chunks(IDS_PER_PAGE as usize))
+                .zip(h.changed_at.chunks(IDS_PER_PAGE as usize))
                 .enumerate()
             {
                 let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
@@ -320,49 +374,50 @@ impl IdentityTable {
         out
     }
 
-    /// A table from its header and the page blocks as the reader found them: `pages` is `(cell, count, bytes)` of every kind 14
-    /// entry in directory order, and `entities` is how many entities the file holds. The page structure is IDENT-03.
-    pub(crate) fn from_pages(
+    /// A table from its header and the page blocks as the reader finds them, one at a time so that only one page is held
+    /// beside the table: `pages` yields `(cell, count, block)` of every kind 14 entry in directory order, `bytes` is the
+    /// block's bytes, and `entities` is how many entities the file holds. The page structure is IDENT-03.
+    pub(crate) fn from_pages<P, E: From<IdentityError>>(
         header: IdentityHeader,
         entities: u64,
-        pages: &[(u32, u32, &[u8])],
-    ) -> Result<IdentityTable, IdentityError> {
-        if header.ordinal == 0 {
-            return if pages.is_empty() {
-                IdentityTable::first(header, u32::try_from(entities).map_err(|_| IdentityError::Pages)?)
-            } else {
-                Err(IdentityError::Pages)
-            };
-        }
-        let mut ids = Vec::new();
-        let mut changed = Vec::new();
+        pages: impl Iterator<Item = Result<(u32, u32, P), E>>,
+        bytes: impl Fn(&P) -> &[u8],
+    ) -> Result<IdentityTable, E> {
+        let room = usize::try_from(entities).map_err(|_| IdentityError::Pages)?;
+        let mut ids = Vec::with_capacity(room);
+        let mut changed = Vec::with_capacity(room);
         let mut total = 0u64;
-        for (i, (cell, count, bytes)) in pages.iter().enumerate() {
-            let full = *count == IDS_PER_PAGE;
-            let last = i + 1 == pages.len();
-            if *cell as usize != i
-                || *count == 0
-                || *count > IDS_PER_PAGE
-                || (!full && !last)
-                || bytes.len() != *count as usize * ROW
+        let mut short = false;
+        for (i, page) in pages.enumerate() {
+            let (cell, count, block) = page?;
+            let raw = bytes(&block);
+            if short
+                || cell as usize != i
+                || count == 0
+                || count > IDS_PER_PAGE
+                || raw.len() != count as usize * ROW
             {
-                return Err(IdentityError::Pages);
+                return Err(IdentityError::Pages.into());
             }
-            let n = *count as usize;
+            short = count != IDS_PER_PAGE;
+            let n = count as usize;
             ids.extend(
-                bytes[..n * 8]
+                raw[..n * 8]
                     .chunks_exact(8)
                     .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
             );
             changed.extend(
-                bytes[n * 8..].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
+                raw[n * 8..].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
             );
-            total += u64::from(*count);
+            total += u64::from(count);
+            if total > entities {
+                return Err(IdentityError::Pages.into());
+            }
         }
         if total != entities {
-            return Err(IdentityError::Pages);
+            return Err(IdentityError::Pages.into());
         }
-        IdentityTable::new(header, ids, changed)
+        Ok(IdentityTable::new(header, ids, changed)?)
     }
 }
 
@@ -415,7 +470,7 @@ impl IdMap {
             ordinal: u32::from_le_bytes(b[8..12].try_into().expect("four bytes")),
             next_id: u64::from_le_bytes(b[12..20].try_into().expect("eight bytes")),
             lineage: b[20..36].try_into().expect("sixteen bytes"),
-            // every record is at least 22 bytes, so the bytes bound what is allocated
+
             records: Vec::with_capacity(count.min(b.len() / 22)),
         };
         let mut at = MAP_FIXED;
@@ -577,7 +632,7 @@ pub fn carry(
             )
         }
     };
-    // join by exact key bytes: both sides are ascending, so one merge walk finds every key the map holds
+
     let mut held: Vec<Option<IdMapRecord>> = vec![None; entities.len()];
     if let Some(m) = &old {
         let mut j = 0;
@@ -605,14 +660,13 @@ pub fn carry(
             }
         }
     }
-    let mut header = IdentityHeader { lineage, ordinal, parent, next_id, scheme, id_map: [0; 32] };
-    let table = IdentityTable::new(header.clone(), ids.clone(), changed.clone())?;
+    let header = IdentityHeader { lineage, ordinal, parent, next_id, scheme, id_map: [0; 32] };
+    let mut table = IdentityTable::new(header.clone(), ids, changed)?;
     let map = id_map(&header, entities, &table)?;
-    header.id_map = sha256(&map);
-    Ok((IdentityTable::new(header, ids, changed)?, map))
+    table.header.id_map = sha256(&map);
+    Ok((table, map))
 }
 
-/// The entities a file holds, from its directory: the hot blocks outside the straddler cells and the advanced records.
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
     entries
         .iter()

@@ -1,25 +1,4 @@
-//! The container writer that keeps its pushes in files (issue pvec#235).
-//!
-//! [`SpillWriter`] takes the same pushes as `writer::ContainerWriter` and writes the same artifact, but it
-//! never holds more than a budget of them: hot entities, advanced curves, component streams and raster tiles
-//! go to files in a [`Store`] the moment they are pushed, the hot entities are put in their blocks by an
-//! external sort, every finished block goes to a block spool, and [`SpillWriter::finish_to`] lays the artifact
-//! out from the spool onto any `Write`, with no `Seek`. What stays in memory is the bookkeeping that cannot be
-//! avoided: a record for each composite curve (the curves it names decide its chunk; the other advanced
-//! curves are planned from a sorter, so their count does not show), a directory entry for each block, a tile table for each raster, and, while a block is built, the entities of
-//! that block. `docs/CONTAINER.md` chapter 4 has the bounds.
-//!
-//! The artifact is the one the in-memory writer makes for the same pushes. Both use the same functions to
-//! decide what a curve becomes (`plan_curve`), to cut the advanced curves into chunks (`plan_chunks`), to
-//! build a block, to compress it (`pack_planned`), to lay the file out (`plan_layout`) and to cut the rasters
-//! (`raster_blocks_of`); what differs is where the pushes are kept and how the bytes reach the sink. A test
-//! holds the two to each other on the whole corpus.
-//!
-//! An artifact whose build is refused writes nothing to the sink: every block is built and every rule is
-//! checked before the first byte is written. Once the bytes are flowing, a spill file that cannot be read
-//! back or a sink that fails ends the write with a typed error and leaves the sink holding a prefix of the
-//! artifact, which the caller discards; the files are removed whether the build succeeded, failed or was
-//! dropped.
+//! The container writer that spills to files.
 
 use crate::blocks::advanced::SplineSpec;
 use crate::blocks::hot::HotKind;
@@ -27,7 +6,7 @@ use crate::blocks::raster::{TileIn, TileMeta};
 use crate::compress::CodecPolicy;
 use crate::directory::BlockKind;
 use crate::header::Header;
-use crate::identity::{IDENTITY_CAPABILITY, IdentityError, IdentityTable};
+use crate::identity::{CARRY_BYTES_PER_ENTITY, IDENTITY_CAPABILITY, IdentityError, IdentityTable};
 use crate::integrity::{DigestStream, Integrity, block_checksum};
 use crate::manifest::{Bounds, Manifest};
 use crate::spec::m::ARTIFACT_DIGEST;
@@ -87,8 +66,6 @@ impl From<WriteError> for FinishError {
 }
 
 impl From<SpillError> for FinishError {
-    /// Every store error that reaches a `?` inside the writer is a spill file's; the sink's are tagged where
-    /// they are raised.
     fn from(e: SpillError) -> FinishError {
         FinishError::Spill(e)
     }
@@ -96,17 +73,14 @@ impl From<SpillError> for FinishError {
 
 /// Where the artifact is written: a sink that takes bytes in order and needs no seek.
 pub trait ByteSink {
-    /// Takes the next bytes of the artifact.
+    /// Writes the bytes.
     fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError>;
 }
-
-// ----------------------------------------------------------------------------------- records in files
 
 fn corrupt(what: &'static str) -> SpillError {
     SpillError::corrupt(what)
 }
 
-/// A reader over the bytes of one record, which refuses a record that ends early.
 struct Cursor<'a> {
     bytes: &'a [u8],
     at: usize,
@@ -145,7 +119,6 @@ impl<'a> Cursor<'a> {
         }
         Ok(out)
     }
-    /// A count that the rest of the record can hold at `each` bytes apiece.
     fn count(&mut self, each: usize) -> SpillResult<usize> {
         let n = self.u32()? as usize;
         if n.checked_mul(each).is_none_or(|b| b > self.bytes.len() - self.at) {
@@ -374,9 +347,6 @@ fn decode_stream(bytes: &[u8]) -> SpillResult<Stream> {
     Ok(Stream { capability, version: Version::new(v[0], v[1], v[2]), payload })
 }
 
-// ------------------------------------------------------------------------------------- the block spool
-
-/// A block that is in the spool: how the directory describes it, and where its bytes are.
 #[derive(Clone, Copy, Debug)]
 struct Spooled {
     /// The canonical order: group, cell, kind, subtype.
@@ -386,7 +356,6 @@ struct Spooled {
     checksum: u64,
 }
 
-/// The finished blocks, as stored, in a file, with what the layout needs to know about each.
 #[derive(Debug)]
 struct BlockSpool {
     store: Store,
@@ -413,8 +382,6 @@ impl BlockSpool {
     }
 }
 
-/// Where the bytes of an artifact go while it is laid out, twice when it carries a digest: once to a hash
-/// (the digest is in the manifest, which comes first) and once to the sink.
 trait Out {
     fn put(&mut self, bytes: &[u8]) -> Result<(), FinishError>;
 }
@@ -447,8 +414,6 @@ fn zeros(out: &mut dyn Out, mut n: u64) -> Result<(), FinishError> {
 }
 
 impl BlockSpool {
-    /// Lays the artifact out onto `sink` and returns its length. Blocks go in the canonical order, each on a
-    /// multiple of 8, so the output is what `writer::assemble` gives for the same blocks.
     fn assemble_to(
         &mut self,
         manifest: Manifest,
@@ -456,8 +421,7 @@ impl BlockSpool {
         sink: &mut dyn ByteSink,
     ) -> Result<u64, FinishError> {
         self.out.flush()?;
-        // the canonical order; ties cannot happen (a cell holds one block of a kind and subtype), and the
-        // sort is stable anyway
+
         self.blocks.sort_by_key(|b| b.order);
         let metas: Vec<BlockMeta> = self.blocks.iter().map(|b| b.meta).collect();
         let lay = plan_layout(manifest, &metas, integrity)?;
@@ -516,8 +480,6 @@ impl BlockSpool {
     }
 }
 
-// ------------------------------------------------------------------------------------- the writer
-
 /// What the ids of everything pushed say, which the Tier 0 coverage rule and the duplicate rule need.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IdSummary {
@@ -531,15 +493,12 @@ pub struct IdSummary {
     pub duplicate: Option<u32>,
 }
 
-/// The skeleton of a composite curve that stays in memory: the curves it names decide its chunk. A spline
-/// has no skeleton in memory: its id, offset and size go to a sorter (see `SpillWriter::index`).
 #[derive(Debug)]
 struct AdvancedNote {
     id: EntityId,
     segments: Vec<EntityId>,
 }
 
-/// Where a raster tile is in the tile log.
 #[derive(Debug)]
 struct TileNote {
     meta: TileMeta,
@@ -644,8 +603,13 @@ impl SpillWriter {
 
     /// Sets the identity of the artifact, as [`crate::writer::ContainerWriter::identity`] does. A table over another
     /// number of entities than were pushed is refused at `finish_to` as `WRT-20`.
-    pub fn identity(&mut self, table: &IdentityTable) -> Result<(), FinishError> {
-        self.identity = Some(table.clone());
+    pub fn identity(&mut self, table: IdentityTable) -> Result<(), FinishError> {
+        let entities = table.len() as u64;
+        let estimate = entities.saturating_mul(CARRY_BYTES_PER_ENTITY);
+        if estimate > self.budget as u64 {
+            return Err(WriteError::IdentityBudget { entities, estimate, budget: self.budget as u64 }.into());
+        }
+        self.identity = Some(table);
         Ok(())
     }
 
@@ -721,7 +685,7 @@ impl SpillWriter {
         if meta.cell != 0 {
             return Err(WriteError::CellOnAdvanced { id: meta.id.index() }.into());
         }
-        // an advanced curve is in no leaf, so its tag is not kept, but the caller still looks at the curve
+
         tag();
         self.note(&meta)?;
         let item = AdvancedItem { seq: 0, meta, shape };
@@ -820,8 +784,6 @@ impl SpillWriter {
         curve: &Curve,
         tag: &mut dyn FnMut() -> Vec<u8>,
     ) -> Result<(), FinishError> {
-        // the rotations the writer derives are listed by the in-memory writer for a test to read; here they would
-        // be one more thing that grows with the drawing, so they are dropped after each curve
         self.derived.clear();
         match plan_curve(id, style, cell, curve, &mut self.derived)? {
             Item::Hot(meta, shape) => self.push_hot(meta, shape, tag),
@@ -928,7 +890,6 @@ impl SpillWriter {
         }
         let mut summary = IdSummary { count: 0, max: None, first_gap: None, duplicate: None };
         if let Some(sorter) = self.ids.take() {
-            // the next id that would keep the run dense
             let mut next = 0u32;
             for rec in sorter.finish()? {
                 let (key, _) = rec?;
@@ -988,8 +949,7 @@ impl SpillWriter {
             self.spool.push_planned(policy, planned)?;
         }
         self.emit_rasters(streams.iter().find(|s| s.capability == RASTER_CAPABILITY))?;
-        // the calibration (kind 11), the source revision (12), then the identity (13, 14): the directory ascends by kind
-        // (LAYOUT-04), as `ContainerWriter::finish` writes them
+
         if let Some(block) = self.calibration.take() {
             self.spool.push(block)?;
         }
@@ -1020,7 +980,6 @@ impl SpillWriter {
         self.spool.assemble_to(manifest, integrity, sink)
     }
 
-    /// The hot entities, by cell and geometry type and then by id, one block at a time.
     fn emit_hot_by_cell(&mut self) -> Result<(), FinishError> {
         let mut sorter = ExternalSorter::new(&self.store, self.budget);
         for rec in self.hot.records()? {
@@ -1032,8 +991,7 @@ impl SpillWriter {
                 | u128::from(m.id.index());
             sorter.push(key, bytes)?;
         }
-        // records of one cell and geometry type are adjacent; each goes into its block as it arrives, and the
-        // block is finished when the next one starts
+
         let mut open: Option<((u32, u16), HotGroup)> = None;
         for rec in sorter.finish()? {
             let (_, bytes) = rec?;
@@ -1057,9 +1015,7 @@ impl SpillWriter {
         let Some(index) = self.index.take().filter(|_| self.advanced_count > 0) else {
             return Ok(());
         };
-        // One pass over the curves in id order copies them to a log and picks out the composites and the
-        // curves they name, the only ones whose chunk is not decided by their own size; the rest stay in
-        // the files.
+
         let named: BTreeSet<EntityId> =
             self.notes.iter().flat_map(|n| n.segments.iter().copied().chain(Some(n.id))).collect();
         let mut sorted = Log::create(&self.store)?;
@@ -1079,7 +1035,7 @@ impl SpillWriter {
             row.extend_from_slice(&payload);
             sorted.append(&row)?;
         }
-        // components of the linked curves (a name with no curve behind it links nothing), each by its lowest id
+
         let ids: Vec<EntityId> = linked.keys().copied().collect();
         let mut parent: Vec<usize> = (0..ids.len()).collect();
         fn root(parent: &mut [usize], mut i: usize) -> usize {
@@ -1102,8 +1058,7 @@ impl SpillWriter {
             let r = root(&mut parent, i);
             members[r].push(i);
         }
-        // the same packing as `plan_chunks`: components in the order of their lowest id, each added to the
-        // last chunk while it fits
+
         let limit = u64::from(self.advanced_chunk);
         let (mut chunk, mut filled, mut k): (Vec<(EntityId, u64)>, u64, usize) = (Vec::new(), 0, 0);
         for rec in sorted.records()? {
@@ -1141,7 +1096,6 @@ impl SpillWriter {
         Ok(())
     }
 
-    /// One chunk of advanced curves: the members in id order, read back from the log of the pushes.
     fn emit_chunk(&mut self, mut chunk: Vec<(EntityId, u64)>, k: usize) -> Result<(), FinishError> {
         chunk.sort_unstable();
         let mut items = Vec::with_capacity(chunk.len());

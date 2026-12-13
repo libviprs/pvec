@@ -1,17 +1,4 @@
-//! The deterministic container writer (issue P4.4).
-//!
-//! The same semantic input gives the same bytes: whatever order the entities, capabilities and
-//! component streams were handed over in, whichever thread pushed them, whichever process or
-//! machine ran the write, and at whatever time. That is what lets an artifact be cached by digest,
-//! diffed in review and used as the baseline of a fidelity report.
-//!
-//! Three things make it so, and `docs/CONTAINER.md` chapter 4 is the contract for all of them:
-//!
-//! * the canonical order of blocks, entities, capabilities and streams is decided here, by keys
-//!   the caller never sees, and never by the order of arrival ([`SortKey`]);
-//! * every scalar is written with `to_le_bytes`, so the host byte order is not consulted;
-//! * nothing ambient reaches the output: no clock, path, host name, hash-map iteration or address.
-//!   The producer identity is whatever the caller put in [`WriterConfig`].
+//! The in-memory container writer.
 
 use crate::blocks::advanced::{AdvancedBuilder, SplineSpec};
 use crate::blocks::arena::{ArenaError, PayloadKind};
@@ -156,8 +143,6 @@ pub fn assemble(
     }
     debug_assert_eq!(out.len(), total);
     if integrity == Integrity::Full {
-        // the digest covers everything with its own 32 bytes read as zero, so it is computed over the file
-        // as it stands (they are zero now) and written into the place it was left out of
         let at = Header::LEN + crate::spec::m::ARTIFACT_DIGEST;
         let digest = artifact_digest(&out, at);
         out[at..at + 32].copy_from_slice(&digest);
@@ -165,7 +150,6 @@ pub fn assemble(
     Ok(out)
 }
 
-/// A block as the layout sees it: everything but its bytes, and the length of those.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct BlockMeta {
     pub(crate) kind: u16,
@@ -197,9 +181,6 @@ impl BlockMeta {
     }
 }
 
-/// Where everything of an artifact goes: the header and manifest as they will be written (the manifest with
-/// a zero digest when the artifact is sealed with one), the block directory entries, and the offsets of the
-/// checksum table and the directory.
 pub(crate) struct Layout {
     pub(crate) header: Header,
     pub(crate) manifest_bytes: Vec<u8>,
@@ -210,8 +191,6 @@ pub(crate) struct Layout {
     pub(crate) total: u64,
 }
 
-/// The layout of an artifact from its manifest and the shape of its blocks, which is all that [`assemble`]
-/// and the writer that streams its output need to agree on.
 pub(crate) fn plan_layout(
     mut manifest: Manifest,
     blocks: &[BlockMeta],
@@ -222,7 +201,7 @@ pub(crate) fn plan_layout(
         vec![DirectoryPointer { kind: DirectoryPointer::KIND_BLOCK, offset: 0, length: 0 }];
     manifest.block_checksums = sealed.then_some(ByteRange { offset: 0, length: 0 });
     manifest.artifact_digest = (integrity == Integrity::Full).then_some([0u8; 32]);
-    // the manifest's length depends on counts, not on the offsets it holds, so it is known now
+
     let manifest_len = manifest.encode()?.len() as u64;
     let mut at = Header::LEN as u64 + manifest_len;
     let mut entries: Vec<BlockEntry> = Vec::with_capacity(blocks.len());
@@ -372,6 +351,15 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
+    /// Carrying identity over this many entities would hold more than the writer's memory budget (`docs/IDENTITY.md`).
+    IdentityBudget {
+        /// The entities of the table.
+        entities: u64,
+        /// What carrying their keys is estimated to hold, in bytes.
+        estimate: u64,
+        /// The writer's budget, in bytes.
+        budget: u64,
+    },
 }
 
 impl WriteError {
@@ -398,6 +386,7 @@ impl WriteError {
             WriteError::Calibration { .. } => "WRT-18",
             WriteError::SourceRevision { .. } => "WRT-19",
             WriteError::Identity { .. } => "WRT-20",
+            WriteError::IdentityBudget { .. } => "WRT-21",
         }
     }
 }
@@ -442,6 +431,10 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "WRT-20",
         "the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`)",
     ),
+    (
+        "WRT-21",
+        "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`)",
+    ),
 ];
 
 impl fmt::Display for WriteError {
@@ -483,6 +476,10 @@ impl fmt::Display for WriteError {
             WriteError::Identity { rule: ident } => {
                 write!(f, "{rule}: the identity table is refused ({ident})")
             }
+            WriteError::IdentityBudget { entities, estimate, budget } => write!(
+                f,
+                "{rule}: identity over {entities} entities is estimated to hold {estimate} bytes against a budget of {budget}"
+            ),
         }
     }
 }
@@ -519,7 +516,6 @@ impl From<GeometryError> for WriteError {
     }
 }
 
-/// The geometry of a hot entity, as it was pushed.
 #[derive(Clone, Debug)]
 pub(crate) enum HotShape {
     Line([f64; 2], [f64; 2]),
@@ -584,7 +580,6 @@ pub const RASTER_CHUNK_BYTES: u32 = 1 << 26;
 /// artifact: the Tier 0 share of the rasters (ADR 0018 proposes 256 KiB, and issue 220 measures it).
 pub const RASTER_INLINE_BYTES: u64 = 256 * 1024;
 
-/// A block ready to be placed.
 #[derive(Debug)]
 pub(crate) struct Planned {
     pub(crate) first_seen: usize,
@@ -636,7 +631,6 @@ pub struct Derived {
     pub bound: f64,
 }
 
-/// The Tier 0 block of one leaf as the caller built it.
 #[derive(Debug)]
 struct Tier0Item {
     seq: usize,
@@ -646,7 +640,6 @@ struct Tier0Item {
     bytes: Vec<u8>,
 }
 
-/// The spatial directory block as the caller built it.
 #[derive(Clone, Debug)]
 struct SpatialItem {
     seq: usize,
@@ -655,10 +648,8 @@ struct SpatialItem {
     bytes: Vec<u8>,
 }
 
-/// Half the spacing of the doubles at one (2^-53): the relative size of one rounding.
 const UNIT: f64 = f64::from_bits(0x3ca0_0000_0000_0000);
 
-/// The reference arrays block as the caller built it.
 #[derive(Clone, Debug)]
 struct RefsItem {
     seq: usize,
@@ -677,7 +668,6 @@ pub(crate) fn union(a: Bounds, b: Bounds) -> Bounds {
     }
 }
 
-/// `bounds` if every value is finite and in range under the numeric policy and the box is ordered.
 pub(crate) fn checked_bounds(bounds: Bounds) -> Option<Bounds> {
     let mut v = [0.0f64; 4];
     for (slot, x) in v.iter_mut().zip([bounds.min[0], bounds.min[1], bounds.max[0], bounds.max[1]]) {
@@ -689,7 +679,6 @@ pub(crate) fn checked_bounds(bounds: Bounds) -> Option<Bounds> {
     Some(Bounds { min: [v[0], v[1]], max: [v[2], v[3]] })
 }
 
-/// The box of some points, from comparisons only.
 fn boxed(points: &[[f64; 2]]) -> Bounds {
     let first = points.first().copied().unwrap_or([0.0, 0.0]);
     points.iter().fold(Bounds { min: first, max: first }, |b, p| union(b, Bounds { min: *p, max: *p }))
@@ -700,7 +689,6 @@ fn hull(x: &[f64], y: &[f64]) -> Bounds {
     boxed(&points)
 }
 
-/// The box of an axis-aligned ellipse (or circle) around `centre`, from additions only.
 fn around(centre: [f64; 2], rx: f64, ry: f64) -> Bounds {
     Bounds { min: [centre[0] - rx, centre[1] - ry], max: [centre[0] + rx, centre[1] + ry] }
 }
@@ -1042,17 +1030,11 @@ impl ContainerWriter {
     /// revision of the lineage, one kind 14 page for each 32,768 entities, naming capability 30, which the manifest
     /// declares. They are written last, after the source revision. A table that does not hold one
     /// id for each entity is refused at `finish` as `WRT-20` with its `IDENT-NN` rule.
-    pub fn identity(&mut self, table: &IdentityTable) -> Result<(), WriteError> {
-        self.identity = Some(table.clone());
+    pub fn identity(&mut self, table: IdentityTable) -> Result<(), WriteError> {
+        self.identity = Some(table);
         Ok(())
     }
 
-    /// The capabilities to declare: the caller's, those of the streams, the calibration's, the source
-    /// revision's and the identity's, each once, in id order.
-    ///
-    /// The minimum reader is the highest `min_reader` over the required capabilities only: an optional one is
-    /// skippable by definition, and raising the version for it would make an older reader refuse the file at
-    /// `NEGOTIATE-03` before it ever reached the skip path.
     fn declarations(&self, registry: &Registry) -> Result<(Vec<Declared>, Version), WriteError> {
         declare(
             &self.config.capabilities,
@@ -1092,9 +1074,6 @@ impl ContainerWriter {
         Ok(out)
     }
 
-    /// The advanced curves as chunks. A composite and everything it names are one component and never
-    /// split; components are ordered by their lowest id and packed into a chunk until it holds
-    /// `advanced_chunk` bytes. Chunk `k` is a record block and five arenas in cell `k`, rows ascending by id.
     fn advanced_blocks(&self) -> Result<Vec<Planned>, WriteError> {
         if self.advanced.is_empty() {
             return Ok(Vec::new());
@@ -1123,9 +1102,6 @@ impl ContainerWriter {
         stream_block_of(&self.streams, self.sorts(SortKey::StreamId))
     }
 
-    /// The kind 9 and kind 10 blocks of the rasters pushed, in the canonical order: every index by raster, then
-    /// every chunk by raster and subtype. They are codec 0 and optional, name capability 21, and carry the
-    /// footprint of the visible box (index) or of the tiles of the chunk (chunk) in source space.
     fn raster_blocks(&mut self) -> Result<Vec<RawBlock>, WriteError> {
         let rasters = std::mem::take(&mut self.rasters);
         let mut metas: BTreeMap<u32, Vec<raster::TileMeta>> = BTreeMap::new();
@@ -1249,7 +1225,7 @@ impl ContainerWriter {
                 bytes: t.bytes.clone(),
             });
         }
-        // arrival order first, so that a key that is switched off falls back to it and nothing else
+
         blocks.sort_by_key(|b| b.first_seen);
         let by = |key: SortKey, a: Ordering| if self.sorts(key) { a } else { Ordering::Equal };
         blocks.sort_by(|a, b| {
@@ -1264,13 +1240,12 @@ impl ContainerWriter {
         for b in blocks {
             raw.push(pack_planned(policy, b)?);
         }
-        // kinds 9 and 10 sort after every kind the format defines, so they close the directory in their own order
+
         raw.extend(self.raster_blocks()?);
-        // the directory ascends by kind (LAYOUT-04), so the optional blocks follow the rasters as 11, 12, then 13 and 14
+
         raw.extend(self.calibration.take());
         raw.extend(self.source_revision.take());
         if let Some(t) = self.identity.take() {
-            // dense ids 0..n, one row for each: a table over another number of entities is not this file's
             if t.len() != ids.len() || ids.last().is_some_and(|l| *l as usize + 1 != ids.len()) {
                 return Err(WriteError::Identity { rule: IdentityError::Pages.rule() });
             }
@@ -1290,8 +1265,6 @@ impl ContainerWriter {
     }
 }
 
-/// The hot block of the entities of one geometry type in one cell: ascending by id when `sorted`, which is
-/// what the format asks for, and in the order given when a test has switched that sort off.
 pub(crate) fn hot_block(
     kind: HotKind,
     cell: u32,
@@ -1308,8 +1281,6 @@ pub(crate) fn hot_block(
     group.finish(sorted)
 }
 
-/// The entities of one geometry type in one cell, taken one at a time and never held as a list, which is what
-/// lets a block be built from a stream when the block is the whole drawing.
 pub(crate) struct HotGroup {
     kind: HotKind,
     cell: u32,
@@ -1356,7 +1327,6 @@ impl HotGroup {
     }
 }
 
-/// The bytes of records and arena data an advanced curve takes, which is how chunks are filled.
 pub(crate) fn advanced_size(shape: &AdvancedShape) -> u64 {
     32 + match shape {
         AdvancedShape::Spline { knots, x, weights, .. } => {
@@ -1368,13 +1338,9 @@ pub(crate) fn advanced_size(shape: &AdvancedShape) -> u64 {
     }
 }
 
-/// Which advanced curves share a chunk. `curves` is every curve, ascending by id, with its size and the
-/// ids it names; a composite and every curve it names, through any number of composites, are one component.
-/// Components are ordered by their lowest id and packed into a chunk until it holds `limit` bytes. Each
-/// chunk is the indexes into `curves` of its members, ascending.
 pub(crate) fn plan_chunks(curves: &[(EntityId, u64, &[EntityId])], limit: u32) -> Vec<Vec<usize>> {
     let at = |id: EntityId| curves.binary_search_by_key(&id, |c| c.0).ok();
-    // union-find over the sorted curves; the root of a component is its lowest index
+
     let mut parent: Vec<usize> = (0..curves.len()).collect();
     fn root(parent: &mut [usize], mut i: usize) -> usize {
         while parent[i] != i {
@@ -1415,8 +1381,6 @@ pub(crate) fn plan_chunks(curves: &[(EntityId, u64, &[EntityId])], limit: u32) -
     chunks
 }
 
-/// The six blocks of chunk `k` of the advanced curves: a record block and five arenas, in cell `k`, for the
-/// `members`, ascending by id.
 pub(crate) fn advanced_chunk(members: &[&AdvancedItem], k: usize) -> Result<Vec<Planned>, WriteError> {
     let cell = u32::try_from(k).map_err(|_| WriteError::TooLarge)?;
     let mut builder = AdvancedBuilder::new();
@@ -1455,15 +1419,12 @@ pub(crate) fn advanced_chunk(members: &[&AdvancedItem], k: usize) -> Result<Vec<
     ];
     let mut out = Vec::with_capacity(6);
     for (kind, subtype, bytes, bounds) in parts {
-        // every block of the six starts with its magic, version and kind, then the entry count
         let count = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
         out.push(Planned { first_seen, kind, cell, subtype, count, bounds, bytes: bytes.to_vec() });
     }
     Ok(out)
 }
 
-/// The component stream set block for streams pushed in the order given, each with the sequence number it
-/// arrived at: `None` when there is none, `DuplicateStream` when two share a capability.
 pub(crate) fn stream_block_of(
     streams: &[(usize, Stream)],
     sorted: bool,
@@ -1493,11 +1454,9 @@ pub(crate) fn stream_block_of(
     }))
 }
 
-/// A planned block as the container stores it: compressed only if that is smaller, with the flags its kind
-/// carries.
 pub(crate) fn pack_planned(policy: CodecPolicy, b: Planned) -> Result<RawBlock, WriteError> {
     let uncompressed_length = u32::try_from(b.bytes.len()).map_err(|_| WriteError::TooLarge)?;
-    // a block is stored compressed only if that is smaller, and an uncompressed block is legal
+
     let (codec, stored) = pack(policy.for_kind(b.kind), b.bytes);
     let mut flags = if matches!(
         b.kind,
@@ -1528,7 +1487,6 @@ pub(crate) fn pack_planned(policy: CodecPolicy, b: Planned) -> Result<RawBlock, 
     })
 }
 
-/// What decides how the rasters are cut.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RasterRules {
     /// Bytes of the coarsest levels the index blocks hold inline, over every raster.
@@ -1539,7 +1497,6 @@ pub(crate) struct RasterRules {
     pub(crate) sniff: bool,
 }
 
-/// Why the raster blocks could not be made: the container refuses them, or the caller's source or sink failed.
 #[derive(Debug)]
 pub(crate) enum RasterFail<E> {
     Write(WriteError),
@@ -1552,9 +1509,6 @@ impl<E> From<WriteError> for RasterFail<E> {
     }
 }
 
-/// The kind 9 and kind 10 blocks of the rasters, whose tiles are `metas` (by raster, in the order pushed) and
-/// whose bytes `load(raster, i, last)` returns when they are needed (`last` says the build will not ask for that tile again). Each block goes to `sink` as it is made, so
-/// no more than a chunk of tiles is held at once. The placements are the raster stream `placements`.
 pub(crate) fn raster_blocks_of<E>(
     metas: &BTreeMap<u32, Vec<raster::TileMeta>>,
     placements: Option<&Stream>,
@@ -1565,7 +1519,7 @@ pub(crate) fn raster_blocks_of<E>(
     let Some(&first) = metas.keys().next() else { return Ok(()) };
     let stream = placements.ok_or(WriteError::Raster(IndexError::NoIndex { raster: first }))?;
     let placements = decode_rasters(&stream.payload).map_err(WriteError::Placement)?;
-    // (raster, its placement, the grid of its levels)
+
     type Plan<'a> = (u32, &'a Placement, Vec<(u32, u32)>);
     let mut plans: Vec<Plan<'_>> = Vec::with_capacity(metas.len());
     for &id in metas.keys() {
@@ -1574,9 +1528,9 @@ pub(crate) fn raster_blocks_of<E>(
         let grid = (0..n).map(|l| raster::grid_of(p.width, p.height, u32::from(p.tile_edge), n, l)).collect();
         plans.push((id, p, grid));
     }
-    // LIMIT-14 over the artifact, at the default ceiling: the entries of every tile table
+
     let mut left = u64::from(Limits::DEFAULT.max_raster_tiles);
-    // which levels are inline: the coarsest first across the rasters, each raster's in order, while they fit
+
     let mut inline: BTreeMap<u32, u32> = plans.iter().map(|(id, _, _)| (*id, 0)).collect();
     let mut candidates: Vec<(u32, u32, u64)> = Vec::new();
     for (id, _, grid) in &plans {
@@ -1617,8 +1571,6 @@ pub(crate) fn raster_blocks_of<E>(
             tiles,
             &mut |i| load(id, i, true).map_err(RasterFail::Source),
             &mut |c| {
-                // a chunk's tiles are cells of its level, each `tile_edge` pixels of the level wide, and a pixel
-                // of the level is `2^(levels - 1 - level)` pixels of the image
                 let scale = 1u64 << (u32::from(p.levels) - 1 - c.level);
                 let edge = u64::from(p.tile_edge) * scale;
                 let area = [
@@ -1648,11 +1600,6 @@ pub(crate) fn raster_blocks_of<E>(
     Ok(())
 }
 
-/// The capabilities to declare: the caller's and those of the streams, each once, in id order.
-///
-/// The minimum reader is the highest `min_reader` over the required capabilities only: an optional one is
-/// skippable by definition, and raising the version for it would make an older reader refuse the file at
-/// `NEGOTIATE-03` before it ever reached the skip path.
 pub(crate) fn declare(
     caller: &[CapabilityId],
     streams: impl Iterator<Item = CapabilityId>,
@@ -1785,8 +1732,6 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             }
         }
         if e.kind == CALIBRATION_KIND {
-            // a block of a version this build does not know is never replaced: the new one would drop what it holds
-            // (CAL-13). Removing it is an explicit act and stays allowed.
             if block.is_some() {
                 let old = reader.read_block(BlockId(i as u32)).map_err(read)?;
                 let old = old.as_bytes();
@@ -1819,7 +1764,7 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             version: entry.version,
         });
         manifest.capabilities.sort_by_key(|d| d.id);
-        // the input is in directory order, so the kind 11 block goes in front of the first block of a higher kind
+
         let at = blocks.partition_point(|b| b.kind <= CALIBRATION_KIND);
         blocks.insert(at, block);
     }
@@ -1831,14 +1776,11 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
     assemble(manifest, &blocks, integrity).map_err(RecalibrateError::Write)
 }
 
-/// A curve of the semantic model, turned into what the writer stores.
 pub(crate) enum Item {
     Hot(EntityMeta, HotShape),
     Advanced(EntityMeta, AdvancedShape),
 }
 
-/// What [`ContainerWriter::push_curve`] decides about a curve, without storing it, so that the writer that
-/// keeps its pushes in memory and the one that keeps them in files store the same thing.
 pub(crate) fn plan_curve(
     id: EntityId,
     style: u32,
@@ -1937,8 +1879,6 @@ pub(crate) fn plan_curve(
     }
 }
 
-/// The origin and the rotation of a frame. The rotation of a frame along x is exactly zero; any other is
-/// the angle of its axis by `detmath::atan2` (within one ulp), and is recorded.
 fn frame(
     derived: &mut Vec<Derived>,
     id: EntityId,
@@ -1959,8 +1899,6 @@ fn frame(
     Ok((xy(p.origin()), rot))
 }
 
-/// The box in source space of a rectangle of pixels `[x0 y0 x1 y1]` of a raster, from its four corners through the
-/// placement's map.
 pub(crate) fn pixel_box(p: &Placement, rect: [u64; 4]) -> Result<Bounds, WriteError> {
     let [a, b, c, d, tx, ty] = p.pixel_to_source;
     let corners = [(rect[0], rect[1]), (rect[2], rect[1]), (rect[2], rect[3]), (rect[0], rect[3])];
@@ -1974,7 +1912,6 @@ pub(crate) fn pixel_box(p: &Placement, rect: [u64; 4]) -> Result<Bounds, WriteEr
     checked_bounds(boxed(&points)).ok_or(WriteError::BadBounds { id: None })
 }
 
-/// One raster block: optional, optional-codec-free (codec 0), owned by capability 21, with its footprint.
 pub(crate) fn raster_block(
     kind: u16,
     raster: u32,
@@ -1998,8 +1935,6 @@ pub(crate) fn raster_block(
     })
 }
 
-/// The start and sweep of an arc of a circle whose frame is turned by `rot`: the start moves by the
-/// rotation and is brought back into `[0, tau)`. A frame along x leaves both as they are.
 fn shifted(rot: f64, start: f64, sweep: f64) -> (f64, f64) {
     if rot == 0.0 {
         return (start, sweep);
@@ -2016,8 +1951,6 @@ mod tests {
     use super::*;
     use pvec_capabilities::Capability;
 
-    /// The v1 registry with the line capability's `min_reader` raised and its requirement set, so the hoist
-    /// can be seen on a required and on an optional capability at a higher version.
     fn registry_with(line: Requirement, min_reader: Version) -> Registry {
         let v1 = Registry::v1();
         let entries: Vec<Capability> = v1

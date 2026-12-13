@@ -79,7 +79,9 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
 | LIMIT-20 | the header block is stored as, or decodes to, more than `max_identity_header_bytes` |
 
-The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDENT-NN` rule (the table is checked when it is built, and against the number of entities when the artifact is sealed).
+The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDENT-NN` rule (the table is checked when it is built, and against the number of entities when the artifact is sealed). A writer with a memory budget (the spill writer) also refuses identity over more entities than `budget / CARRY_BYTES_PER_ENTITY` (350 bytes an entity, the estimate of what `carry` holds with 22-byte keys) as `WRT-21`, until the spill-backed merge exists: it is a guard, not a fix. The in-memory writer has no budget and takes the table by value.
+
+A reader answers a first revision arithmetically and holds no row for it. From the second revision on the table is 16 bytes an entity (id 8, `changed_at` 4, a u32 permutation of the entities in id order), reserved with the accountant for as long as the table is alive, and the pages are read and dropped one at a time.
 
 ## 7. What this step does not do
 
