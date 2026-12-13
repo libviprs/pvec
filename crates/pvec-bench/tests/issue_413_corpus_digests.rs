@@ -47,11 +47,11 @@ fn issue_413_the_corpus_entries_up_to_1e5_print_their_digests() {
         let (mut head, mut tail) = (0xcbf2_9ce4_8422_2325u64, 0xcbf2_9ce4_8422_2325u64);
         fnv(&mut head, &bytes[..512]);
         fnv(&mut tail, &bytes[bytes.len() - 512..]);
-        let container = ContainerReader::open(MemorySource::new(bytes.clone()), ReaderConfig::default()).unwrap();
+        let container =
+            ContainerReader::open(MemorySource::new(bytes.clone()), ReaderConfig::default()).unwrap();
         let dir = SpatialDirectory::open(&container).unwrap().expect("an indexed artifact");
-        let plan = ViewportQuery::new(dir.bounds(), 1.0)
-            .plan(&dir, &container, &ViewportConfig::default())
-            .unwrap();
+        let plan =
+            ViewportQuery::new(dir.bounds(), 1.0).plan(&dir, &container, &ViewportConfig::default()).unwrap();
         assert!(!plan.requests.is_empty(), "{name}");
         let mut planned = 0xcbf2_9ce4_8422_2325u64;
         for r in &plan.requests {
@@ -153,14 +153,18 @@ fn issue_413_corpus_up_to_1e5_agrees_native_and_wasm32_except_fr_libm_and_lz4_by
     for (a, name_a) in runs.iter().zip(&names) {
         for (b, name_b) in runs.iter().zip(&names).filter(|(_, n)| *n > name_a) {
             let differing: Vec<_> = a.keys().filter(|k| a[*k] != b[*k]).collect();
-            let rule: &[&str] = if same_width.contains(&name_a.as_str()) && same_width.contains(&name_b.as_str()) {
-                &[]
-            } else {
-                &["/artifact", "/length", "/head", "/tail", "/tessellated", "/tessellated-libm"]
-            };
+            let rule: &[&str] =
+                if same_width.contains(&name_a.as_str()) && same_width.contains(&name_b.as_str()) {
+                    &[]
+                } else {
+                    &["/artifact", "/length", "/head", "/tail", "/tessellated", "/tessellated-libm"]
+                };
             let unexplained: Vec<_> =
                 differing.iter().filter(|k| !rule.iter().any(|r| k.ends_with(r))).collect();
-            assert!(unexplained.is_empty(), "{name_b} differs from {name_a} without a named rule: {unexplained:?}");
+            assert!(
+                unexplained.is_empty(),
+                "{name_b} differs from {name_a} without a named rule: {unexplained:?}"
+            );
             eprintln!("{name_b} against {name_a}: differs only in {differing:?}");
         }
     }

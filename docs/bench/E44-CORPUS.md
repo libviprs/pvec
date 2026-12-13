@@ -37,3 +37,11 @@ On architectural-1e5, mep-1e5 and industrial-1e5 the artifact has a different le
 - No float rule is involved: these artifacts hold no Tier 0 block, and the FR-LIBM rule of `docs/READER.md` does not reach the writer. The rule that applies is `docs/CONTAINER.md` section 4.7: a compressed artifact is canonical for the codec version and the pointer width.
 
 A comparison of artifact bytes across targets is therefore made per group on the decoded bytes, or within one pointer width.
+
+## The 1e5 entries, native against wasm32, split by float rule (#413)
+
+`issue_413_corpus_digests` digests architectural-1e5, mep-1e5 and industrial-1e5 in rows: the artifact, the decoded curves, the tessellation of the whole entry, of the curves without a libm function (`tessellated-exact`) and of the circles, ellipses and conics built on them (`tessellated-libm`), the read plan of the whole drawing (decoded bytes and block ids per request, not the stored ranges), and the answers of a pick index over every curve at one probe point per 250th exact curve. `issue_413_corpus_up_to_1e5_agrees_native_and_wasm32_except_fr_libm_and_lz4_bytes` compares the runs of `tools/e413-corpus-wasm.sh` (arm64 native against wasm32-wasip1 under node 22, MERCURY, one run).
+
+- Equal on wasm32 and native: decoded curves, `tessellated-exact`, plan, pick, on all three entries.
+- Different: `tessellated-libm` (and so the whole-entry tessellation), explained by FR-LIBM of `docs/READER.md`; artifact, length, head and tail, explained by the LZ4 pointer-width finding above.
+- Two native runs of the same pointer width (arm64 and amd64) must agree on every row, with no rule; the test enforces it when both files are in the directory.
