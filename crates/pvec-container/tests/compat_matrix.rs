@@ -1,7 +1,6 @@
 //! The compatibility matrix (issue P7.6): readers built at two capability sets crossed with files
 //! written at both, and the outcome of every pair declared in `tests/compat/matrix.txt` rather than
 //! computed here. The rules are `docs/COMPATIBILITY.md`; changing what a pair does turns its case red.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -48,7 +47,6 @@ fn reader_named(name: &str) -> ReaderCapabilities {
             r = (14..=30).fold(r, |r, id| r.without(CapabilityId::new(id)));
             r.version = Version::new(1, 0, 0);
         }
-        // a 1.1.0 reader: rasters, no calibration (ADR 0019)
         "s_raster" => {
             r = r
                 .without(CapabilityId::new(22))
@@ -66,7 +64,6 @@ fn reader_named(name: &str) -> ReaderCapabilities {
             r = r.with(CapabilityId::new(99), 3, 1);
             r.version = Version::new(1, 1, 0);
         }
-        // the tagged 0.1.0 reader: the capability set checked in beside the matrix (issue 349)
         "r010" => {
             let text = std::fs::read_to_string(concat!(
                 env!("CARGO_MANIFEST_DIR"),

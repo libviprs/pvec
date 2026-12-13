@@ -1,7 +1,6 @@
 //! Issue #349 (E4.2, EPIC E), matrix step: the compatibility matrix carries rows for the 0.1.0 reader, whose capability
 //! set is checked in as `tests/compat/reader-0.1.0.caps`. The new reader opens a file with a source revision whole,
 //! the 0.1.0 reader opens it degraded and skips capability 29 by name, and refuses an unknown required one by name.
-
 use std::path::PathBuf;
 
 fn root() -> PathBuf {
