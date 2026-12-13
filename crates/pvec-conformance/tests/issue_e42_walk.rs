@@ -29,8 +29,9 @@ fn issue_408_every_block_the_0_1_0_reader_decodes_is_the_same_bytes_in_the_curre
     for file in &files {
         let old = old_reader_output(&binary, file);
         assert_eq!(old.first().map(String::as_str), Some("open"), "{file:?}: 0.1.0 opens it: {old:?}");
-        let new = ContainerReader::open(MemorySource::new(std::fs::read(file).unwrap()), ReaderConfig::default())
-            .expect("the current reader opens it");
+        let new =
+            ContainerReader::open(MemorySource::new(std::fs::read(file).unwrap()), ReaderConfig::default())
+                .expect("the current reader opens it");
         let mut seen: BTreeMap<u32, (String, String)> = BTreeMap::new();
         for l in &old[1..] {
             let f: Vec<&str> = l.split(' ').collect();
@@ -45,7 +46,10 @@ fn issue_408_every_block_the_0_1_0_reader_decodes_is_the_same_bytes_in_the_curre
                 assert_eq!(&pvec_corpus::sha256::hex_digest(b.as_bytes()), what, "{file:?} block {i}");
                 compared += 1;
             } else {
-                assert_eq!(e.kind, 12, "{file:?} block {i}: only the source revision block is new to 0.1.0 ({what})");
+                assert_eq!(
+                    e.kind, 12,
+                    "{file:?} block {i}: only the source revision block is new to 0.1.0 ({what})"
+                );
                 new_to_old += 1;
             }
         }

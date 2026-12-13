@@ -30,6 +30,9 @@
     },
     {
       "$ref": "#/$defs/report_calibrate"
+    },
+    {
+      "$ref": "#/$defs/report_migrate"
     }
   ],
   "$defs": {
@@ -1535,6 +1538,78 @@
         "calibration": {
           "$ref": "#/$defs/calibration"
         }
+      }
+    },
+    "report_migrate": {
+      "type": "object",
+      "required": [
+        "report_schema_version",
+        "command",
+        "input",
+        "exit_code",
+        "status",
+        "error",
+        "result"
+      ],
+      "properties": {
+        "report_schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "migrate"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "path",
+            "size_bytes"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "exit_code": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "nonconforming",
+            "unsupported_capability",
+            "refused"
+          ]
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/error"
+            }
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/migrate_result"
+        }
+      }
+    },
+    "migrate_result": {
+      "type": "object",
+      "required": ["layout", "bytes", "digest_in", "digest_out", "digest_changed"],
+      "properties": {
+        "layout": { "enum": ["old"] },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "digest_in": { "type": ["string", "null"] },
+        "digest_out": { "type": ["string", "null"] },
+        "digest_changed": { "type": "boolean" }
       }
     },
     "report_calibrate": {

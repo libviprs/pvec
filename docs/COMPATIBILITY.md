@@ -62,6 +62,12 @@ The numbers are `DEPRECATED_MIN_MINORS` and `WRITE_DISABLED_MIN_MINORS` in `pvec
 * a capability version or the format version goes down;
 * a live capability uses a retired id.
 
+## No reinterpretation, and going back (issue 408)
+
+A file written before the identity capabilities existed must mean the same thing to the current reader as it did to the 0.1.0 reader. `crates/pvec-conformance/tests/issue_e42_walk.rs` checks it: `tools/compat-old-reader.sh` builds the published 0.1.0 crates in a container, and the test asks that reader for the decoded bytes of every block of every file in `tests/compat`, then compares the SHA-256 with what the current reader decodes. The only block the old reader may fail on is kind 12 (capability 29), which it skips by name. A mismatch anywhere fails the test.
+
+Going back is `pvec migrate <in> <out> --layout old` (`docs/CLI.md`, `docs/MIGRATION.md`). It rewrites through the reader and the writer, carries every block as stored (the identity section too, kinds 13 and 14), and seals the checksum table and the digest again, so a file rewritten twice is the same file. A writer with identity off gives the bytes it gave before identity existed; `FREEZE-v1.md` keeps the stable identity row at NOT FROZEN until the identity gates run.
+
 ## What is not promised
 
 A capability marked `unstable` carries no compatibility promise: it can change or vanish in any release, and the rules above do not apply to it. A file that uses one is not a conformant v1 file. The registry holds none today (`docs/capabilities.toml` has only `geometry` and `component` entries), and the unstable surface of the Rust API (`docs/API.md`) is a separate matter.

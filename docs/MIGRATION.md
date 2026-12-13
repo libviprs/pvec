@@ -35,6 +35,10 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 * `ArtifactDescriptor` and `SourceRevision` move from `pvec::unstable` to the root of `pvec`. `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` stay as re-exports, so nothing needs to change, and `descriptor()` and `block_checksum()` no longer need the `unstable-stream` feature.
 * `pvec::unstable` re-exports `HostBudget`, `ByteClass` and `Accountant`, so a host that implements the budget no longer has to name `pvec-container` for them. They stay unstable.
 
+## Migration and rollback (issue 349)
+
+`pvec migrate <in> <out> --layout old|new` rewrites an artifact between payload layouts (`docs/CLI.md`). Today there is one layout: `old` is the canonical rewrite and `new` is refused as `MIGRATE-01`, because the layout of issue 344 does not exist. Once it does, the rules are these. The writer's default flips only in a release after the one that can read both layouts, and until then the new layout is an option. A producer that has to go back runs `migrate --layout old`, and a test does that round trip on the corpus. The artifact digest changes with the layout and the command prints both, and a later compile names its parent by the migrated file's digest. Entities, ids, streams, the calibration and the source revision record come out equal. The identity section of issue 347 is carried as it is, as stored (a test compares every identity block before and after), and a writer with identity off gives the bytes it gave before identity existed.
+
 ## WASM exports that need a version 2 module
 
 Exports added at `wasm_abi_version` 2 without a bump (additive, probed by the consumer, which tests that the module

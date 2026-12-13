@@ -2,7 +2,9 @@
 
 mod support;
 
-use pvec_container::identity::{IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IdentityTable, Keyed, Previous, carry};
+use pvec_container::identity::{
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IdentityTable, Keyed, Previous, carry,
+};
 use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};
 use pvec_container::source::MemorySource;
 use pvec_container::writer::rewrite;
@@ -21,14 +23,9 @@ fn second_revision(n: u32) -> IdentityTable {
     k1.push(b"new-one".to_vec());
     let e1: Vec<Keyed<'_>> =
         k1.iter().map(|k| Keyed { key: k, digest: if k == b"h9" { 2 } else { 1 } }).collect();
-    carry(
-        5,
-        b"",
-        Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }),
-        &e1,
-    )
-    .unwrap()
-    .0
+    carry(5, b"", Some(Previous { header: &first.0.header, artifact_digest: [9; 32], map: &first.1 }), &e1)
+        .unwrap()
+        .0
 }
 
 fn open(bytes: Vec<u8>) -> ContainerReader<MemorySource<Vec<u8>>> {
@@ -55,7 +52,11 @@ fn issue_408_the_rewrite_carries_the_identity_section_as_it_is() {
     let blocks = identity_blocks(&before);
     assert!(blocks.iter().any(|b| b.0 == IDENTITY_HEADER_KIND), "the header block is there");
     assert!(blocks.iter().any(|b| b.0 == IDENTITY_IDS_KIND), "an id page is there");
-    assert_eq!(identity_blocks(&after), blocks, "every identity block comes out with the bytes it went in with");
+    assert_eq!(
+        identity_blocks(&after),
+        blocks,
+        "every identity block comes out with the bytes it went in with"
+    );
     assert_eq!(after.identity().unwrap(), before.identity().unwrap());
     assert_eq!(after.identity().unwrap(), Some(table.header.clone()));
 }
