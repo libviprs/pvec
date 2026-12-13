@@ -786,7 +786,7 @@ pub enum EffectiveScale {
 
 impl PvecWriter {
     /// Sets the source revision of the file (capability 29, issue 346): what it was compiled from, written as one
-    /// small block before the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
+    /// small block after the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
     /// not at `finish`.
     pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
         pvec_components::encode_source_revision(revision).map_err(|e| write_error(e.rule()))?;
@@ -800,8 +800,8 @@ impl PvecWriter {
         self.inner.source_revision(revision).map_err(refused)
     }
 
-    /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written as the
-    /// last block. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
+    /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written after
+    /// the rasters. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
         pvec_components::encode_calibration(calibration).map_err(|e| write_error(e.rule()))?;
         self.touched = true;

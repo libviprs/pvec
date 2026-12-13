@@ -988,7 +988,11 @@ impl SpillWriter {
             self.spool.push_planned(policy, planned)?;
         }
         self.emit_rasters(streams.iter().find(|s| s.capability == RASTER_CAPABILITY))?;
-        // the source revision, then the calibration as the last block, as `ContainerWriter::finish` writes them
+        // the calibration (kind 11), the source revision (12), then the identity (13, 14): the directory ascends by kind
+        // (LAYOUT-04), as `ContainerWriter::finish` writes them
+        if let Some(block) = self.calibration.take() {
+            self.spool.push(block)?;
+        }
         if let Some(block) = self.source_revision.take() {
             self.spool.push(block)?;
         }
@@ -1001,9 +1005,6 @@ impl SpillWriter {
             for block in t.blocks() {
                 self.spool.push(block)?;
             }
-        }
-        if let Some(block) = self.calibration.take() {
-            self.spool.push(block)?;
         }
         let manifest = Manifest {
             unit: self.config.unit,

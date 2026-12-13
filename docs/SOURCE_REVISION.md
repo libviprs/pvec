@@ -6,7 +6,7 @@ It is not a stream of the component block, and it is not a calibration. It is a 
 
 ## 1. The block
 
-Kind 12, `cell` 0, `subtype` 0, `count` 1, no flag, no bounds, codec 0, capability 29. The writer puts it after the rasters and before the calibration, so the calibration is still the last block and a re-calibration moves nothing else. A second kind 12 entry, or one with a `cell`, `subtype` or flag set, is `SRC-06` for the record only.
+Kind 12, `cell` 0, `subtype` 0, `count` 1, no flag, no bounds, codec 0, capability 29. The writer puts it after the calibration (kind 11), because the directory ascends by kind (LAYOUT-04), so a re-calibration moves it and the blocks after it. A second kind 12 entry, or one with a `cell`, `subtype` or flag set, is `SRC-06` for the record only.
 
 All numbers are little-endian.
 
