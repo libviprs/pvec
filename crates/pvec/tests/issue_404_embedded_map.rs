@@ -1,4 +1,3 @@
-//! Issue #404: the previous id map as a stream, the id map written to a sink, and the id map kept in the artifact.
 #![cfg(feature = "unstable-stream")]
 #![allow(missing_docs)]
 #[path = "support/chain.rs"]
