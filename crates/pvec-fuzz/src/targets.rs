@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 17] = [
+pub const TARGETS: [(&str, Target); 20] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -39,6 +39,9 @@ pub const TARGETS: [(&str, Target); 17] = [
     ("fuzz_vector_plan", fuzz_vector_plan),
     ("fuzz_source_revision", fuzz_source_revision),
     ("fuzz_budget_walk", crate::budget::fuzz_budget_walk),
+    ("fuzz_identity_blocks", crate::identity::fuzz_identity_blocks),
+    ("fuzz_id_map", crate::identity::fuzz_id_map),
+    ("fuzz_identity_carry", crate::identity::fuzz_identity_carry),
 ];
 
 fn input(data: &[u8]) -> Cow<'_, [u8]> {
