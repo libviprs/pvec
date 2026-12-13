@@ -1,6 +1,4 @@
-//! Issue #342: the hostile corpus and its sweeps, which ran through a memory map (#108), run through
-//! `ReadAtSource` over a `PositionalFile`, so the verdicts survive the map being removed.
-
+//! Hostile corpus through a positional read.
 use pvec_container::reader::{ContainerReader, ReadError, ReaderConfig};
 use pvec_container::source::ReadAtSource;
 use pvec_sources::PositionalFile;
@@ -10,7 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-/// The safe reader, over a file the case is written to and read back by position.
 struct Positional;
 
 impl Reader for Positional {
