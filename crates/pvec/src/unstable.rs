@@ -544,9 +544,9 @@ impl MapRead for IoRead {
     }
 }
 
-struct IoSink<'a, W: std::io::Write>(&'a mut W);
+struct IoSink<'a, W: std::io::Write + ?Sized>(&'a mut W);
 
-impl<W: std::io::Write> ByteSink for IoSink<'_, W> {
+impl<W: std::io::Write + ?Sized> ByteSink for IoSink<'_, W> {
     fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError> {
         self.0.write_all(bytes).map_err(SpillError::new)
     }
@@ -1099,7 +1099,7 @@ impl PvecWriter {
     pub fn finish_to_with_id_map(
         mut self,
         out: &mut impl std::io::Write,
-        mut map_out: &mut dyn std::io::Write,
+        map_out: &mut dyn std::io::Write,
     ) -> Result<u64, PvecError> {
         let Some(spill) = self.spill.as_mut() else {
             let (bytes, map) = self.finish_with_id_map()?;
@@ -1110,7 +1110,7 @@ impl PvecWriter {
         };
         match self.keys.spilled.take() {
             Some(carry) => {
-                let identity = carry.finish(&mut IoSink(&mut map_out)).map_err(carry_error)?;
+                let identity = carry.finish(&mut IoSink(&mut *map_out)).map_err(carry_error)?;
                 map_out.flush().map_err(|e| io_error("id map", e))?;
                 if identity.entities != u64::from(self.keys.pushed) {
                     return Err(write_error("IDENT-08"));

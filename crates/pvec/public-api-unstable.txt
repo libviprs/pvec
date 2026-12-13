@@ -6,7 +6,6 @@ unstable.rs: pub use pvec_components::{Band, PixelFormat, Placement, RasterId, T
 unstable.rs: pub use pvec_components::{ Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim, }
 unstable.rs: pub use pvec_container::blocks::raster::TileIn
 unstable.rs: pub use pvec_container::identity::Previous
-unstable.rs: pub use pvec_container::identity_spill::PreviousStream
 unstable.rs: pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}
 unstable.rs: pub use pvec_container::negotiate::{Effect, ReaderCapabilities}
 unstable.rs: pub use pvec_container::reader::ReaderConfig
@@ -32,7 +31,12 @@ unstable.rs: PvecReader::rasters(&self) -> Vec<u32>
 unstable.rs: PvecReader::raster_load(&self, raster: u32) -> Result<(), PvecError>
 unstable.rs: PvecReader::raster_plan(&self, raster: u32, placement: &Placement, query: &ViewportQuery, max_decoded: Option<u64>) -> Result<RasterPlan, PvecError>
 unstable.rs: PvecReader::raster_tile_slot(&self, raster: u32, level: u32, col: u32, row: u32) -> Result<Option<TileSlot>, PvecError>
-unstable.rs: impl<W: std::io::Write> ByteSink for IoSink<'_, W>
+unstable.rs: pub struct PreviousStream
+unstable.rs: PreviousStream.header: IdentityHeader
+unstable.rs: PreviousStream.artifact_digest: [u8; 32]
+unstable.rs: PreviousStream.map: Box<dyn std::io::Read + Send>
+unstable.rs: impl MapRead for IoRead
+unstable.rs: impl<W: std::io::Write + ?Sized> ByteSink for IoSink<'_, W>
 unstable.rs: PvecWriter::with_spill(mut self, root: &std::path::Path, budget: u64) -> Result<PvecWriter, PvecError>
 unstable.rs: PvecWriter::finish_to(self, out: &mut impl std::io::Write) -> Result<u64, PvecError>
 unstable.rs: #[derive(Clone, Copy, Debug, PartialEq)] #[non_exhaustive] pub enum EffectiveScale

@@ -6,8 +6,8 @@ use crate::identity::{
 };
 use crate::integrity::{Sha256, sha256};
 use crate::spill::{ExternalSorter, KeySorter, Log, SpillError, Store};
-use pvec_entity::{EntityId, StableId};
 use crate::spill_writer::ByteSink;
+use pvec_entity::{EntityId, StableId};
 use std::fmt;
 
 /// What stops a spilled carry: a rule of identity, the store, or the map being read or written.

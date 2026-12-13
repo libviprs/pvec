@@ -1316,9 +1316,7 @@ impl<S: BlockSource> ContainerReader<S> {
                 Err(IdentityError::EmbeddedMap)
             }
         })
-        .map_err(|e| {
-            failed.take().map_or_else(|| bad(e), |io| ReadError::Source(SourceError::Io(io)))
-        })?;
+        .map_err(|e| failed.take().map_or_else(|| bad(e), |io| ReadError::Source(SourceError::Io(io))))?;
         Ok(Some(written))
     }
 

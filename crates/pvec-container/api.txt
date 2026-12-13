@@ -602,24 +602,25 @@ identity.rs: pub fn prove_successors(previous: &[u8], current: &[u8], links: &[(
 identity_spill.rs: #[derive(Debug)] pub enum CarryError
 identity_spill.rs: CarryError::Identity(IdentityError)
 identity_spill.rs: CarryError::Spill(SpillError)
-identity_spill.rs: CarryError::Io(std::io::Error)
+identity_spill.rs: CarryError::Map(SpillError)
 identity_spill.rs: CarryError::NotDense
 identity_spill.rs: impl fmt::Display for CarryError
 identity_spill.rs: impl std::error::Error for CarryError {}
 identity_spill.rs: impl From<IdentityError> for CarryError
 identity_spill.rs: impl From<SpillError> for CarryError
-identity_spill.rs: impl From<std::io::Error> for CarryError
+identity_spill.rs: pub trait MapRead: Send
+identity_spill.rs: MapRead::read(&mut self, out: &mut [u8]) -> Result<usize, SpillError>
 identity_spill.rs: pub struct PreviousStream
 identity_spill.rs: PreviousStream.header: IdentityHeader
 identity_spill.rs: PreviousStream.artifact_digest: [u8; 32]
-identity_spill.rs: PreviousStream.map: Box<dyn Read + Send>
+identity_spill.rs: PreviousStream.map: Box<dyn MapRead>
 identity_spill.rs: #[derive(Debug)] pub struct SpilledIdentity
 identity_spill.rs: SpilledIdentity.header: IdentityHeader
 identity_spill.rs: SpilledIdentity.entities: u64
 identity_spill.rs: pub struct SpillCarry
 identity_spill.rs: SpillCarry::new(store: Store, budget: usize, scheme: u16, seed: &[u8], previous: Option<PreviousStream>, embed: bool) -> SpillCarry
 identity_spill.rs: SpillCarry::push(&mut self, entity: EntityId, key: &[u8], digest: u64) -> Result<(), CarryError>
-identity_spill.rs: SpillCarry::finish(self, map_out: &mut dyn Write) -> Result<SpilledIdentity, CarryError>
+identity_spill.rs: SpillCarry::finish(self, map_out: &mut dyn ByteSink) -> Result<SpilledIdentity, CarryError>
 integrity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Integrity
 integrity.rs: Integrity::None
 integrity.rs: Integrity::Checksums
@@ -1160,6 +1161,7 @@ spill_writer.rs: impl From<WriteError> for FinishError
 spill_writer.rs: impl From<SpillError> for FinishError
 spill_writer.rs: pub trait ByteSink
 spill_writer.rs: ByteSink::put(&mut self, bytes: &[u8]) -> Result<(), SpillError>
+spill_writer.rs: impl ByteSink for Vec<u8>
 spill_writer.rs: #[derive(Clone, Debug)] pub struct HotRecord
 spill_writer.rs: HotRecord.tag: Vec<u8>
 spill_writer.rs: HotRecord::meta(&self) -> &EntityMeta
