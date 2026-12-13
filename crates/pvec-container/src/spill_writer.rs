@@ -81,6 +81,13 @@ pub trait ByteSink {
     fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError>;
 }
 
+impl ByteSink for Vec<u8> {
+    fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError> {
+        self.extend_from_slice(bytes);
+        Ok(())
+    }
+}
+
 fn corrupt(what: &'static str) -> SpillError {
     SpillError::corrupt(what)
 }

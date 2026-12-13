@@ -98,6 +98,12 @@ Result fields: `error_budget_px`, `units_per_pixel`, `tolerance_world`, `display
 
 Result fields: `iterations`, `bytes`, `volatile` and `timings_ns` (`min`, `median`, `max`). `timings_ns` is the volatile field: it differs run to run, and everything else is stable.
 
+### `identity check`
+
+`pvec identity check <old.pvec> <old-map.bin> <new.pvec> <new-map.bin> [--same-inputs]`. The `identity` conformance case (issue 405): it holds a second producer to the promises of `docs/IDENTITY.md` section 1, from two artifacts of a lineage and their id maps alone. The checks are `same_lineage`, `consecutive_ordinal`, `parent_is_the_old_artifact`, `old_map_is_the_one_named` and `new_map_is_the_one_named` (the SHA-256 the header names), `old_map_agrees_with_artifact` and `new_map_agrees_with_artifact` (the ids and revisions in the map are the ones in the id pages), `kept_keys_keep_their_ids`, `changed_at_follows_the_digest`, `new_keys_get_the_next_ids` (`next_id` onward, with no gap, and `next_id` moves by exactly that many) and `retired_ids_are_not_reused`. With `--same-inputs` the two are two compiles of the same inputs, and the checks are that the artifacts and the maps are the same bytes. Exit 0 when every check holds, 1 when one does not (the human text names them), 2 when a file is refused or has no identity section, 65 when a file cannot be read, 64 for a wrong command line.
+
+Result fields: `command`, `mode` (`chain` or `same-inputs`), `old_entities`, `new_entities`, `checks` (a `name` and an `ok` each) and `conforms`.
+
 ### `identity rebuild`
 
 `pvec identity rebuild <file.pvec> <keys.txt> <id-map.bin>`. Rebuilds the id map of a file whose map was lost (issue 404). `keys.txt` has one line per entity, in entity order: the source key as hex, a space, the content digest as 16 hex digits. The map is written to `<id-map.bin>` only when its SHA-256 is the one the file's identity header names. Exit 0 when it is written, 1 when the key count differs from the file's entity count or the rebuilt map is not the header's (nothing is written), 2 when the file has no identity section or the section or keys are refused, 65 when a file cannot be read or written or a keys line is malformed.

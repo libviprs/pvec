@@ -325,7 +325,7 @@ Each refusal is a typed `ArenaError` with a rule identifier. Every count is comp
 
 ## 4. The writer
 
-The writer turns semantic geometry into one artifact, and the same input gives a byte-identical artifact: the same file whatever order the entities, capabilities and streams arrive in, whichever thread pushed them, whichever process or machine wrote it, and whenever it ran. An artifact that differed between two runs could not be cached by digest, could not be diffed in review and would make every fidelity report unreproducible. The caller decides the entity ids, the styles, the cells, the bounds, the unit, the producer identity and the capabilities to declare; the writer decides everything else.
+The writer turns semantic geometry into one artifact, and the same input gives a byte-identical artifact: the same file whatever order the entities, capabilities and streams arrive in, whichever thread pushed them, whichever process or machine of the same pointer width wrote it (LZ4 stores different bytes on a 32-bit target, section 4.7), and whenever it ran. An artifact that differed between two runs could not be cached by digest, could not be diffed in review and would make every fidelity report unreproducible. The caller decides the entity ids, the styles, the cells, the bounds, the unit, the producer identity and the capabilities to declare; the writer decides everything else.
 
 ### 4.1 File layout
 

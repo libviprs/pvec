@@ -6,9 +6,9 @@ use crate::identity::{
 };
 use crate::integrity::{Sha256, sha256};
 use crate::spill::{ExternalSorter, KeySorter, Log, SpillError, Store};
+use crate::spill_writer::ByteSink;
 use pvec_entity::{EntityId, StableId};
 use std::fmt;
-use std::io::{BufReader, Read, Write};
 
 /// What stops a spilled carry: a rule of identity, the store, or the map being read or written.
 #[derive(Debug)]
@@ -18,7 +18,7 @@ pub enum CarryError {
     /// A spill file that cannot be read or written.
     Spill(SpillError),
     /// The previous map's reader or the map's sink.
-    Io(std::io::Error),
+    Map(SpillError),
     /// The entities pushed do not run from 0 to n-1 (IDENT-08).
     NotDense,
 }
@@ -28,7 +28,7 @@ impl fmt::Display for CarryError {
         match self {
             CarryError::Identity(e) => e.fmt(f),
             CarryError::Spill(e) => e.fmt(f),
-            CarryError::Io(e) => e.fmt(f),
+            CarryError::Map(e) => e.fmt(f),
             CarryError::NotDense => write!(f, "the entity ids do not run from 0 to n-1 (IDENT-08)"),
         }
     }
@@ -48,10 +48,10 @@ impl From<SpillError> for CarryError {
     }
 }
 
-impl From<std::io::Error> for CarryError {
-    fn from(e: std::io::Error) -> CarryError {
-        CarryError::Io(e)
-    }
+/// A previous id map read front to back once.
+pub trait MapRead: Send {
+    /// Fills `out` with the next bytes of the map and says how many, 0 at the end.
+    fn read(&mut self, out: &mut [u8]) -> Result<usize, SpillError>;
 }
 
 /// The previous revision as a spilled carry reads it: its header, its artifact digest and its id map as a stream.
@@ -61,11 +61,14 @@ pub struct PreviousStream {
     /// The previous artifact's digest, which becomes the parent of this one.
     pub artifact_digest: [u8; 32],
     /// The previous id map, read front to back once.
-    pub map: Box<dyn Read + Send>,
+    pub map: Box<dyn MapRead>,
 }
 
 struct MapStream {
-    input: BufReader<Box<dyn Read + Send>>,
+    input: Box<dyn MapRead>,
+    buf: Vec<u8>,
+    at: usize,
+    have: usize,
     digest: Sha256,
     left: u32,
     last: Option<Vec<u8>>,
@@ -74,9 +77,12 @@ struct MapStream {
 }
 
 impl MapStream {
-    fn open(input: Box<dyn Read + Send>, h: &IdentityHeader) -> Result<MapStream, CarryError> {
+    fn open(input: Box<dyn MapRead>, h: &IdentityHeader) -> Result<MapStream, CarryError> {
         let mut m = MapStream {
-            input: BufReader::new(input),
+            input,
+            buf: vec![0; 8192],
+            at: 0,
+            have: 0,
             digest: Sha256::new(),
             left: 0,
             last: None,
@@ -99,14 +105,22 @@ impl MapStream {
     }
 
     fn take(&mut self, out: &mut [u8]) -> Result<(), CarryError> {
-        match self.input.read_exact(out) {
-            Ok(()) => {
-                self.digest.update(out);
-                Ok(())
+        let mut done = 0;
+        while done < out.len() {
+            if self.at == self.have {
+                self.have = self.input.read(&mut self.buf).map_err(CarryError::Map)?.min(self.buf.len());
+                self.at = 0;
+                if self.have == 0 {
+                    return Err(IdentityError::WrongMap.into());
+                }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err(IdentityError::WrongMap.into()),
-            Err(e) => Err(e.into()),
+            let n = (self.have - self.at).min(out.len() - done);
+            out[done..done + n].copy_from_slice(&self.buf[self.at..self.at + n]);
+            self.at += n;
+            done += n;
         }
+        self.digest.update(out);
+        Ok(())
     }
 
     fn record(&mut self) -> Result<Option<(Vec<u8>, IdMapRecord)>, CarryError> {
@@ -138,8 +152,8 @@ impl MapStream {
 
     fn finish(mut self, expected: &[u8; 32]) -> Result<(), CarryError> {
         while self.record()?.is_some() {}
-        let mut extra = [0u8; 1];
-        if self.input.read(&mut extra)? != 0 || self.digest.finalize() != *expected {
+        let more = self.at < self.have || self.input.read(&mut self.buf).map_err(CarryError::Map)? != 0;
+        if more || self.digest.finalize() != *expected {
             return Err(IdentityError::WrongMap.into());
         }
         Ok(())
@@ -157,8 +171,7 @@ pub struct SpilledIdentity {
     pub(crate) map_pages: Option<Log>,
 }
 
-/// The carry of identity over a spill store: keys go in as they arrive, and the join with the previous map, the ids, the
-/// id pages and the new map come out in passes over sorted runs, so what is held does not grow with the entities.
+/// The carry of identity over a spill store: keys go in as they arrive, and the join, the ids, the id pages and the new map come out in passes over sorted runs.
 pub struct SpillCarry {
     store: Store,
     budget: usize,
@@ -206,7 +219,7 @@ impl SpillCarry {
     }
 
     /// Joins the keys with the previous map, allocates ids, writes the new id map to `map_out` and keeps the pages in the store. Gives what `carry` gives for the same keys, byte for byte.
-    pub fn finish(self, map_out: &mut dyn Write) -> Result<SpilledIdentity, CarryError> {
+    pub fn finish(self, map_out: &mut dyn ByteSink) -> Result<SpilledIdentity, CarryError> {
         let SpillCarry { store, budget, scheme, seed, previous, keys, pushed, embed } = self;
         let entities = u32::try_from(pushed).map_err(|_| IdentityError::Overflow)?;
         let (lineage, ordinal, parent, mut next_id, mut old, expected) = match previous {
@@ -343,7 +356,7 @@ impl SpillCarry {
         let mut digest = Sha256::new();
         let fixed = map_fixed(scheme, ordinal, next_id, &lineage, entities);
         digest.update(&fixed);
-        map_out.write_all(&fixed)?;
+        map_out.put(&fixed).map_err(CarryError::Map)?;
         let mut map_pages = if embed { Some(Log::create(&store)?) } else { None };
         let mut page = Vec::new();
         let mut in_page = 0u32;
@@ -356,7 +369,7 @@ impl SpillCarry {
             row.extend_from_slice(&kept[..8]);
             row.extend_from_slice(&kept[8..12]);
             digest.update(&row);
-            map_out.write_all(&row)?;
+            map_out.put(&row).map_err(CarryError::Map)?;
             if let Some(log) = &mut map_pages {
                 page.extend_from_slice(&row);
                 in_page += 1;
@@ -370,7 +383,6 @@ impl SpillCarry {
         if let (Some(log), true) = (&mut map_pages, in_page > 0) {
             log.append(&page)?;
         }
-        map_out.flush()?;
         header.id_map = digest.finalize();
         Ok(SpilledIdentity { header, entities: u64::from(entities), pages, map_pages })
     }
