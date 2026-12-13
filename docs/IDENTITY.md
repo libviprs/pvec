@@ -32,14 +32,14 @@ The header is 128 bytes, little-endian, and is held to LIMIT-20 (`max_identity_h
 | 16 | 16 | `lineage`: SHA-256 of the scheme (u16, little-endian) and the seed of the first revision, first 16 bytes |
 | 32 | 32 | `parent`: the artifact digest of the revision this one was compiled from, zero at ordinal 0 |
 | 64 | 32 | `id_map`: SHA-256 of the id map this compile wrote |
-| 96 | 2 | `page_encoding`: 0 rows (the layout of kind 14 above), 1 delta (specified, not written yet, section 7). Any other value is IDENT-09 |
+| 96 | 2 | `page_encoding`: 0 rows (the layout of kind 14 above), 1 delta (the id pages of kind 14, section 2). Any other value is IDENT-09 |
 | 98 | 2 | reserved, written as zero, not read |
 | 100 | 4 | `flags`: bit 0 lookup pages (kind 15) and the index (kind 16) are present, bit 1 successor records are in the index, bit 2 a weak list is in the index. Bits above 2 are not read |
 | 104 | 24 | reserved, written as zero, not read |
 
 The version stays 1: a reader still refuses another version and a length other than 128, but a flag or a use of the reserved bytes added later is not a version change, because a reader that does not know it reads nothing from it. Nothing has been released with capability 30 in the 96 byte layout, so the wider header is the layout of version 1.
 
-In this step the id pages are rows (page encoding 0). Each page is stored deflated when that is smaller and raw when it is not, the same rule the Tier 0 and hot blocks follow, and the reader decodes by the entry's codec. The decoded page is still 12 bytes an entity and IDENT-03 holds it to that.
+With page encoding 1 a kind 14 page holds two columns of `count` values each, the stable ids and then the `changed_at` revisions, in `EntityId` order. Each column is a list of groups. A group is a difference and a run length, both little-endian base 128 varints of at most ten bytes: the difference is taken from the value before it in the column (the first from zero, as a wrapping 64 bit difference) and zigzag mapped to an unsigned number, and the run length (1 or more) says how many values in a row step by that difference. A column of ids that follow one another is one group. The run lengths of a column add up to `count` exactly. The decoded page is the two columns and nothing else, and a page that ends early, runs on, has a varint over ten bytes, a run of nothing or a run past the count, or a revision that does not fit a u32, is IDENT-03. A writer stores a page deflated only when that is smaller and the page expands by no more than 32 times, the ceiling of the browser preset, so a page that folds away almost completely (an artifact whose ids all carry over) is stored as the few bytes it is and every preset can open it. A table that leaves the field at 0 writes the page it always did. With page encoding 0 the id pages are rows. Each page is stored deflated when that is smaller and raw when it is not, the same rule the Tier 0 and hot blocks follow, and the reader decodes by the entry's codec. A rows page decodes to 12 bytes an entity and IDENT-03 holds it to that.
 
 ## 3. The id map
 
@@ -78,12 +78,12 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 |---|---|
 | IDENT-01 | a header that contradicts itself or the file: a parent at ordinal 0, `next_id` below the number of entities, or at ordinal 0 not equal to it |
 | IDENT-02 | an id at or above `next_id`, or held by two entities |
-| IDENT-03 | id pages that disagree with the file: the sum of their counts is not the number of entities, a page whose cell is not its index or is short and not last, a length that is not 12 bytes an entity, pages at ordinal 0, or a first revision whose ids are not its entity ids |
+| IDENT-03 | id pages that disagree with the file: the sum of their counts is not the number of entities, a page whose cell is not its index or is short and not last, a rows page that is not 12 bytes an entity or a delta page that is not two columns of `count` values, pages at ordinal 0, or a first revision whose ids are not its entity ids |
 | IDENT-04 | a `changed_at` above the header's ordinal |
 | IDENT-05 | a successor record whose retired id is live, at or above `next_id` or repeated, whose successor is not held by a live entity, or that is out of order in a table |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
-| IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, a table whose header names page encoding 1 (this reader does not read it), or bytes after the end |
+| IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, or bytes after the end |
 | IDENT-10 | a second kind 13 block, or a kind 13 to 16 entry with a `subtype` or flag set, or a kind 13 or 16 entry with a `cell` |
 | IDENT-10 (index) | a header that sets flag bit 1 with no kind 16 entry |
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
@@ -93,7 +93,7 @@ The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDEN
 
 ## 7. What this step does not do
 
-This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; delta coding of the pages (page encoding 1); the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
 
 ## 8. Kinds 15 and 16, the lookup
 

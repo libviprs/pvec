@@ -357,7 +357,7 @@ impl IdentityTable {
         };
         let packed = |mut block: RawBlock| {
             let deflated = compress(Codec::Deflate, &block.stored);
-            if deflated.len() < block.stored.len() {
+            if deflated.len() < block.stored.len() && deflated.len() * 32 >= block.stored.len() {
                 block.codec = Codec::Deflate.id();
                 block.stored = deflated;
             }
@@ -371,8 +371,16 @@ impl IdentityTable {
                 .zip(self.changed_at.chunks(IDS_PER_PAGE as usize))
                 .enumerate()
             {
-                let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
-                b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
+                let b: Vec<u8> = if self.header.page_encoding == 1 {
+                    let mut b = Vec::new();
+                    put_deltas(ids.iter().map(|i| i.get()), &mut b);
+                    put_deltas(changed.iter().map(|c| u64::from(*c)), &mut b);
+                    b
+                } else {
+                    let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
+                    b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
+                    b
+                };
                 out.push(packed(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
             }
             if self.header.flags & 1 != 0 {
@@ -402,9 +410,6 @@ impl IdentityTable {
         entities: u64,
         pages: &[(u32, u32, &[u8])],
     ) -> Result<IdentityTable, IdentityError> {
-        if header.page_encoding != 0 {
-            return Err(IdentityError::Malformed);
-        }
         if header.ordinal == 0 {
             return if pages.is_empty() {
                 IdentityTable::first(header, u32::try_from(entities).map_err(|_| IdentityError::Pages)?)
@@ -422,19 +427,34 @@ impl IdentityTable {
                 || *count == 0
                 || *count > IDS_PER_PAGE
                 || (!full && !last)
-                || bytes.len() != *count as usize * ROW
+                || (header.page_encoding == 0 && bytes.len() != *count as usize * ROW)
             {
                 return Err(IdentityError::Pages);
             }
             let n = *count as usize;
-            ids.extend(
-                bytes[..n * 8]
-                    .chunks_exact(8)
-                    .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
-            );
-            changed.extend(
-                bytes[n * 8..].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
-            );
+            if header.page_encoding == 1 {
+                let mut at = 0;
+                let page_ids = read_deltas(bytes, &mut at, n).ok_or(IdentityError::Pages)?;
+                let page_changed = read_deltas(bytes, &mut at, n).ok_or(IdentityError::Pages)?;
+                if at != bytes.len() {
+                    return Err(IdentityError::Pages);
+                }
+                ids.extend(page_ids.into_iter().map(StableId::new));
+                for c in page_changed {
+                    changed.push(u32::try_from(c).map_err(|_| IdentityError::Pages)?);
+                }
+            } else {
+                ids.extend(
+                    bytes[..n * 8]
+                        .chunks_exact(8)
+                        .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
+                );
+                changed.extend(
+                    bytes[n * 8..]
+                        .chunks_exact(4)
+                        .map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
+                );
+            }
             total += u64::from(*count);
         }
         if total != entities {
@@ -695,6 +715,74 @@ pub fn carry(
     let map = id_map(&header, entities, &table)?;
     header.id_map = sha256(&map);
     Ok((IdentityTable::new(header, ids, changed)?, map))
+}
+
+fn put_varint(mut v: u64, out: &mut Vec<u8>) {
+    while v >= 0x80 {
+        out.push((v as u8 & 0x7F) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+
+fn read_varint(b: &[u8], at: &mut usize) -> Option<u64> {
+    let mut v = 0u64;
+    let mut shift = 0;
+    loop {
+        let byte = *b.get(*at)?;
+        *at += 1;
+        if shift == 63 && byte > 1 {
+            return None;
+        }
+        v |= u64::from(byte & 0x7F) << shift;
+        if byte & 0x80 == 0 {
+            return Some(v);
+        }
+        shift += 7;
+        if shift > 63 {
+            return None;
+        }
+    }
+}
+
+fn put_deltas(values: impl Iterator<Item = u64>, out: &mut Vec<u8>) {
+    let mut prev = 0u64;
+    let mut run: Option<(i64, u64)> = None;
+    for v in values {
+        let d = v.wrapping_sub(prev) as i64;
+        prev = v;
+        run = match run {
+            Some((rd, n)) if rd == d => Some((rd, n + 1)),
+            Some((rd, n)) => {
+                put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+                put_varint(n, out);
+                Some((d, 1))
+            }
+            None => Some((d, 1)),
+        };
+    }
+    if let Some((rd, n)) = run {
+        put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+        put_varint(n, out);
+    }
+}
+
+fn read_deltas(b: &[u8], at: &mut usize, count: usize) -> Option<Vec<u64>> {
+    let mut out = Vec::with_capacity(count);
+    let mut prev = 0u64;
+    while out.len() < count {
+        let z = read_varint(b, at)?;
+        let run = read_varint(b, at)?;
+        if run == 0 || run > (count - out.len()) as u64 {
+            return None;
+        }
+        let d = ((z >> 1) as i64) ^ -((z & 1) as i64);
+        for _ in 0..run {
+            prev = prev.wrapping_add(d as u64);
+            out.push(prev);
+        }
+    }
+    Some(out)
 }
 
 pub(crate) struct Index {
