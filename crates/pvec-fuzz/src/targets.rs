@@ -1,10 +1,3 @@
-//! The fuzz targets.
-//!
-//! Every target does three things with its input: it never panics, it never allocates in proportion to what
-//! the input claims (the reader accounts for that, and the smoke driver and libFuzzer's RSS limit hold it to
-//! it), and when the input parses it checks what the parser promised, so a parser that accepts something it
-//! should have refused is a crash too.
-
 use crate::layout::Layout;
 use pvec_capabilities::{Reader, Registry, Version};
 use pvec_container::blocks::AlignedBytes;
@@ -245,8 +238,8 @@ pub fn fuzz_advanced_blocks(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// What the reader did with a block whose codec, declared length and stored bytes the input chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// What the reader did with a block whose codec, declared length and stored bytes the input chose.
 pub enum Boundary {
     /// The input is shorter than its frame.
     NotFramed,
@@ -312,7 +305,7 @@ pub fn decompress_boundary(data: &[u8]) -> Boundary {
 /// What a decompress boundary does with the stream: see [`decompress_boundary`]. It asserts the expansion
 /// ratio, so a bomb that is decoded is a crash and not a slow input.
 pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
-    into_slice_ignores_what_the_output_held(data);
+    into_slice_agrees_with_the_allocating_path(data);
     match decompress_boundary(data) {
         Boundary::NotFramed => "short".to_string(),
         Boundary::Refused(rule) => rule,
@@ -329,7 +322,7 @@ pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
     }
 }
 
-fn into_slice_ignores_what_the_output_held(data: &[u8]) {
+fn into_slice_agrees_with_the_allocating_path(data: &[u8]) {
     let Some((head, stored)) = data.split_at_checked(5) else { return };
     let Some(codec) = Codec::from_id(head[0]) else { return };
     let declared = u32::from_le_bytes([head[1], head[2], head[3], head[4]]) as usize;
@@ -339,11 +332,21 @@ fn into_slice_ignores_what_the_output_held(data: &[u8]) {
         return;
     }
     let (mut zeros, mut ones) = (vec![0u8; declared], vec![0xFFu8; declared]);
+    let mut recycled: Vec<u8> = stored.iter().copied().cycle().take(declared).collect();
+    if stored.is_empty() {
+        recycled.fill(0xA5);
+    }
     let a = pvec_container::compress::decompress_into(codec, stored, &mut zeros);
     let b = pvec_container::compress::decompress_into(codec, stored, &mut ones);
+    let c = pvec_container::compress::decompress_into(codec, stored, &mut recycled);
     assert_eq!(a, b, "the verdict depends on what the output held");
+    assert_eq!(a, c, "the verdict depends on a recycled buffer");
+    let allocating = pvec_container::compress::decompress(codec, stored, declared);
+    assert_eq!(a, allocating.as_ref().map(|_| ()).map_err(|e| *e), "into and allocating paths differ");
     if a.is_ok() {
         assert_eq!(zeros, ones, "a decoded block shows what the output held");
+        assert_eq!(zeros, recycled, "a decoded block shows a previous block");
+        assert_eq!(Ok(zeros), allocating, "the decoded bytes differ between the paths");
     }
 }
 
@@ -383,8 +386,6 @@ pub fn fuzz_component_streams(data: &[u8]) -> String {
 }
 
 /// A raster index block (kind 9, `docs/RASTER.md`): the second parser over hostile bytes that ADR 0018 adds.
-/// A block that parses is checked against everything the layout promises, and must encode to the bytes it came
-/// from, so a parser that accepts a block the writer would not write is a crash.
 pub fn fuzz_raster_index(data: &[u8]) -> String {
     let index = match RasterIndex::parse(data, u64::from(Limits::DEFAULT.max_raster_tiles)) {
         Ok(i) => i,
@@ -565,11 +566,6 @@ pub const RASTER_PLAN_FRAME: usize = 116;
 /// A raster placement and a viewport (pvec#220), framed as little endian
 /// `[width u32][height u32][edge selector u8][levels u8][channels u8][slot seed u8][gap u32][max request u32]`
 /// `[max plan decoded bytes u64][pixel_to_source 6 x f64][min x, min y, max x, max y, scale 5 x f64]`.
-///
-/// The plan must never panic or allocate in proportion to what the numbers claim, and when it plans it must
-/// keep what it promised: every tile inside its level, decoded bytes under the limit, every range inside the
-/// bytes of the tiles it fetches (a gap is only ever bridged between two tiles), no range over the request
-/// ceiling unless it is one tile, and no inline or not-stored tile in a range.
 pub fn fuzz_raster_plan(data: &[u8]) -> String {
     use pvec_container::BlockId;
     use pvec_stream::{Aabb, RasterGrid, RasterPlanError, TileSlot, ViewportQuery, plan_raster};

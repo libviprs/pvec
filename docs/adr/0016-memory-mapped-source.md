@@ -1,6 +1,6 @@
 # ADR 0016: The memory-mapped source
 
-Status: Accepted, 2026-10-24. Decides #108 (the follow-up to P4.5, `crates/pvec-mmap`). Builds on the `unsafe`
+Status: Superseded, 2026-12-13, by the removal of `crates/pvec-mmap` (#342); the measurement is the last section. Was accepted 2026-10-24. Decides #108 (the follow-up to P4.5, `crates/pvec-mmap`). Builds on the `unsafe`
 rule in `docs/TOOLCHAIN.md` and the boundary check in `crates/pvec-checks/tests/crate_boundaries.rs`.
 
 ## Context
@@ -62,3 +62,30 @@ x64 and arm64, the map is not worth its `unsafe` block, and this crate is remove
 `memmap2` stops being maintained, or a release changes what `Mmap::map` requires of its caller, the block is
 re-argued before the lock is updated. A second `unsafe` block in this crate, or one in any other crate, needs
 a new ADR and a panel decision, not a number changed in the check.
+
+## Measurement
+
+Taken for #342 with the `mmap` arm of the #334 harness, job `pvec-e27-mmap`, on MERCURY (Apple M1, linux-aarch64,
+kernel 6.8.0-117, rustc 1.99.1), tree at main 89b94b3, one run, 2026-12-13. The same 200-viewport script runs through
+`MmapSource` and through `ReadAtSource` over a `PositionalFile`, each cold (a fresh reader per viewport, which is not a
+dropped page cache) and warm (a reader that has already run the script once). Seconds for the 200 viewports, median
+and p95 of the repeats; the ratio is map over `ReadAtSource`, so below 1 means the map is faster.
+
+| entry | reader | ReadAtSource median / p95 | map median / p95 | ratio of medians |
+|---|---|---|---|---|
+| architectural-1e6 | cold | 7.115 / 7.932 | 7.928 / 8.093 | 1.114 |
+| architectural-1e6 | warm | 0.04780 / 0.05070 | 0.05052 / 0.05496 | 1.057 |
+| spline-heavy-1e6 | cold | 11.104 / 12.444 | 11.296 / 12.005 | 1.017 |
+| spline-heavy-1e6 | warm | 7.808 / 7.973 | 7.918 / 8.095 | 1.014 |
+
+The map is not faster on any of the four rows: the medians are 1.4 to 11.4 percent slower, and the one p95 where the
+map is ahead (spline-heavy-1e6 cold, 3.5 percent) sits beside a slower median. Three rows are inside the 10 percent
+band of the threshold above and the fourth is just past it on the slow side, so nothing here is the "better than 10
+percent" that would pay for the `unsafe` block in `map.rs`. Bytes copied were not measured: both sources return a copy,
+so they are equal by construction. Only arm64 was measured; native x64 was not, and a map that is no faster on arm64 gives
+no reason to keep the block while x64 is open.
+
+Decision: the reversal threshold applies. `crates/pvec-mmap` and `memmap2` are removed, this ADR is superseded, and the
+workspace allows `unsafe` in one file, `aligned.rs`. The hostile corpus and its sweeps run through `ReadAtSource` over a
+`PositionalFile` (`pvec-sources/tests/issue_342_hostile_read_at.rs`), and a caller who wants a map of a file they own
+still passes their own mapped slice to `MemorySource`. The `mmap` feature name of the facade is untouched (it is empty).
