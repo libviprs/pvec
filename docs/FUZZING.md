@@ -222,3 +222,15 @@ Crash reproducers come back to `.fuzz-out/<run>/<host>/<target>/`. Hosted CI is 
 | `fuzz_decompress_boundary` | macbook | native arm64 | 4.0 h (14,400 s) | 212,032,386 | about 15,000 | 433 -> 887 | 444 MB |
 
 Each target also got one `timeout` artifact, in chunk 1 (about 01:33Z), both reported as "timeout after 1143 seconds" at the same moment. The two inputs (22,664 bytes and 53 bytes) replay in 25 ms and 21 ms, so the stall was the host (the Docker VM paused on a busy MacBook) and not the input. Chunk 1 ended early because libFuzzer exits on a timeout, and the next chunk resumed from the corpus, so the seconds are counted per chunk and chunk 1 ran fewer executions than the others. The logs and the artifacts are in the docker volume `pv350-fuzz-out`. The other fifteen targets still owe their four hours, so the freeze row stays open.
+
+## Identity targets, 300 second smoke (issue 405)
+
+Run on mars (native x86_64) at main 2478bdb with `tools/fuzz.sh --host mars --seconds 300 fuzz_identity_blocks fuzz_id_map fuzz_identity_carry`, one target after the other.
+
+| target | executions | libFuzzer exec/s | executions / exec/s (s) | corpus | peak RSS |
+|---|---|---|---|---|---|
+| `fuzz_identity_blocks` | 557,474 | 1,852 | 301 | 23 -> 240 | 413 MB |
+| `fuzz_id_map` | 64,581,678 | 191,637 | 337 | 45 -> 93 | 551 MB |
+| `fuzz_identity_carry` | 1,558,654 | 4,979 | 313 | 29 -> 433 | 561 MB |
+
+No crash, no out-of-memory, no timeout, so there is no reproducer to add to `tests/regressions/`. Each run had a 300 second budget (`-max_total_time=300`); `exec/s` is libFuzzer's own `stat::average_exec_per_sec`, which it averages on its own clock, so executions divided by it comes out a little over 300 and is not a wall time. The identity row of `docs/FREEZE-v1.md` stays NOT FROZEN: it waits on the read side at the facade root and the 1e7 run, and on the last box of issue 405 (the row updated from these runs). The four hour runs of issue 410 cover the other fifteen targets, not these three.
