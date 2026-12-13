@@ -1,14 +1,7 @@
-//! The text of chapter 4 of `docs/CONTAINER.md`, rendered from the constants.
-//!
-//! It lives apart from `writer.rs` because it names the things the writer must never read (a clock,
-//! a path, a host name), and the source scan in `tests/determinism.rs` looks for those names in the
-//! writer. Nothing here is part of an artifact.
-
 use crate::directory::{BLOCK_ALIGN, BlockKind, ENTRY_LEN};
 use crate::header::Header;
 use crate::writer::WRITE_RULES;
 
-/// Chapter 4 of `docs/CONTAINER.md`, rendered from the constants.
 pub(crate) fn render_chapter() -> String {
     let mut s = String::new();
     s.push_str(&format!(
@@ -88,11 +81,13 @@ its descriptor alone (chapter 5), fit in the same 64 bytes.\n\n",
 | 13 | identity_header | reserved, capability-owned by 30 (`docs/IDENTITY.md`): the lineage, the ordinal and `next_id` of the artifact, one block, `cell` 0 | 0 | 1 |\n\
 | 14 | identity_ids | reserved, capability-owned by 30 (`docs/IDENTITY.md`): the stable ids and revisions of last change of up to 32,768 entities, `cell` = the page index | 0 | entities in the page |\n\
 | 15 | identity_lookup | reserved, capability-owned by 30 (`docs/IDENTITY.md` section 8), no writer emits it yet: a page of (stable id, entity) rows in id order, `cell` = the page index | 0 | rows in the page |\n\
-| 16 | identity_index | reserved, capability-owned by 30 (`docs/IDENTITY.md` section 8), no writer emits it yet: the first id of each lookup page, the successor records and the weak list, one block, `cell` 0 | 0 | 1 |\n\n\
+| 16 | identity_index | reserved, capability-owned by 30 (`docs/IDENTITY.md` section 8), no writer emits it yet: the first id of each lookup page, the successor records and the weak list, one block, `cell` 0 | 0 | 1 |\n\
+| 17 | leaf_subblocks | reserved, capability-owned by 31 (ADR 0024): the exact payload of one index leaf as sub-blocks, a table then each sub-block compressed alone, `cell` = the leaf | the hot geometry type | entities in the leaf |\n\n\
 Kinds 9 and 10 are not in `BlockKind::ALL` and not a kind \"the format defines\" for DIR-02: their entries name capability 21, a reader that does not implement it skips them as `UnknownBlockKind` naming 21, and the rest of the kind table is unchanged. The writer puts them after every kind the format defines, so the canonical order (group, cell, kind, subtype) puts every kind 9 block next to the others, by `RasterId`, and then every kind 10 block by `RasterId` and `level * 1024 + chunk`; LAYOUT-04 keys are therefore unique, and ascending by level inside a raster. Both are optional (the must-understand flag is clear), carry the has-bounds flag (the footprint of the raster's visible box in source space for a kind 9 block, the box of the chunk's tiles for a kind 10 block), are stored with codec 0 (a tile is read as a range of its chunk, which a compressed block would not allow) and name capability 21. The layout of both is `docs/RASTER.md` sections 2 and 3; a reader reads the index of a raster the first time that raster is asked for, and a tile is one range inside its chunk, checked against the index's XXH3-64 before it is returned (INTEGRITY-05), whether or not the file has a checksum table. The chunk's own checksum in the table is full validation's.\n\n\
 Kind 11 is not in `BlockKind::ALL` either: its one entry names capability 22 (ADR 0019), a reader that does not implement 22 skips it as `UnknownBlockKind` naming 22 and reports `Effect::Uncalibrated`, and the writer puts it after every other block of a lower kind, kinds 9 and 10 included, because the directory ascends by kind (LAYOUT-04): it is the last block unless the file also has a source revision or an identity (kinds 12 to 16), which follow it, and a re-calibration rewrites it, the blocks after it, the checksum table and the directory. It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-17 before it is fetched. The layout is `docs/CALIBRATION.md`.\n\n\
 Kind 12 is not in `BlockKind::ALL` either: its one entry names capability 29 (issue 346), a reader that does not implement 29 skips it as `UnknownBlockKind` naming 29, and the writer puts it after the calibration (kind 11), because the directory ascends by kind (LAYOUT-04). It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-19 before it is fetched. The layout is `docs/SOURCE_REVISION.md`.\n\n\
-Kinds 13 to 16 are not in `BlockKind::ALL` either: their entries name capability 30 (issues 347 and 400), a reader that does not implement 30 skips all of them as `UnknownBlockKind` naming 30, and the writer puts them after the source revision, as the last blocks. All are optional and carry no bounds. The header is stored with codec 0, and an id page is stored with codec 2 (deflate) when that is smaller and codec 0 when it is not. Kinds 15 and 16 are reserved and specified in `docs/IDENTITY.md` section 8, and no writer emits them yet. The header is held to LIMIT-20 before it is fetched, is read the first time identity is asked for and never at open, and is written for every artifact that has identity; the pages are written from the second revision of a lineage on, one for each 32,768 entities, and are in no read plan. The layout is `docs/IDENTITY.md`.\n",
+Kinds 13 to 16 are not in `BlockKind::ALL` either: their entries name capability 30 (issues 347 and 400), a reader that does not implement 30 skips all of them as `UnknownBlockKind` naming 30, and the writer puts them after the source revision, as the last blocks. All are optional and carry no bounds. The header is stored with codec 0, and an id page is stored with codec 2 (deflate) when that is smaller and codec 0 when it is not. Kinds 15 and 16 are reserved and specified in `docs/IDENTITY.md` section 8, and no writer emits them yet. The header is held to LIMIT-20 before it is fetched, is read the first time identity is asked for and never at open, and is written for every artifact that has identity; the pages are written from the second revision of a lineage on, one for each 32,768 entities, and are in no read plan. The layout is `docs/IDENTITY.md`.\n\n\
+Kind 17 is not in `BlockKind::ALL` either: its entries name capability 31 (issue 430, ADR 0024), which is required, so a reader that does not implement 31 refuses the file with NEGOTIATE-01 before it reads a block. A file has one block of kind 17 for each leaf and hot geometry type, written only when the writer is asked to (`ContainerWriter::leaf_subblock_bytes`, off by default), in place of the hot block, after every block of a lower kind. The block is stored with codec 0 and holds a table (an 8 byte header with the sub-block count, the codec id of the sub-blocks and three zero bytes, then 56 bytes for each sub-block: offset, stored length, decoded length and entity count as u32, the bounds as four f64, and the xxh3 checksum of the stored bytes) and then the sub-blocks, each a hot block compressed alone, in the order of the table, which is the Hilbert order of the entities. A reader fetches the table (one range of at most 4 KiB for 72 sub-blocks or fewer), then only the sub-blocks whose bounds touch the viewport. Every count, offset and length is checked before it sizes an allocation or a read, and a sub-block is held to LIMIT-01, LIMIT-02 and LIMIT-03 as a block is. The rules are `SUBBLK-01` to `SUBBLK-09` in section 4.7.\n",
     );
     s.push_str(&format!(
         "\nFlag bit 0 is must-understand: a reader that does not know the kind refuses the file (ADR 0008). \
@@ -182,7 +177,11 @@ is seen, including to the ones no block checksum covers. A reader verifies it on
 at most 1 MiB, not at every open. The refusals:\n\n\
 | rule | meaning |\n|---|---|\n",
     );
-    for (r, m) in crate::compress::CODEC_RULES.iter().chain(crate::integrity::INTEGRITY_RULES) {
+    for (r, m) in crate::compress::CODEC_RULES
+        .iter()
+        .chain(crate::integrity::INTEGRITY_RULES)
+        .chain(crate::subblocks::SUBBLOCK_RULES)
+    {
         s.push_str(&format!("| {r} | {m} |\n"));
     }
     s.push_str(

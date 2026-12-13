@@ -6,7 +6,7 @@ A reader that meets a capability it has never heard of has a few honest options,
 
 There are two kinds of version and they answer different questions.
 
-* The **format version** (`FORMAT_VERSION`, 1.5.0 today) is the version of the container and the registry together. A reader has one. A major bump is the only place a breaking change is allowed.
+* The **format version** (`FORMAT_VERSION`, 1.6.0 today) is the version of the container and the registry together. A reader has one. A major bump is the only place a breaking change is allowed.
 * The **capability version** is the semantic version of one capability (`docs/CAPABILITIES.md`, column version). A file declares, in its manifest, every capability it uses with the version it was written at. Within a major version a minor only adds, and what it adds is ignorable by the growth rules of `docs/CONTAINER.md` section 1.7. A patch changes no byte a reader sees.
 
 The **minimum reader support** field is the manifest's `min_reader` (P3.4): the lowest format version that may open the file at all. Each registry entry also carries a `min_reader`, the lowest reader that understands that capability. Both are checked before anything else, and a reader below either refuses the file.

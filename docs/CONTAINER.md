@@ -372,6 +372,7 @@ The block kinds:
 | 14 | identity_ids | reserved, capability-owned by 30 (`docs/IDENTITY.md`): the stable ids and revisions of last change of up to 32,768 entities, `cell` = the page index | 0 | entities in the page |
 | 15 | identity_lookup | reserved, capability-owned by 30 (`docs/IDENTITY.md` section 8), no writer emits it yet: a page of (stable id, entity) rows in id order, `cell` = the page index | 0 | rows in the page |
 | 16 | identity_index | reserved, capability-owned by 30 (`docs/IDENTITY.md` section 8), no writer emits it yet: the first id of each lookup page, the successor records and the weak list, one block, `cell` 0 | 0 | 1 |
+| 17 | leaf_subblocks | reserved, capability-owned by 31 (ADR 0024): the exact payload of one index leaf as sub-blocks, a table then each sub-block compressed alone, `cell` = the leaf | the hot geometry type | entities in the leaf |
 
 Kinds 9 and 10 are not in `BlockKind::ALL` and not a kind "the format defines" for DIR-02: their entries name capability 21, a reader that does not implement it skips them as `UnknownBlockKind` naming 21, and the rest of the kind table is unchanged. The writer puts them after every kind the format defines, so the canonical order (group, cell, kind, subtype) puts every kind 9 block next to the others, by `RasterId`, and then every kind 10 block by `RasterId` and `level * 1024 + chunk`; LAYOUT-04 keys are therefore unique, and ascending by level inside a raster. Both are optional (the must-understand flag is clear), carry the has-bounds flag (the footprint of the raster's visible box in source space for a kind 9 block, the box of the chunk's tiles for a kind 10 block), are stored with codec 0 (a tile is read as a range of its chunk, which a compressed block would not allow) and name capability 21. The layout of both is `docs/RASTER.md` sections 2 and 3; a reader reads the index of a raster the first time that raster is asked for, and a tile is one range inside its chunk, checked against the index's XXH3-64 before it is returned (INTEGRITY-05), whether or not the file has a checksum table. The chunk's own checksum in the table is full validation's.
 
@@ -380,6 +381,8 @@ Kind 11 is not in `BlockKind::ALL` either: its one entry names capability 22 (AD
 Kind 12 is not in `BlockKind::ALL` either: its one entry names capability 29 (issue 346), a reader that does not implement 29 skips it as `UnknownBlockKind` naming 29, and the writer puts it after the calibration (kind 11), because the directory ascends by kind (LAYOUT-04). It is optional, carries no bounds, is stored with codec 0 and is held to LIMIT-19 before it is fetched. The layout is `docs/SOURCE_REVISION.md`.
 
 Kinds 13 to 16 are not in `BlockKind::ALL` either: their entries name capability 30 (issues 347 and 400), a reader that does not implement 30 skips all of them as `UnknownBlockKind` naming 30, and the writer puts them after the source revision, as the last blocks. All are optional and carry no bounds. The header is stored with codec 0, and an id page is stored with codec 2 (deflate) when that is smaller and codec 0 when it is not. Kinds 15 and 16 are reserved and specified in `docs/IDENTITY.md` section 8, and no writer emits them yet. The header is held to LIMIT-20 before it is fetched, is read the first time identity is asked for and never at open, and is written for every artifact that has identity; the pages are written from the second revision of a lineage on, one for each 32,768 entities, and are in no read plan. The layout is `docs/IDENTITY.md`.
+
+Kind 17 is not in `BlockKind::ALL` either: its entries name capability 31 (issue 430, ADR 0024), which is required, so a reader that does not implement 31 refuses the file with NEGOTIATE-01 before it reads a block. A file has one block of kind 17 for each leaf and hot geometry type, written only when the writer is asked to (`ContainerWriter::leaf_subblock_bytes`, off by default), in place of the hot block, after every block of a lower kind. The block is stored with codec 0 and holds a table (an 8 byte header with the sub-block count, the codec id of the sub-blocks and three zero bytes, then 56 bytes for each sub-block: offset, stored length, decoded length and entity count as u32, the bounds as four f64, and the xxh3 checksum of the stored bytes) and then the sub-blocks, each a hot block compressed alone, in the order of the table, which is the Hilbert order of the entities. A reader fetches the table (one range of at most 4 KiB for 72 sub-blocks or fewer), then only the sub-blocks whose bounds touch the viewport. Every count, offset and length is checked before it sizes an allocation or a read, and a sub-block is held to LIMIT-01, LIMIT-02 and LIMIT-03 as a block is. The rules are `SUBBLK-01` to `SUBBLK-09` in section 4.7.
 
 Flag bit 0 is must-understand: a reader that does not know the kind refuses the file (ADR 0008). Geometry blocks carry it; the component stream set, the spatial directory, the reference arrays, the straddler lists and the Tier 0 blocks do not, so a reader that does not know them skips them. Flag bit 1 says the bounds are meaningful: a hot block and the record block carry the union of the bounds the caller gave their entities, the spatial directory carries the box of its root, the straddler lists carry the union of the boxes they list, a Tier 0 block carries the bounds of its leaf, an arena or a component set carries none and its four bounds are zero. The codec ids are in section 4.7; a codec id the reader does not know refuses a must-understand block and skips an optional one. The capability id is 0 for every kind this chapter defines and, for a block of a kind the reader does not know, names the capability the block belongs to (chapter 5). A reader checks every entry before using it:
 
@@ -444,6 +447,7 @@ Each refusal is a typed `WriteError` with a rule identifier.
 | WRT-18 | the calibration is one a reader would refuse (the error carries its CAL rule, `docs/CALIBRATION.md`) |
 | WRT-19 | the source revision record is one a reader would refuse (the error carries its SRC rule, `docs/SOURCE_REVISION.md`) |
 | WRT-20 | the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`) |
+| WRT-22 | the sub-blocked leaves are ones a reader would refuse, or a leaf has more sub-blocks than the table allows (the error carries its SUBBLK rule, `docs/CONTAINER.md`) |
 | WRT-21 | identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`) |
 
 ### 4.6 Review checklist
@@ -483,6 +487,15 @@ Two levels of integrity, from ADR 0006. The block checksum table is one XXH3-64 
 | INTEGRITY-03 | the XXH3-64 of a block's stored bytes is not the sum in the table |
 | INTEGRITY-04 | the reader was configured to require integrity and the file has no checksum table or no digest |
 | INTEGRITY-05 | the XXH3-64 of a raster tile's stored bytes is not the checksum in its index entry (checked on every tile read, whether or not the file has a checksum table) |
+| SUBBLK-01 | a block of kind 17 shorter than its 8 byte header, or than the table its count declares |
+| SUBBLK-02 | a sub-block count of zero or above 65,536 |
+| SUBBLK-03 | a reserved header byte that is not zero, or a sub-block codec id the reader does not know |
+| SUBBLK-04 | a sub-block that is empty, starts inside the table or before the end of the one before it, or ends past the block |
+| SUBBLK-05 | sub-block bounds that are not finite and ordered, or a sub-block with no entities |
+| SUBBLK-06 | a sub-block stored as it is (codec 0) whose stored and decoded lengths differ |
+| SUBBLK-07 | a sub-block that does not decompress to its declared length |
+| SUBBLK-08 | a sub-block whose stored bytes do not match the checksum of its entry |
+| SUBBLK-09 | a table that disagrees with the directory entry of its block (the count, the kind, the capability, the codec) or with the hot block it describes (the entity count, the geometry type) |
 
 The measurement behind the codec ids is `docs/spikes/04-6-compression.md`; the writer's default policy is the one `docs/bench/TUNING.md` records (P8.6).
 
@@ -523,7 +536,7 @@ Refusals are `Refusal` values and carry a rule:
 | NEGOTIATE-03 | the file needs a newer reader than this one (its minimum reader, or a required capability's) |
 | NEGOTIATE-04 | a capability whose class is never required (a component, the raster or the calibration capability) or an optional extension is declared required, which the registry does not allow |
 | NEGOTIATE-05 | a block names a capability id the manifest does not declare |
-| NEGOTIATE-06 | a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 16 belong to capability 30) names another capability, or none |
+| NEGOTIATE-06 | a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 16 belong to capability 30, kind 17 belongs to capability 31) names another capability, or none |
 
 ### 5.3 The skip contract
 

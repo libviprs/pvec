@@ -5,8 +5,8 @@ use crate::blocks::arena::{ArenaError, PayloadKind};
 use crate::blocks::hot::{HotBlockBuilder, HotError, HotKind};
 use crate::blocks::raster::{self, IndexError, TileIn};
 use crate::blocks::sniff::{TileRefusal, sniff_tile};
-use crate::compress::CodecPolicy;
 use crate::compress::pack;
+use crate::compress::{Codec, CodecPolicy};
 use crate::directory::{
     BLOCK_ALIGN, BlockEntry, BlockKind, ENTRY_LEN, FLAG_HAS_BOUNDS, FLAG_MUST_UNDERSTAND,
 };
@@ -17,6 +17,7 @@ use crate::integrity::{Integrity, artifact_digest, block_checksum};
 use crate::limits::Limits;
 use crate::manifest::{Bounds, ByteRange, DirectoryPointer, LengthUnit, Manifest, Metadata};
 use crate::spec::{cap, dir};
+use crate::subblocks::{self, LEAF_SUBBLOCKS_CAPABILITY, LEAF_SUBBLOCKS_KIND, SubBlockPart};
 use core::cmp::Ordering;
 use core::fmt;
 use pvec_capabilities::{CapabilityId, Declared, Registry, Requirement, Version};
@@ -73,8 +74,6 @@ pub struct WriterConfig {
 }
 
 /// How an artifact is compressed and sealed. The default is the one P8.6 settled on (`CodecPolicy::default`:
-/// deflate for hot blocks, LZ4 for the advanced records and arenas, deflate for Tier 0 whatever the policy)
-/// and writes both the block checksum table and the artifact digest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct WriterOptions {
     /// What is recorded for integrity.
@@ -84,7 +83,6 @@ pub struct WriterOptions {
 }
 
 /// A block ready to be placed by [`assemble`]: the descriptor fields that are the caller's, and the bytes
-/// as they are stored. The offset and the stored length are the assembler's to decide.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawBlock {
     /// The kind id.
@@ -110,12 +108,6 @@ pub struct RawBlock {
 }
 
 /// Lays out an artifact from a manifest and blocks that are already encoded: header, manifest, the blocks
-/// each on a multiple of 8, the checksum table when `integrity` asks for one, and the directory last, with
-/// zero padding between and nothing else. The manifest's directory pointer, its checksum table pointer
-/// and its digest are set here, whatever the manifest it was given held. This is what the writer itself
-/// uses, and it is how a tool that must carry a block it does not understand byte for byte (or a test that
-/// needs a file no writer would make) builds one: it checks the lengths fit and nothing else about the
-/// blocks.
 pub fn assemble(
     manifest: Manifest,
     blocks: &[RawBlock],
@@ -345,6 +337,11 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
+    /// The sub-blocked leaves are ones a reader would refuse: `rule` is the `SUBBLK-NN` rule.
+    LeafSubBlocks {
+        /// The rule.
+        rule: &'static str,
+    },
     /// The identity table is one a reader would refuse (`docs/IDENTITY.md`): `rule` is its `IDENT-NN` rule.
     Identity {
         /// The rule.
@@ -386,6 +383,7 @@ impl WriteError {
             WriteError::SourceRevision { .. } => "WRT-19",
             WriteError::Identity { .. } => "WRT-20",
             WriteError::IdentityBudget { .. } => "WRT-21",
+            WriteError::LeafSubBlocks { .. } => "WRT-22",
         }
     }
 }
@@ -431,6 +429,10 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`)",
     ),
     (
+        "WRT-22",
+        "the sub-blocked leaves are ones a reader would refuse, or a leaf has more sub-blocks than the table allows (the error carries its SUBBLK rule, `docs/CONTAINER.md`)",
+    ),
+    (
         "WRT-21",
         "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`)",
     ),
@@ -471,6 +473,9 @@ impl fmt::Display for WriteError {
             WriteError::Calibration { rule: cal } => write!(f, "{rule}: the calibration is refused ({cal})"),
             WriteError::SourceRevision { rule: src } => {
                 write!(f, "{rule}: the source revision is refused ({src})")
+            }
+            WriteError::LeafSubBlocks { rule: sub } => {
+                write!(f, "{rule}: the sub-blocked leaves are refused ({sub})")
             }
             WriteError::Identity { rule: ident } => {
                 write!(f, "{rule}: the identity table is refused ({ident})")
@@ -566,17 +571,12 @@ pub(crate) struct AdvancedItem {
 }
 
 /// The default size of one chunk of the advanced curves, in bytes of records and arena data
-/// (`docs/STREAMING.md` section 2.8). It was 64 KiB until P8.6, and is 256 KiB since (`docs/bench/TUNING.md`): a
-/// viewport reads only the chunks it touches (`ReadPlan::advanced_chunks`), so a smaller chunk moves fewer bytes,
-/// and below 256 KiB the file and its block directory grow faster than the bytes shrink.
 pub const ADVANCED_CHUNK_BYTES: u32 = 256 * 1024;
 
 /// The most bytes of tiles one kind 10 block holds by default: the block ceiling of the browser preset, so a file
-/// opens under both presets. A level that would pass it is split into chunks.
 pub const RASTER_CHUNK_BYTES: u32 = 1 << 26;
 
 /// The bytes of the coarsest raster levels the index blocks hold inline by default, over every raster of the
-/// artifact: the Tier 0 share of the rasters (ADR 0018 proposes 256 KiB, and issue 220 measures it).
 pub const RASTER_INLINE_BYTES: u64 = 256 * 1024;
 
 #[derive(Debug)]
@@ -591,9 +591,6 @@ pub(crate) struct Planned {
 }
 
 /// The writer.
-///
-/// Push entities and streams in any order, then [`ContainerWriter::finish`]. The order of the pushes
-/// is never visible in the output.
 #[derive(Debug)]
 pub struct ContainerWriter {
     config: WriterConfig,
@@ -616,10 +613,10 @@ pub struct ContainerWriter {
     calibration: Option<RawBlock>,
     source_revision: Option<RawBlock>,
     identity: Option<IdentityTable>,
+    leaf_subblock_bytes: Option<u32>,
 }
 
 /// A stored number the caller did not hand over: the writer derived it, within `bound` of the exact
-/// value (radians), with the deterministic arctangent of `pvec_numeric::detmath`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Derived {
     /// The entity the number belongs to.
@@ -729,13 +726,15 @@ impl ContainerWriter {
             calibration: None,
             source_revision: None,
             identity: None,
+            leaf_subblock_bytes: None,
         }
     }
 
-    /// Switches one sort off, so a test can show that the determinism suite notices.
-    ///
-    /// With a sort off the writer falls back to the order of arrival for that key, which is exactly
-    /// the bug the key exists to prevent. Nothing but the mutation tests calls it.
+    /// Writes the exact payload of each index leaf as sub-blocks of about `bytes` decoded, each compressed alone with its own bounds,
+    pub fn leaf_subblock_bytes(&mut self, bytes: u32) {
+        self.leaf_subblock_bytes = Some(bytes.max(1));
+    }
+
     #[doc(hidden)]
     pub fn skip_sort(&mut self, key: SortKey) {
         if !self.skipped.contains(&key) {
@@ -777,7 +776,6 @@ impl ContainerWriter {
     }
 
     /// Adds a circle or circular arc: the centre, the radius, and the start angle and signed sweep in
-    /// radians.
     pub fn push_circle_arc(
         &mut self,
         meta: EntityMeta,
@@ -789,7 +787,6 @@ impl ContainerWriter {
     }
 
     /// Adds an ellipse or elliptical arc: the centre, the two semi-axes, and the rotation, start angle
-    /// and signed sweep in radians.
     pub fn push_ellipse_arc(
         &mut self,
         meta: EntityMeta,
@@ -811,8 +808,6 @@ impl ContainerWriter {
     }
 
     /// Sets the size, in bytes of record and arena data, at which the advanced curves are cut into
-    /// chunks (default [`ADVANCED_CHUNK_BYTES`]). A composite and every curve it names always share a
-    /// chunk, so one component bigger than this is still one chunk.
     pub fn advanced_chunk_bytes(&mut self, bytes: u32) {
         self.advanced_chunk = bytes;
     }
@@ -834,7 +829,6 @@ impl ContainerWriter {
     }
 
     /// Adds a composite curve naming other advanced curves by id, with optional `(t1, t2)` trims.
-    /// Its cell must be 0.
     pub fn push_composite(
         &mut self,
         meta: EntityMeta,
@@ -851,19 +845,6 @@ impl ContainerWriter {
     }
 
     /// Adds a curve of the semantic model (P3.1).
-    ///
-    /// Polylines, B-splines, rational B-splines and Bezier curves are stored as they are; a trimmed
-    /// line is the segment between its end points; a circle, an ellipse or an arc of either is stored
-    /// whatever its frame. A rotated frame is stored with the angle of its x axis by
-    /// `pvec_numeric::detmath::atan2` (within one ulp, the same on every machine) and listed by
-    /// [`ContainerWriter::derived`]. What cannot be stored exactly and the same on every machine is
-    /// refused, never approximated: an unbounded line, a composite (its segments need ids, so push
-    /// them with [`ContainerWriter::push_composite`]) and a trimmed spline.
-    ///
-    /// The bounds are computed here from basic arithmetic only and are conservative: the box of the
-    /// vertices, the control points, the end points, or, for a circle, an ellipse or any arc of
-    /// either, the whole circle's or ellipse's box. The model's own bounds are not used because for an
-    /// arc they go through `sin_cos` and `atan2`, which would put a libm result into the artifact.
     pub fn push_curve(
         &mut self,
         id: EntityId,
@@ -878,16 +859,11 @@ impl ContainerWriter {
     }
 
     /// What the writer derived instead of being handed it: the rotation of each rotated frame, in the
-    /// order the curves were pushed. A frame along x derives nothing.
     pub fn derived(&self) -> &[Derived] {
         &self.derived
     }
 
     /// The box this writer derived for each hot entity pushed so far (a segment, a polyline, a circle or
-    /// an ellipse, or an arc of either), in push order. The advanced curves are not here. A spatial
-    /// directory built over these boxes holds every hot block's bounds, which the directory requires
-    /// (`SPD-10`), where a box computed from the curve model would not: the model's bounds for an arc
-    /// are tighter than the conservative ones this writer stores.
     pub fn hot_boxes(&self) -> Vec<(EntityId, Bounds)> {
         self.hot.iter().map(|h| (h.meta.id, h.meta.bounds)).collect()
     }
@@ -900,11 +876,6 @@ impl ContainerWriter {
     }
 
     /// Sets the spatial directory block (`pvec-stream`'s `build_directory` makes it): `nodes` is its node
-    /// count, which becomes the entry's count, `bounds` is the box of the whole tree and `bytes` is the
-    /// block. A second call replaces the first. The block is optional (a reader that does not know it
-    /// skips it) and is stored as it is, whatever codec the policy names. The writer does not parse it:
-    /// that the cells the hot blocks name are the cells the directory has is checked by
-    /// `SpatialDirectory::open`.
     pub fn set_spatial_directory(
         &mut self,
         nodes: u32,
@@ -919,11 +890,6 @@ impl ContainerWriter {
     }
 
     /// Sets the reference block (`pvec-stream`'s `CellRefs::encode` makes it): `cells` is the number of
-    /// cells that have references, which becomes the entry's count, and `bytes` is the block. A second
-    /// call replaces the first. The block is optional, is stored as it is and is not a must-understand
-    /// block, so a reader that does not know it skips it; it sorts after every other kind, so adding it
-    /// moves no block id and the references it holds stay valid. The writer does not parse it: that the
-    /// count is the cell count of the bytes is checked when `pvec-stream` reads it.
     pub fn set_cell_refs(&mut self, cells: u32, bytes: Vec<u8>) -> Result<(), WriteError> {
         u32::try_from(bytes.len()).map_err(|_| WriteError::TooLarge)?;
         let seq = self.next_seq();
@@ -932,11 +898,6 @@ impl ContainerWriter {
     }
 
     /// Sets the straddler lists block (`pvec-stream`'s `build_straddlers` makes it): `entries` is the
-    /// number of listed entities, which becomes the entry's count, `bounds` is the box of all of them and
-    /// `bytes` is the block. A second call replaces the first. Like the spatial directory it is optional
-    /// (a reader that does not know it skips it) and stored as it is. The payloads it points at are hot
-    /// blocks the caller pushed in cells at or above [`crate::directory::STRADDLER_CELL_FIRST`]; the
-    /// writer does not parse the block, and `StraddlerIndex::open` checks the references.
     pub fn set_straddler_lists(
         &mut self,
         entries: u32,
@@ -951,10 +912,6 @@ impl ContainerWriter {
     }
 
     /// Adds the Tier 0 block of one index leaf (`pvec-stream`'s `tier0_blocks` makes them): `cell` is the
-    /// leaf id, `count` the entities it covers, `bounds` the leaf's box and `bytes` the block. Optional
-    /// like the spatial directory, and the writer does not parse it; `Tier0Leaves` checks the block against
-    /// the directory when a reader opens it. Cell 0, the straddler payload cells and a second block for one
-    /// cell are refused (`WRT-14`).
     pub fn push_tier0_leaf(
         &mut self,
         cell: u32,
@@ -976,59 +933,39 @@ impl ContainerWriter {
     }
 
     /// Sets the bytes at which a level of raster tiles is cut into chunks (default [`RASTER_CHUNK_BYTES`]). A
-    /// tile is never split, so one longer than this is refused when the file is finished.
     pub fn raster_chunk_bytes(&mut self, bytes: u32) {
         self.raster_chunk = bytes;
     }
 
     /// Sets how many bytes of the coarsest levels the index blocks hold inline, over every raster (default
-    /// [`RASTER_INLINE_BYTES`]). The levels are taken coarsest first, across the rasters, each raster's in order,
-    /// while they fit; a level that does not fit stops that raster. Nothing about the order they were pushed in
-    /// is used.
     pub fn raster_inline_bytes(&mut self, bytes: u64) {
         self.raster_inline = bytes;
     }
 
-    /// Switches the check of tile headers off, so that a test can write the hostile tile a reader must refuse.
-    ///
-    /// The writer refuses what the reader would, which is why a corpus of hostile tiles cannot be written
-    /// without this. Nothing but the hostile corpus calls it.
     #[doc(hidden)]
     pub fn skip_tile_checks(&mut self) {
         self.sniff_tiles = false;
     }
 
     /// Adds encoded tiles of raster `raster`, whose placement is in the raster stream pushed with
-    /// [`ContainerWriter::push_stream`] (capability 21). Each tile carries its level, column and row and the
-    /// bytes of its PNG, JPEG or WebP, which are stored as they are; a tile with no bytes is a tile that is not
-    /// stored. The tiles of one raster can come in any number of calls and in any order, and the file does not
-    /// depend on either. What the writer cannot store is refused by [`ContainerWriter::finish`]: tiles for a
-    /// raster the stream does not place, a tile outside its level or given twice, a tile longer than a chunk.
     pub fn push_raster_tiles(&mut self, raster: RasterId, tiles: Vec<TileIn>) -> Result<(), WriteError> {
         self.rasters.entry(raster.index()).or_default().extend(tiles);
         Ok(())
     }
 
     /// Sets the calibration of the artifact (ADR 0019), replacing one set before: one kind 11 block, written
-    /// after the rasters and before the source revision, naming capability 22, which the manifest declares. A calibration a reader would
-    /// refuse is refused here as `WRT-18` with its `CAL-NN` rule.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError> {
         self.calibration = Some(calibration_block(calibration)?);
         Ok(())
     }
 
     /// Sets the source revision of the artifact (issue 346), replacing one set before: one kind 12 block, written
-    /// after the calibration and before the identity, naming capability 29, which the manifest declares. A record a
-    /// reader would refuse is refused here as `WRT-19` with its `SRC-NN` rule.
     pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError> {
         self.source_revision = Some(source_revision_block(revision)?);
         Ok(())
     }
 
     /// Sets the identity of the artifact (issue 347), replacing one set before: the kind 13 header and, from the second
-    /// revision of the lineage, one kind 14 page for each 32,768 entities, naming capability 30, which the manifest
-    /// declares. They are written last, after the source revision. A table that does not hold one
-    /// id for each entity is refused at `finish` as `WRT-20` with its `IDENT-NN` rule.
     pub fn identity(&mut self, table: IdentityTable) -> Result<(), WriteError> {
         self.identity = Some(table);
         Ok(())
@@ -1042,7 +979,8 @@ impl ContainerWriter {
                 .map(|(_, s)| s.capability)
                 .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
                 .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY))
-                .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY)),
+                .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY))
+                .chain(self.leaf_subblock_bytes.is_some().then_some(LEAF_SUBBLOCKS_CAPABILITY)),
             self.sorts(SortKey::CapabilityId),
             registry,
         )
@@ -1069,6 +1007,63 @@ impl ContainerWriter {
             let mut planned = hot_block(kind, cell, items, self.sorts(SortKey::EntityId))?;
             planned.first_seen = first_seen;
             out.push(planned);
+        }
+        Ok(out)
+    }
+
+    fn subblocked_leaves(&self, target: u32, codec: Codec) -> Result<Vec<RawBlock>, WriteError> {
+        let sorted = self.sorts(SortKey::EntityId);
+        let mut groups: BTreeMap<(u32, u16), (HotKind, Vec<&HotItem>)> = BTreeMap::new();
+        for item in &self.hot {
+            let kind = item.shape.kind();
+            groups.entry((item.meta.cell, kind.id())).or_insert_with(|| (kind, Vec::new())).1.push(item);
+        }
+        let mut out = Vec::with_capacity(groups.len());
+        for ((cell, subtype), (kind, mut items)) in groups {
+            if sorted {
+                items.sort_by_key(|i| i.meta.id);
+            }
+            let mut runs: Vec<Vec<&HotItem>> = vec![Vec::new()];
+            let mut bytes = 0u64;
+            for item in items {
+                let size = match &item.shape {
+                    HotShape::Polyline(points) => 16 + 16 * points.len() as u64,
+                    _ => 12 + 8 * kind.f64_columns().len() as u64,
+                };
+                if bytes > 0 && bytes + size > u64::from(target) {
+                    runs.push(Vec::new());
+                    bytes = 0;
+                }
+                bytes += size;
+                if let Some(r) = runs.last_mut() {
+                    r.push(item);
+                }
+            }
+            let mut parts = Vec::with_capacity(runs.len());
+            let mut union_bounds: Option<Bounds> = None;
+            let mut total = 0u32;
+            for run in runs {
+                let planned = hot_block(kind, cell, run, sorted)?;
+                let bounds = planned.bounds.ok_or(WriteError::Empty)?;
+                union_bounds = Some(union_bounds.map_or(bounds, |u| union(u, bounds)));
+                total = total.checked_add(planned.count).ok_or(WriteError::TooLarge)?;
+                parts.push(SubBlockPart { count: planned.count, bounds, decoded: planned.bytes });
+            }
+            let stored =
+                subblocks::encode(codec, &parts).map_err(|e| WriteError::LeafSubBlocks { rule: e.rule() })?;
+            let length = u32::try_from(stored.len()).map_err(|_| WriteError::TooLarge)?;
+            out.push(RawBlock {
+                kind: LEAF_SUBBLOCKS_KIND,
+                subtype,
+                cell,
+                count: total,
+                bounds: union_bounds,
+                flags: FLAG_HAS_BOUNDS,
+                codec: Codec::None.id(),
+                capability: LEAF_SUBBLOCKS_CAPABILITY.get() as u16,
+                uncompressed_length: length,
+                stored,
+            });
         }
         Ok(out)
     }
@@ -1148,9 +1143,6 @@ impl ContainerWriter {
     }
 
     /// The artifact.
-    ///
-    /// Header, manifest, the blocks in canonical order each on a multiple of 8 bytes, then the block
-    /// directory, and nothing else. Every padding byte is zero.
     pub fn finish(mut self) -> Result<Vec<u8>, WriteError> {
         if self.hot.is_empty() && self.advanced.is_empty() {
             return Err(WriteError::Empty);
@@ -1177,7 +1169,7 @@ impl ContainerWriter {
                 .ok_or(WriteError::Empty)?,
         };
 
-        let mut blocks = self.hot_blocks()?;
+        let mut blocks = if self.leaf_subblock_bytes.is_some() { Vec::new() } else { self.hot_blocks()? };
         blocks.extend(self.advanced_blocks()?);
         blocks.extend(self.stream_block()?);
         if let Some(s) = &self.spatial {
@@ -1246,6 +1238,9 @@ impl ContainerWriter {
                 return Err(WriteError::Identity { rule: IdentityError::Pages.rule() });
             }
             raw.extend(t.blocks());
+        }
+        if let Some(target) = self.leaf_subblock_bytes {
+            raw.extend(self.subblocked_leaves(target, policy.hot)?);
         }
         let manifest = Manifest {
             unit: self.config.unit,
@@ -1616,9 +1611,6 @@ pub(crate) fn declare(
 }
 
 /// The kind 11 block of a calibration (ADR 0019): cell 0, subtype 0, the records present as its count, no flag,
-/// no bounds, codec 0 and capability 22, stored as `encode_calibration` gives it. What a reader would refuse is
-/// `WRT-18` with the `CAL-NN` rule. The writers and `recalibrate` all build the block here, so a calibration has one
-/// byte form whichever path wrote it.
 pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteError> {
     let stored = encode_calibration(calibration).map_err(|e| WriteError::Calibration { rule: e.rule() })?;
     Ok(RawBlock {
@@ -1636,8 +1628,6 @@ pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteErr
 }
 
 /// The kind 12 block of a source revision (issue 346): cell 0, subtype 0, one record, no flag, no bounds, codec 0 and
-/// capability 29, stored as `encode_source_revision` gives it. What a reader would refuse is `WRT-19` with the `SRC-NN`
-/// rule. Both writers build the block here, so a record has one byte form whichever path wrote it.
 pub fn source_revision_block(revision: &SourceRevision) -> Result<RawBlock, WriteError> {
     let stored =
         encode_source_revision(revision).map_err(|e| WriteError::SourceRevision { rule: e.rule() })?;
@@ -1688,21 +1678,11 @@ impl fmt::Display for RecalibrateError {
 impl std::error::Error for RecalibrateError {}
 
 /// The artifact `bytes` with its calibration set to `calibration`, or removed for `None` (ADR 0019).
-///
-/// A canonical rewrite through [`assemble`]: every block but the old kind 11 one is copied as it is stored, its
-/// descriptor and bytes untouched, blocks of capabilities this build does not know included; the new calibration
-/// block goes where kind 11 sorts, after the rasters and before any kind 12 to 14 block; the manifest gains or
-/// loses capability 22 and nothing else. So the result is byte for byte what a one-shot write of the same content gives, a replace moves no other block, and an add or a remove moves every
-/// block by the manifest's 16 byte capability entry. The checksum table and the digest are recomputed over the new
-/// layout, so the input is checked first: its digest when it has one (one whole-file read) and every block against
-/// its checksum when it has a table, so a damaged block is refused rather than sealed again.
 pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, RecalibrateError> {
     rewrite(bytes, Some(calibration))
 }
 
 /// The canonical rewrite behind [`recalibrate`] and `pvec migrate` (issue 349): `None` keeps the calibration block as
-/// it is stored, `Some(c)` replaces it with `c` or removes it for `Some(None)`. The input is checked first, exactly
-/// as `recalibrate` says, so a damaged file is refused and never sealed again.
 pub fn rewrite(bytes: &[u8], calibration: Option<Option<&Calibration>>) -> Result<Vec<u8>, RecalibrateError> {
     use crate::integrity::IntegrityError;
     let replace = calibration.is_some();

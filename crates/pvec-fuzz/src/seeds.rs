@@ -199,7 +199,6 @@ fn decoded(layout: &Layout, bytes: &[u8], i: usize) -> Option<Vec<u8>> {
 }
 
 /// The inputs for one target, taken from the seeds: the whole artifact, its header, one hot block, the framed
-/// advanced blocks, a framed compressed block or the component stream set.
 pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
     if target == "fuzz_raster_headers" {
         return raster_header_inputs();
@@ -215,6 +214,9 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
     }
     if target == "fuzz_source_revision" {
         return source_revision_inputs();
+    }
+    if target == "fuzz_leaf_subblocks" {
+        return leaf_subblocks_inputs();
     }
     if target == "fuzz_fill_paint" {
         return fill_paint_inputs();
@@ -673,6 +675,53 @@ fn spill_inputs() -> Vec<Vec<u8>> {
         out.push(v);
     }
     out.push(Vec::new());
+    out
+}
+
+fn leaf_subblocks_inputs() -> Vec<Vec<u8>> {
+    use pvec_container::compress::Codec;
+    use pvec_container::manifest::Bounds;
+    use pvec_container::subblocks::{SubBlockPart, TABLE_ENTRY_LEN, TABLE_HEADER_LEN, encode};
+    let part = |count: u32, fill: u8, len: usize| SubBlockPart {
+        count,
+        bounds: Bounds { min: [0.0, 0.0], max: [f64::from(count), 1.0] },
+        decoded: (0..len).map(|i| fill ^ (i % 7) as u8).collect(),
+    };
+    let blocks = [
+        encode(Codec::None, &[part(1, 1, 64)]).expect("a seed the writer accepts"),
+        encode(Codec::None, &[part(1, 1, 64), part(2, 2, 96), part(3, 3, 128)]).expect("a seed"),
+        encode(Codec::Deflate, &[part(4, 9, 4096), part(5, 9, 4096)]).expect("a seed"),
+        encode(Codec::Lz4, &[part(4, 0, 4096), part(6, 0, 2048)]).expect("a seed"),
+    ];
+    let mut out = Vec::new();
+    for b in &blocks {
+        let entry = |i: usize| TABLE_HEADER_LEN + i * TABLE_ENTRY_LEN;
+        let mutant = |at: usize, bytes: &[u8]| {
+            let mut m = b.clone();
+            m[at..at + bytes.len()].copy_from_slice(bytes);
+            m
+        };
+        out.push(b.clone());
+        out.push(mutant(0, &0u32.to_le_bytes()));
+        out.push(mutant(0, &65_537u32.to_le_bytes()));
+        out.push(mutant(0, &u32::MAX.to_le_bytes()));
+        out.push(mutant(0, &1000u32.to_le_bytes()));
+        out.push(mutant(4, &[99]));
+        out.push(mutant(6, &[1]));
+        out.push(mutant(entry(0), &8u32.to_le_bytes()));
+        out.push(mutant(entry(0) + 4, &u32::MAX.to_le_bytes()));
+        out.push(mutant(entry(0) + 8, &0u32.to_le_bytes()));
+        out.push(mutant(entry(0) + 8, &7u32.to_le_bytes()));
+        out.push(mutant(entry(0) + 12, &0u32.to_le_bytes()));
+        out.push(mutant(entry(0) + 16, &f64::NAN.to_le_bytes()));
+        out.push(mutant(entry(0) + 16, &9.0f64.to_le_bytes()));
+        out.push(mutant(entry(0) + 48, &1u64.to_le_bytes()));
+        out.push(mutant(b.len() - 1, &[0xff]));
+        out.push(b[..b.len() - 1].to_vec());
+        out.push(b[..TABLE_HEADER_LEN].to_vec());
+    }
+    out.push(Vec::new());
+    out.push(vec![0; 7]);
     out
 }
 

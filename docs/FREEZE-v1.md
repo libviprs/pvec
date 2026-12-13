@@ -27,9 +27,9 @@ result file records a failure, so the table cannot say more than the files do.
 
 ## Constants
 
-At the freeze the constants are: container 1.0 (`Header::MAJOR` 1, `Header::MINOR` 0), capability format version 1.5.0
-(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30; issue 400 changed the layout of capability 30's blocks, which no release carries yet, and so moved neither the format version nor the registry), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
-`91576ccb260b8087bac2155a6c7fbb53101bcf8d4bd60e605740da9363bd6825`, and the corpus lock
+At the freeze the constants are: container 1.0 (`Header::MAJOR` 1, `Header::MINOR` 0), capability format version 1.6.0
+(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30, 1.5.0 until issue 430 added the required capability 31; issue 400 changed the layout of capability 30's blocks, which no release carries yet, and so moved neither the format version nor the registry), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
+`f565952fc074a6b2fe5396c7609698bec32187c077b7ff05475ce050ddb96f3b`, and the corpus lock
 `crates/pvec-bench/benches/corpus/corpus.lock.json` has sha256
 `9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b`. The freeze tests recompute both, so changing the
 registry or the corpus lock turns them red until this page is updated on purpose. The lock digest is recorded so a
@@ -54,6 +54,7 @@ whoever tags v1 does not have to read the history to find them.
 * Two optional capabilities joined the registry on top of 1.4.0: capability 29 `source_revision` (block kind 12, pvec#346, LIMIT-19)
   and capability 30 `identity` (block kinds 13 and 14, pvec#347, LIMIT-20). The format version is 1.5.0, the container is still
   1.0 and `wasm_abi_version` is still 2. The registry digest below is the one the freeze tests recompute.
+* One required capability joined the registry on top of 1.5.0: capability 31 `leaf_subblocks` (class layout, block kind 17, ADR 0024, pvec#430). A reader that lacks it refuses the file with NEGOTIATE-01, and the writer leaves it off by default. The format version is 1.6.0, the container is still 1.0 and `wasm_abi_version` is still 2.
 * The source revision record, the identity section and the id map are new, and an older reader opens a file that carries them degraded.
   `docs/ENTITY_ID.md` and `docs/SOURCE_REVISION.md` say what they promise.
 * The reader counts its copies (`ReadStats`), takes a host budget (`HostBudget`, `ByteClass`) and decodes into recycled aligned storage.
