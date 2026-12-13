@@ -47,5 +47,9 @@ pvec-testkit = { path = "../pvec-testkit" }
 name = "writer_memory"
 required-features = ["unstable-stream"]
 
+[[example]]
+name = "identity_read"
+required-features = ["unstable-stream"]
+
 [lints]
 workspace = true

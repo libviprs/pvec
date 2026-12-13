@@ -5,6 +5,7 @@ mod support;
 use pvec_capabilities::CapabilityId;
 use pvec_container::compress::Codec;
 use pvec_container::directory::BlockKind;
+use pvec_container::identity::{Keyed, carry};
 use pvec_container::manifest::Bounds;
 use pvec_container::negotiate::{Outcome, ReaderCapabilities, negotiate};
 use pvec_container::reader::{BlockId, ContainerReader, ReadError, ReaderConfig};
@@ -12,7 +13,9 @@ use pvec_container::source::MemorySource;
 use pvec_container::subblocks::{
     LEAF_SUBBLOCKS_KIND, SubBlockPart, TABLE_ENTRY_LEN, TABLE_HEADER_LEN, encode, parse_table,
 };
-use support::art::Art;
+use pvec_container::writer::ContainerWriter;
+use support::art::{self, Art, SEALED};
+use support::config;
 use support::fixtures::mixed;
 
 fn written(target: Option<u32>) -> Vec<u8> {
@@ -27,12 +30,13 @@ fn open(bytes: Vec<u8>) -> ContainerReader<MemorySource<Vec<u8>>> {
     ContainerReader::open(MemorySource::new(bytes), ReaderConfig::default()).expect("the artifact opens")
 }
 
-fn part(count: u32, decoded: Vec<u8>) -> SubBlockPart {
-    SubBlockPart { count, bounds: Bounds { min: [0.0, 0.0], max: [1.0, 1.0] }, decoded }
-}
-
 fn two_parts() -> Vec<u8> {
-    encode(Codec::None, &[part(1, vec![1; 64]), part(2, vec![2; 64])]).unwrap()
+    let bounds = Bounds { min: [0.0, 0.0], max: [1.0, 1.0] };
+    let parts = [
+        SubBlockPart { count: 1, bounds, decoded: vec![1; 64] },
+        SubBlockPart { count: 2, bounds, decoded: vec![2; 64] },
+    ];
+    encode(Codec::None, &parts).unwrap()
 }
 
 fn rule_of(bytes: &[u8]) -> &'static str {
@@ -40,7 +44,7 @@ fn rule_of(bytes: &[u8]) -> &'static str {
 }
 
 #[test]
-fn the_default_writer_declares_no_capability_31_and_writes_no_block_of_kind_17() {
+fn the_default_writer_declares_no_capability_31_and_writes_no_block_of_kind_18() {
     let art = Art::new(written(None));
     assert!(art.entries.iter().all(|e| e.kind != LEAF_SUBBLOCKS_KIND));
     assert!(art.manifest.capabilities.iter().all(|d| d.id != CapabilityId::new(31)));
@@ -48,7 +52,7 @@ fn the_default_writer_declares_no_capability_31_and_writes_no_block_of_kind_17()
 }
 
 #[test]
-fn the_option_writes_one_block_of_kind_17_for_each_leaf_and_hot_type_under_capability_31() {
+fn the_option_writes_one_block_of_kind_18_for_each_leaf_and_hot_type_under_capability_31() {
     let art = Art::new(written(Some(256)));
     assert!(art.entries.iter().all(|e| e.kind != BlockKind::Hot.id()));
     let leaves: Vec<_> = art.entries.iter().filter(|e| e.kind == LEAF_SUBBLOCKS_KIND).collect();
@@ -186,4 +190,30 @@ fn a_sub_block_stored_as_it_is_with_two_lengths_is_refused() {
     let mut bytes = two_parts();
     bytes[at + 8..at + 12].copy_from_slice(&65u32.to_le_bytes());
     assert_eq!(rule_of(&bytes), "SUBBLK-06");
+}
+
+#[test]
+fn an_embedded_id_map_and_leaf_sub_blocks_share_one_artifact_and_both_read_back() {
+    let keys: Vec<Vec<u8>> = (0..300u32).map(|i| format!("h{i:07}").into_bytes()).collect();
+    let keyed: Vec<Keyed<'_>> = keys.iter().map(|key| Keyed { key, digest: 1 }).collect();
+    let (table, map) = carry(7, b"lineage", None, &keyed).unwrap();
+    let mut w = ContainerWriter::with_options(config(&[], None), SEALED);
+    for i in 0..300u32 {
+        let f = f64::from(i);
+        w.push_line(art::unit_meta(i, 0), [f, 0.0], [f + 1.0, 2.0]).unwrap();
+    }
+    w.identity(table).unwrap();
+    w.identity_map(map.clone());
+    w.leaf_subblock_bytes(256);
+    let bytes = w.finish().expect("the artifact with both writes");
+    let art = Art::new(bytes.clone());
+    assert!(art.entries.iter().any(|e| e.kind == 17 && e.capability == 30));
+    assert!(art.entries.iter().any(|e| e.kind == LEAF_SUBBLOCKS_KIND && e.capability == 31));
+    assert_eq!(negotiate(&art.manifest, &art.entries, &ReaderCapabilities::v1()), Outcome::Open);
+    let reader = open(bytes);
+    let mut kept = Vec::new();
+    assert_eq!(reader.identity_map_to(&mut kept).unwrap(), Some(map.len() as u64));
+    assert_eq!(kept, map);
+    let held: u32 = reader.leaf_subblock_blocks().iter().map(|id| reader.entries()[id.0 as usize].count).sum();
+    assert_eq!(held, 300);
 }

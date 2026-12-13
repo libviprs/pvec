@@ -1,4 +1,4 @@
-//! Issue 286, P1: the docs and the matrix say what the registry says about capabilities 23 and 24, and
+//! Issue 286, P1: the docs and the matrix say what the registry says about capabilities 23 and 24, and `docs/COMPONENT_STREAMS.md` lists the layouts and the new rules.
 
 use pvec_capabilities::{FORMAT_VERSION, Registry, Version, render_markdown};
 use pvec_checks::repo_root;

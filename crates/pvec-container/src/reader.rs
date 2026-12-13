@@ -11,16 +11,17 @@ use crate::directory::DirectoryError;
 use crate::directory::{BlockEntry, BlockKind};
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDS_PER_PAGE,
-    IdentityError, IdentityHeader, IdentityTable, decode_header, decode_index, decode_lookup_page,
-    entity_count,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
+    IDS_PER_PAGE, IdentityError, IdentityHeader, IdentityTable, Resolution, assemble_map, decode_header,
+    decode_ids_page, decode_index, decode_lookup_page, entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
+use crate::spill_writer::ByteSink;
 use crate::subblocks::{
-    LEAF_SUBBLOCKS_CAPABILITY, LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES,
+    LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES,
     declared_count, decode_part, parse_table, table_len,
 };
 use crate::{ContainerError, Header, Manifest};
@@ -67,7 +68,7 @@ pub struct ReaderConfig {
     pub capabilities: ReaderCapabilities,
     /// Refuse a file that carries no block checksum table or no artifact digest.
     pub require_integrity: bool,
-    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest
+    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest scratch buffer it keeps between decompressions.
     pub recycle_bytes: u64,
 }
 
@@ -105,7 +106,7 @@ pub enum ReadError {
     Arena(ArenaError),
     /// The component stream set was refused.
     Stream(StreamError),
-    /// The layout of the file is not the canonical one (`LAYOUT-nn`), or the blocks and the directory
+    /// The layout of the file is not the canonical one (`LAYOUT-nn`), or the blocks and the directory disagree (`CONSIST-nn`).
     Layout {
         /// The rule.
         rule: &'static str,
@@ -118,11 +119,11 @@ pub enum ReadError {
     Integrity(IntegrityError),
     /// A required capability is not supported.
     Negotiation(Refusal),
-    /// A raster was refused (`RASTER-nn`, or `LIMIT-14`). The raster is, and the file is not: the geometry and
+    /// A raster was refused (`RASTER-nn`, or `LIMIT-14`).
     Raster(IndexError),
     /// A tile the sniffer refuses (`RASTER-03`, `RASTER-04`): the raster's other tiles and the file read.
     Tile(TileRefusal),
-    /// The raster placement stream is damaged or refused (`RASTER-nn`, `COMP-nn`). The rasters are, the geometry
+    /// The raster placement stream is damaged or refused (`RASTER-nn`, `COMP-nn`).
     Placement(RasterError),
     /// The calibration is refused (`CAL-nn`, `docs/CALIBRATION.md`). The calibration is, the file is not.
     Calibration(CalibrationError),
@@ -145,7 +146,7 @@ pub enum ReadError {
 }
 
 impl ReadError {
-    /// The rule a refusal is pinned by: the variant name for a header or manifest refusal, `DIR-nn`,
+    /// The rule a refusal is pinned by: the variant name for a header or manifest refusal, `DIR-nn`, `HOT-nn`, `ARN-nn`, `STREAM-nn`, `LIMIT-nn`, `LAYOUT-nn` or `CONSIST-nn`.
     pub fn rule(&self) -> String {
         match self {
             ReadError::Source(_) => "SOURCE".to_string(),
@@ -227,7 +228,7 @@ fn subblock_error(e: SubBlockError) -> ReadError {
 
 fn subblock_entry(entry: &BlockEntry) -> Result<(), ReadError> {
     let whole = entry.kind == LEAF_SUBBLOCKS_KIND
-        && u32::from(entry.capability) == LEAF_SUBBLOCKS_CAPABILITY.get()
+        && u32::from(entry.capability) == pvec_capabilities::ids::LEAF_SUBBLOCKS.get()
         && entry.codec == 0
         && entry.stored_length == entry.uncompressed_length;
     if whole { Ok(()) } else { Err(subblock_error(SubBlockError::Disagrees)) }
@@ -239,7 +240,7 @@ impl From<LimitExceeded> for ReadError {
     }
 }
 
-/// A block as it is decoded: aligned bytes whose size is held against the allocation budget until the
+/// A block as it is decoded: aligned bytes whose size is held against the allocation budget until the block is dropped.
 #[derive(Debug)]
 pub struct DecodedBlock {
     id: BlockId,
@@ -291,7 +292,7 @@ pub struct AdvancedSet {
 }
 
 impl AdvancedSet {
-    /// Parses the six blocks and checks the nesting of the composites against the reader's ceiling
+    /// Parses the six blocks and checks the nesting of the composites against the reader's ceiling before any segment is resolved.
     pub fn view(&self) -> Result<CheckedView<'_>, ReadError> {
         let b = &self.blocks;
         let view = AdvancedView::parse(BlockSlices {
@@ -308,7 +309,7 @@ impl AdvancedSet {
     }
 }
 
-/// The advanced curves of a file, read under the reader's limits: a curve whose offset-table entries
+/// The advanced curves of a file, read under the reader's limits: a curve whose offset-table entries declare more control points or knots than the ceiling is refused as a limit before anything is read out of the arenas.
 #[derive(Clone, Copy, Debug)]
 pub struct CheckedView<'a> {
     view: AdvancedView<'a>,
@@ -342,7 +343,7 @@ impl<'a> CheckedView<'a> {
     }
 }
 
-/// Counters a reader keeps about itself. New counters are added over time, so build one with
+/// Counters a reader keeps about itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReadStats {
@@ -364,7 +365,7 @@ pub struct ReadStats {
     pub copied_source: u64,
     /// Bytes copied after the codec ran, into the block's aligned storage.
     pub copied_decode: u64,
-    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to grow, one per aligned block that did not land on recycled storage.
     pub buffers: u64,
     /// Blocks decoded into storage recycled from an evicted block.
     pub recycled: u64,
@@ -908,7 +909,7 @@ macro_rules! accessors {
             &self.shared.config
         }
 
-        /// Evicts least recently used blocks until the cache holds at most `bytes`, and keeps that as the
+        /// Evicts least recently used blocks until the cache holds at most `bytes`, and keeps that as the cache's budget.
         pub fn set_cache_bytes(&self, bytes: u64) -> u64 {
             let (freed, evicted) = self.shared.cache.lock().map(|mut c| c.shrink(bytes)).unwrap_or((0, 0));
             self.shared.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -925,17 +926,17 @@ macro_rules! accessors {
             self.shared.stats()
         }
 
-        /// What the open left out because this reader does not support it, or `None` when it left out
+        /// What the open left out because this reader does not support it, or `None` when it left out nothing.
         pub fn partial_open(&self) -> Option<&PartialOpen> {
             self.shared.core.partial.as_ref()
         }
 
-        /// Whether block `id` is in the decoded-block cache right now. It looks and does not touch: the
+        /// Whether block `id` is in the decoded-block cache right now.
         pub fn is_cached(&self, id: BlockId) -> bool {
             self.shared.cache.lock().map(|c| c.map.contains_key(&id)).unwrap_or(false)
         }
 
-        /// The requests that would fetch `ids`, coalescing blocks whose gap is within the configured
+        /// The requests that would fetch `ids`, coalescing blocks whose gap is within the configured threshold and never spanning more than the configured request size.
         pub fn plan(&self, ids: &[BlockId]) -> Result<Vec<RangeRequest>, ReadError> {
             self.shared.core.plan(ids, self.shared.config.gap_threshold, self.shared.config.max_request_bytes)
         }
@@ -949,13 +950,13 @@ pub struct ContainerReader<S: BlockSource> {
 }
 
 impl<S: BlockSource> ContainerReader<S> {
-    /// Opens an artifact: the first 4 KiB (header and, when it fits, the manifest), the manifest when it
+    /// Opens an artifact: the first 4 KiB (header and, when it fits, the manifest), the manifest when it did not, and the directory.
     pub fn open(source: S, config: ReaderConfig) -> Result<ContainerReader<S>, ReadError> {
         let acct = Accountant::new(&config.limits);
         ContainerReader::open_with(source, config, acct)
     }
 
-    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget
+    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget ([`Accountant::with_host`]) and may be shared with other readers.
     pub fn open_with(
         source: S,
         config: ReaderConfig,
@@ -996,7 +997,7 @@ impl<S: BlockSource> ContainerReader<S> {
         self.shared.finish_block(id, &stored, decoded)
     }
 
-    /// Several blocks, fetched through [`ContainerReader::plan`]: blocks close together arrive in one
+    /// Several blocks, fetched through [`ContainerReader::plan`]: blocks close together arrive in one request.
     pub fn read_blocks(&self, ids: &[BlockId]) -> Result<Vec<Arc<DecodedBlock>>, ReadError> {
         let mut found: HashMap<BlockId, Arc<DecodedBlock>> = HashMap::new();
         let mut missing: Vec<BlockId> = Vec::new();
@@ -1027,7 +1028,7 @@ impl<S: BlockSource> ContainerReader<S> {
             .collect()
     }
 
-    /// The blocks of kind 17, the sub-blocked leaves, in directory order.
+    /// The blocks of kind 18, the sub-blocked leaves, in directory order.
     pub fn leaf_subblock_blocks(&self) -> Vec<BlockId> {
         let skipped = |i: usize| self.shared.core.is_skipped(BlockId(i as u32));
         (0..self.entries().len())
@@ -1055,7 +1056,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(table)
     }
 
-    /// One sub-block of a leaf as a decoded hot block, fetched alone: its range is checked against the table, its checksum against its entry,
+    /// One sub-block of a leaf as a decoded hot block, fetched alone: its range is checked against the table, its checksum against its entry.
     pub fn read_subblock(
         &self,
         id: BlockId,
@@ -1113,12 +1114,12 @@ impl<S: BlockSource> ContainerReader<S> {
         self.shared.core.advanced_chunks().map(|c| c.len())
     }
 
-    /// The record block of each chunk of the advanced curves, in chunk order: the `block_id` of a
+    /// The record block of each chunk of the advanced curves, in chunk order: the `block_id` of a `PayloadRef` to a row of that chunk.
     pub fn advanced_record_blocks(&self) -> Result<Vec<BlockId>, ReadError> {
         self.shared.core.advanced_chunks().map(|c| c.iter().map(|six| six[0]).collect())
     }
 
-    /// The six blocks of each of `chunks` (the record block, then the five arenas), chunk after chunk in the
+    /// The six blocks of each of `chunks` (the record block, then the five arenas), chunk after chunk in the order given.
     pub fn advanced_chunk_blocks(&self, chunks: &[usize]) -> Result<Vec<BlockId>, ReadError> {
         let all = self.shared.core.advanced_chunks()?;
         let mut out = Vec::with_capacity(chunks.len() * 6);
@@ -1129,7 +1130,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(out)
     }
 
-    /// Chunk `chunk` of the advanced curves (its record block and five arenas, one range when they are
+    /// Chunk `chunk` of the advanced curves (its record block and five arenas, one range when they are adjacent), or `None` when the file has no such chunk.
     pub fn advanced(&self, chunk: usize) -> Result<Option<AdvancedSet>, ReadError> {
         let chunks = self.shared.core.advanced_chunks()?;
         let Some(ids) = chunks.get(chunk) else { return Ok(None) };
@@ -1148,7 +1149,7 @@ impl<S: BlockSource> ContainerReader<S> {
         check.finish()
     }
 
-    /// The bytes of a block as they are stored, undecoded and unchecked, for a tool that carries a block
+    /// The bytes of a block as they are stored, undecoded and unchecked, for a tool that carries a block it does not understand.
     pub fn read_stored(&self, id: BlockId) -> Result<Bytes, ReadError> {
         let (offset, len) = self.shared.core.range_of(id)?;
         let _room = self.shared.admit_gap(len)?;
@@ -1160,7 +1161,7 @@ impl<S: BlockSource> ContainerReader<S> {
         self.shared.core.raster_ids()
     }
 
-    /// The calibration of the file (kind 11, capability 22, ADR 0019): `None` when the file has none or this reader
+    /// The calibration of the file (kind 11, capability 22, ADR 0019): `None` when the file has none or this reader skipped it at open.
     pub fn calibration(&self) -> Result<Option<Calibration>, ReadError> {
         let entries = self.entries();
         let mut kind_11 = entries.iter().enumerate().filter(|(_, e)| e.kind == CALIBRATION_KIND);
@@ -1180,7 +1181,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_calibration(block.as_bytes()).map(Some).map_err(ReadError::Calibration)
     }
 
-    /// The source revision record of the file (kind 12, capability 29, issue 346): `None` when the file has none or
+    /// The source revision record of the file (kind 12, capability 29, issue 346): `None` when the file has none or this reader skipped it at open.
     pub fn source_revision(&self) -> Result<Option<SourceRevision>, ReadError> {
         let entries = self.entries();
         let mut kind_12 = entries.iter().enumerate().filter(|(_, e)| e.kind == SOURCE_REVISION_KIND);
@@ -1201,7 +1202,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
     }
 
-    /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader
+    /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader skipped it at open.
     pub fn identity(&self) -> Result<Option<IdentityHeader>, ReadError> {
         let entries = self.entries();
         let mut headers = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_HEADER_KIND);
@@ -1222,7 +1223,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
     }
 
-    /// The stable id and revision of last change of every entity (issue 347): the header and, from the second
+    /// The stable id and revision of last change of every entity (issue 347): the header and, from the second revision of the lineage, every id page, checked against the file (IDENT-01 to IDENT-04).
     pub fn identity_table(&self) -> Result<Option<IdentityTable>, ReadError> {
         let Some(header) = self.identity()? else {
             return Ok(None);
@@ -1332,7 +1333,104 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(Some(out))
     }
 
-    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
+    /// Writes the id map kept in the artifact (kind 17, bit 3 of the identity header) to `out` one page at a time and returns its length in bytes, or `None` when the artifact keeps none. The bytes are the map the header names by its SHA-256 (IDENT-12 when they are not), and `out` gets nothing from a page before that page's cell, count and length are checked. A failure of `out` is returned as an I/O source error with its message.
+    pub fn identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        let bad = |e: IdentityError| ReadError::Identity(e);
+        let pages: Vec<(usize, &BlockEntry)> =
+            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_MAP_KIND).collect();
+        if header.flags & 8 == 0 {
+            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
+        }
+        if pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0) {
+            return Err(bad(IdentityError::Directory));
+        }
+        let entities = entity_count(entries);
+        let mut written = 0u64;
+        let mut failed = None;
+        let rows = pages.iter().map(|(i, e)| -> Result<(u32, u32, Vec<u8>), IdentityError> {
+            let block = self.read_block(BlockId(*i as u32)).map_err(|_| IdentityError::EmbeddedMap)?;
+            Ok((e.cell, e.count, block.as_bytes().to_vec()))
+        });
+        assemble_map(&header, entities, rows, |bytes| match out.put(bytes) {
+            Ok(()) => {
+                written += bytes.len() as u64;
+                Ok(())
+            }
+            Err(e) => {
+                failed = Some(e.to_string());
+                Err(IdentityError::EmbeddedMap)
+            }
+        })
+        .map_err(|e| failed.take().map_or_else(|| bad(e), |io| ReadError::Source(SourceError::Io(io))))?;
+        Ok(Some(written))
+    }
+
+    /// What became of `id` read at revision `seen` of `lineage`, from the header, the index, one lookup page and one id page; `None` when there are no lookup pages.
+    pub fn identity_resolution(
+        &self,
+        lineage: &[u8; 16],
+        seen: u32,
+        id: StableId,
+    ) -> Result<Option<Resolution>, ReadError> {
+        let bad = ReadError::Identity;
+        let Some(header) = self.identity()? else {
+            return Ok(Some(Resolution::Unknown));
+        };
+        if !header.admits(lineage, seen, id) {
+            return Ok(Some(Resolution::Unknown));
+        }
+        if header.ordinal == 0 || header.flags & 1 == 0 {
+            return Ok(None);
+        }
+        let Some(found) = self.identity_entities(&[id])? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        if let Some(entity) = found[0] {
+            let cell = entity.index() / IDS_PER_PAGE;
+            let (block, e) = entries
+                .iter()
+                .enumerate()
+                .find(|(_, e)| e.kind == IDENTITY_IDS_KIND && e.cell == cell)
+                .ok_or(bad(IdentityError::Pages))?;
+            let bytes = self.read_block(BlockId(block as u32))?;
+            let (ids, changed) =
+                decode_ids_page(header.page_encoding, bytes.as_bytes(), e.count as usize).map_err(bad)?;
+            let row = (entity.index() % IDS_PER_PAGE) as usize;
+            if ids.get(row) != Some(&id.get()) {
+                return Err(bad(IdentityError::Pages));
+            }
+            return Ok(Some(if changed[row] <= seen {
+                Resolution::Exact(entity)
+            } else {
+                Resolution::Changed(entity)
+            }));
+        }
+        if header.flags & 2 == 0 {
+            return Ok(Some(Resolution::Gone));
+        }
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(bad(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(bad)?
+            .successors;
+        let Ok(at) = records.binary_search_by_key(&id.get(), |r| r.0) else {
+            return Ok(Some(Resolution::Gone));
+        };
+        let live = StableId::new(records[at].1);
+        match self.identity_entities(&[live])? {
+            Some(held) if held[0].is_some() => Ok(Some(Resolution::Successor(live))),
+            _ => Err(bad(IdentityError::Successor)),
+        }
+    }
+
+    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued through the counted request path so [`ReadStats`] sees it.
     pub fn block_checksum(&self, block: u32) -> Option<u64> {
         let table = self.manifest().block_checksums?;
         let at = u64::from(block).checked_mul(8)?;
@@ -1343,7 +1441,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
     }
 
-    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
+    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through [`ContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
     pub fn raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError> {
         if let Some(index) = self.shared.raster_cached(raster) {
             return Ok(index);
@@ -1371,7 +1469,7 @@ impl<S: BlockSource> ContainerReader<S> {
         all.get(raster as usize).cloned().ok_or(ReadError::Raster(IndexError::NoPlacement { raster }))
     }
 
-    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked
+    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked against them, whether or not the file carries a checksum table.
     pub fn read_raster_tile(
         &self,
         raster: u32,
@@ -1395,7 +1493,7 @@ impl<S: BlockSource> ContainerReader<S> {
         }
     }
 
-    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and
+    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and every stored tile against its checksum, each chunk read whole once.
     pub fn validate_raster(&self, raster: u32) -> Result<(), ReadError> {
         let placement = self.raster_placement(raster)?;
         let index = self.raster_index(raster)?;
@@ -1427,7 +1525,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(())
     }
 
-    /// Reads and checks the whole file: everything `open` checks, the bytes between blocks, and every
+    /// Reads and checks the whole file: everything `open` checks, the bytes between blocks, and every block against the parsers, the directory and each other.
     pub fn validate(&self) -> Result<Validated, ReadError> {
         let mut v = Validation::new(&self.shared.core, &self.shared.config.limits, &self.shared.acct)?;
         while let Some(need) = v.next_need() {
@@ -1568,7 +1666,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         self.shared.core.raster_ids()
     }
 
-    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
+    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through [`AsyncContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
     pub async fn raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError> {
         if let Some(index) = self.shared.raster_cached(raster) {
             return Ok(index);
@@ -1596,7 +1694,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         all.get(raster as usize).cloned().ok_or(ReadError::Raster(IndexError::NoPlacement { raster }))
     }
 
-    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked
+    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked against them, whether or not the file carries a checksum table.
     pub async fn read_raster_tile(
         &self,
         raster: u32,
@@ -1620,7 +1718,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         }
     }
 
-    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and
+    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and every stored tile against its checksum, each chunk read whole once.
     pub async fn validate_raster(&self, raster: u32) -> Result<(), ReadError> {
         let placement = self.raster_placement(raster).await?;
         let index = self.raster_index(raster).await?;

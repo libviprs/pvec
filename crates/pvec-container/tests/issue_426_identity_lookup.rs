@@ -258,3 +258,19 @@ fn issue_426_an_index_that_disagrees_with_the_directory_is_refused_for_the_secti
         r.identity().expect("the header still reads");
     }
 }
+
+#[test]
+fn issue_426_every_payload_block_has_the_same_checksum_with_lookup_pages_on_and_off() {
+    let sums = |flags: u32| {
+        let r = open(big(&reversed_second(N, flags)));
+        r.entries()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.kind < 13)
+            .map(|(i, e)| (e.kind, e.cell, e.subtype, r.block_checksum(i as u32).unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let off = sums(0);
+    assert!(!off.is_empty());
+    assert_eq!(sums(1), off);
+}

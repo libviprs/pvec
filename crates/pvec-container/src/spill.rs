@@ -323,7 +323,6 @@ impl ExternalSorter {
         run.flush()?;
         self.runs.push(run.file());
         self.held = 0;
-        // release the buffer's own allocation too: a tiny budget must not keep a big vector alive
         self.buffer = Vec::new();
         Ok(())
     }
@@ -432,6 +431,153 @@ impl Iterator for Sorted {
         match &mut self.0 {
             Inner::Memory(it) => it.next().map(Ok),
             Inner::Merge(m) => m.next(),
+        }
+    }
+}
+
+/// Records ordered by a byte string key, equal keys in the order they were pushed, merged from sorted runs as [`ExternalSorter`] does.
+#[derive(Debug)]
+pub struct KeySorter {
+    store: Store,
+    budget: usize,
+    buffer: Vec<(Vec<u8>, Vec<u8>)>,
+    held: usize,
+    runs: Vec<FileId>,
+}
+
+impl KeySorter {
+    /// A sorter that holds at most about `budget` bytes of records.
+    pub fn new(store: &Store, budget: usize) -> KeySorter {
+        KeySorter { store: Arc::clone(store), budget, buffer: Vec::new(), held: 0, runs: Vec::new() }
+    }
+
+    /// Adds a record.
+    pub fn push(&mut self, key: Vec<u8>, payload: Vec<u8>) -> SpillResult<()> {
+        self.held += key.len() + payload.len() + RECORD_OVERHEAD;
+        self.buffer.push((key, payload));
+        if self.held >= self.budget { self.spill() } else { Ok(()) }
+    }
+
+    fn spill(&mut self) -> SpillResult<()> {
+        if self.buffer.is_empty() {
+            return Ok(());
+        }
+        self.buffer.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut run = Appender::create(&self.store)?;
+        for (key, payload) in self.buffer.drain(..) {
+            write_key_record(&mut run, &key, &payload)?;
+        }
+        run.flush()?;
+        self.runs.push(run.file());
+        self.held = 0;
+        self.buffer = Vec::new();
+        Ok(())
+    }
+
+    /// Ends the pushes and returns the records in key order.
+    pub fn finish(mut self) -> SpillResult<KeySorted> {
+        if self.runs.is_empty() {
+            self.buffer.sort_by(|a, b| a.0.cmp(&b.0));
+            return Ok(KeySorted(KeyInner::Memory(std::mem::take(&mut self.buffer).into_iter())));
+        }
+        self.spill()?;
+        while self.runs.len() > FAN_IN {
+            let mut merged = Vec::with_capacity(self.runs.len().div_ceil(FAN_IN));
+            for group in self.runs.chunks(FAN_IN) {
+                let mut out = Appender::create(&self.store)?;
+                for rec in KeyMerge::open(&self.store, group)? {
+                    let (key, payload) = rec?;
+                    write_key_record(&mut out, &key, &payload)?;
+                }
+                out.flush()?;
+                for old in group {
+                    self.store.remove(*old)?;
+                }
+                merged.push(out.file());
+            }
+            self.runs = merged;
+        }
+        Ok(KeySorted(KeyInner::Merge(KeyMerge::open(&self.store, &self.runs)?)))
+    }
+}
+
+fn write_key_record(w: &mut Appender, key: &[u8], payload: &[u8]) -> SpillResult<()> {
+    let too_long = |_| SpillError::corrupt("a record is longer than 4 GiB");
+    let key_len = u32::try_from(key.len()).map_err(too_long)?;
+    let len = u32::try_from(payload.len()).map_err(too_long)?;
+    w.write(&key_len.to_le_bytes())?;
+    w.write(key)?;
+    w.write(&len.to_le_bytes())?;
+    w.write(payload)
+}
+
+fn read_key_record(r: &mut Reader) -> SpillResult<Option<(Vec<u8>, Vec<u8>)>> {
+    let Some(key) = r.record()? else {
+        return Ok(None);
+    };
+    match r.record()? {
+        Some(payload) => Ok(Some((key, payload))),
+        None => Err(SpillError::corrupt("a run ends early")),
+    }
+}
+
+#[derive(Debug)]
+struct KeyMerge {
+    runs: Vec<Reader>,
+    heads: Vec<Option<Vec<u8>>>,
+    heap: BinaryHeap<Reverse<(Vec<u8>, usize)>>,
+}
+
+impl KeyMerge {
+    fn open(store: &Store, files: &[FileId]) -> SpillResult<KeyMerge> {
+        let mut m = KeyMerge { runs: Vec::new(), heads: Vec::new(), heap: BinaryHeap::new() };
+        for (i, f) in files.iter().enumerate() {
+            m.runs.push(Reader::open(store, *f, 0));
+            m.heads.push(None);
+            m.refill(i)?;
+        }
+        Ok(m)
+    }
+
+    fn refill(&mut self, i: usize) -> SpillResult<()> {
+        if let Some((key, payload)) = read_key_record(&mut self.runs[i])? {
+            self.heads[i] = Some(payload);
+            self.heap.push(Reverse((key, i)));
+        }
+        Ok(())
+    }
+}
+
+impl Iterator for KeyMerge {
+    type Item = SpillResult<(Vec<u8>, Vec<u8>)>;
+
+    fn next(&mut self) -> Option<SpillResult<(Vec<u8>, Vec<u8>)>> {
+        let Reverse((key, i)) = self.heap.pop()?;
+        let payload = self.heads[i].take().unwrap_or_default();
+        match self.refill(i) {
+            Ok(()) => Some(Ok((key, payload))),
+            Err(e) => Some(Err(e)),
+        }
+    }
+}
+
+#[derive(Debug)]
+enum KeyInner {
+    Memory(std::vec::IntoIter<(Vec<u8>, Vec<u8>)>),
+    Merge(KeyMerge),
+}
+
+/// The records of a [`KeySorter`] in key order.
+#[derive(Debug)]
+pub struct KeySorted(KeyInner);
+
+impl Iterator for KeySorted {
+    type Item = SpillResult<(Vec<u8>, Vec<u8>)>;
+
+    fn next(&mut self) -> Option<SpillResult<(Vec<u8>, Vec<u8>)>> {
+        match &mut self.0 {
+            KeyInner::Memory(it) => it.next().map(Ok),
+            KeyInner::Merge(m) => m.next(),
         }
     }
 }

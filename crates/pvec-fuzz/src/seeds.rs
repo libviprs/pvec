@@ -198,7 +198,7 @@ fn decoded(layout: &Layout, bytes: &[u8], i: usize) -> Option<Vec<u8>> {
     }
 }
 
-/// The inputs for one target, taken from the seeds: the whole artifact, its header, one hot block, the framed
+/// The inputs for one target, taken from the seeds: the whole artifact, its header, one hot block, the framed advanced blocks, a framed compressed block or the component stream set.
 pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
     if target == "fuzz_raster_headers" {
         return raster_header_inputs();

@@ -1,17 +1,13 @@
-//! The sub-blocked leaf (capability 31, ADR 0024): one block of kind 17 holding the exact payload of one index leaf, split in sub-blocks.
+//! The sub-blocked leaf (capability 31, ADR 0024): one block of kind 18 holding the exact payload of one index leaf, split in sub-blocks.
 
 use crate::compress::{Codec, CodecError, compress, decompress};
 use crate::integrity::block_checksum;
 use crate::manifest::Bounds;
 use core::fmt;
-use pvec_capabilities::CapabilityId;
 use pvec_numeric::check_value;
 
-/// The registry capability of the layout.
-pub const LEAF_SUBBLOCKS_CAPABILITY: CapabilityId = CapabilityId::new(31);
-
 /// The block kind of a sub-blocked leaf.
-pub const LEAF_SUBBLOCKS_KIND: u16 = 17;
+pub const LEAF_SUBBLOCKS_KIND: u16 = 18;
 
 /// Bytes before the entries: the count, the codec id and three zero bytes.
 pub const TABLE_HEADER_LEN: usize = 8;
@@ -27,7 +23,7 @@ pub const TABLE_PROBE_BYTES: u32 = 4096;
 
 /// The refusals, rule by rule.
 pub const SUBBLOCK_RULES: &[(&str, &str)] = &[
-    ("SUBBLK-01", "a block of kind 17 shorter than its 8 byte header, or than the table its count declares"),
+    ("SUBBLK-01", "a block of kind 18 shorter than its 8 byte header, or than the table its count declares"),
     ("SUBBLK-02", "a sub-block count of zero or above 65,536"),
     (
         "SUBBLK-03",
@@ -198,7 +194,7 @@ pub fn declared_count(head: &[u8], block_len: u32) -> Result<u32, SubBlockError>
     Ok(declared)
 }
 
-/// Parses and checks a table. `bytes` holds at least the table; `block_len` is the block's stored length. Every count, offset and length is
+/// Parses and checks a table. `bytes` holds at least the table; `block_len` is the block's stored length. Every count, offset and length is checked before it sizes an allocation or a read.
 pub fn parse_table(bytes: &[u8], block_len: u32) -> Result<SubBlockTable, SubBlockError> {
     let count = declared_count(bytes, block_len)?;
     let table_end = table_len(count);
@@ -252,7 +248,7 @@ pub fn decode_part(table: &SubBlockTable, index: usize, stored: &[u8]) -> Result
     decompress(table.codec, stored, entry.decoded_length as usize).map_err(SubBlockError::Codec)
 }
 
-/// Lays out a block of kind 17: the table, then each part compressed alone with `codec`. A part that does not shrink under `codec`
+/// Lays out a block of kind 18: the table, then each part compressed alone with `codec`. A part that does not shrink under `codec` makes the whole leaf codec 0.
 pub fn encode(codec: Codec, parts: &[SubBlockPart]) -> Result<Vec<u8>, SubBlockError> {
     let count = u32::try_from(parts.len()).map_err(|_| SubBlockError::Count { declared: u32::MAX })?;
     if count == 0 || count > MAX_SUBBLOCKS {

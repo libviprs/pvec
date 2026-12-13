@@ -1,4 +1,4 @@
-//! The registry lint (issue P7.6): a capability may not leave the registry without passing through
+//! The registry lint (issue P7.6): a capability may not leave the registry without passing through `deprecated` and `write-disabled`, and a breaking change may not land on a minor format version.
 
 use pvec_capabilities::{
     Breaking, DEPRECATED_MIN_MINORS, FORMAT_VERSION, LintFinding, Registry, Snapshot, Status, Version,

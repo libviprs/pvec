@@ -9,7 +9,7 @@ pub const DEPRECATED_MIN_MINORS: u16 = 2;
 /// Minor releases a capability stays `write-disabled` before it may be removed.
 pub const WRITE_DISABLED_MIN_MINORS: u16 = 2;
 
-/// Where a capability is in the deprecation lifecycle. `removed` is not a status: a removed capability
+/// Where a capability is in the deprecation lifecycle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Status {
     /// Written and read.
@@ -92,7 +92,7 @@ impl Snapshot {
         Snapshot { format_version: FORMAT_VERSION, entries, retired }
     }
 
-    /// Parses the TOML subset the snapshot is written in: `key = "text"` and `key = number` lines under
+    /// Parses the TOML subset the snapshot is written in: `key = "text"` and `key = number` lines under `[[capability]]` and `[[retired]]` headers, and `#` comments.
     pub fn parse(text: &str) -> Result<Snapshot, String> {
         enum In {
             Top,

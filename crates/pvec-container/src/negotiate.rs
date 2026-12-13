@@ -33,7 +33,7 @@ impl ReaderCapabilities {
         ReaderCapabilities { version, supported: Vec::new() }
     }
 
-    /// Supports capability `id` up to `major.minor`: files at that major and any minor opens, since a
+    /// Supports capability `id` up to `major.minor`: files at that major and any minor opens, since a newer minor only adds.
     pub fn with(mut self, id: CapabilityId, major: u16, minor: u16) -> ReaderCapabilities {
         self.supported.retain(|(i, _, _)| *i != id);
         self.supported.push((id, major, minor));
@@ -144,12 +144,12 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 16 belong to capability 30, kind 17 belongs to capability 31) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30, kind 18 belongs to capability 31) names another capability, or none",
     ),
 ];
 
-/// The block kinds a capability owns, outside `BlockKind::ALL`: the kind id, its name and the owner
-pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9] = [
+/// The block kinds a capability owns, outside `BlockKind::ALL`: the kind id, its name and the owner (ADR 0018, ADR 0019).
+pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 10] = [
     (9, "raster_index", CapabilityId::new(21)),
     (10, "raster_tiles", CapabilityId::new(21)),
     (11, "calibration", CapabilityId::new(22)),
@@ -158,7 +158,8 @@ pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9] = [
     (14, "identity_ids", CapabilityId::new(30)),
     (15, "identity_lookup", CapabilityId::new(30)),
     (16, "identity_index", CapabilityId::new(30)),
-    (17, "leaf_subblocks", CapabilityId::new(31)),
+    (17, "identity_map", CapabilityId::new(30)),
+    (18, "leaf_subblocks", CapabilityId::new(31)),
 ];
 
 impl fmt::Display for Refusal {
@@ -286,7 +287,7 @@ pub struct PartialOpen {
     pub capabilities: Vec<SkippedCapability>,
     /// The blocks skipped, in directory order.
     pub blocks: Vec<SkippedBlock>,
-    /// The entities in the file, all of which a skipped capability may apply to. Which of them a skipped
+    /// The entities in the file, all of which a skipped capability may apply to.
     pub entities: u64,
 }
 
@@ -324,7 +325,7 @@ impl PartialOpen {
         self.capabilities.is_empty() && self.blocks.is_empty()
     }
 
-    /// The decision on re-writing: a rewrite that goes through the decoded model cannot carry what the
+    /// The decision on re-writing: a rewrite that goes through the decoded model cannot carry what the reader did not decode, so it refuses when anything was skipped.
     pub fn ensure_lossless_rewrite(&self) -> Result<(), RewriteRefused> {
         if self.is_empty() { Ok(()) } else { Err(RewriteRefused { skipped: self.skipped_ids() }) }
     }
@@ -559,7 +560,7 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
     Outcome::OpenDegraded(PartialOpen { capabilities: skipped, blocks, entities })
 }
 
-/// A capability the file declares at a newer minor version than the reader implements. The reader reads
+/// A capability the file declares at a newer minor version than the reader implements.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VersionGap {
     /// The capability.
@@ -570,7 +571,7 @@ pub struct VersionGap {
     pub supported: (u16, u16),
 }
 
-/// The capabilities `manifest` declares at a newer minor version of a major the reader implements,
+/// The capabilities `manifest` declares at a newer minor version of a major the reader implements, ascending by id.
 pub fn version_gaps(manifest: &Manifest, reader: &ReaderCapabilities) -> Vec<VersionGap> {
     let mut gaps: Vec<VersionGap> = manifest
         .capabilities

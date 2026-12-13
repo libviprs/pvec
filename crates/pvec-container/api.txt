@@ -527,6 +527,7 @@ identity.rs: pub const MAX_IDENTITY_HEADER_BYTES: u32
 identity.rs: pub const IDS_PER_PAGE: u32
 identity.rs: pub const MAX_KEY_BYTES: usize
 identity.rs: pub const CARRY_BYTES_PER_ENTITY: u64
+identity.rs: pub const IDENTITY_MAP_KIND: u16
 identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum IdentityError
 identity.rs: IdentityError::TooLarge { declared: u64 }
 identity.rs: IdentityError::Contradiction
@@ -539,6 +540,7 @@ identity.rs: IdentityError::Malformed
 identity.rs: IdentityError::Directory
 identity.rs: IdentityError::Overflow
 identity.rs: IdentityError::Successor
+identity.rs: IdentityError::EmbeddedMap
 identity.rs: IdentityError::rule(&self) -> &'static str
 identity.rs: impl fmt::Display for IdentityError
 identity.rs: impl std::error::Error for IdentityError {}
@@ -597,6 +599,28 @@ identity.rs: Previous.artifact_digest: [u8; 32]
 identity.rs: Previous.map: &'a [u8]
 identity.rs: pub fn carry(scheme: u16, seed: &[u8], previous: Option<Previous<'_>>, entities: &[Keyed<'_>]) -> Result<(IdentityTable, Vec<u8>), IdentityError>
 identity.rs: pub fn prove_successors(previous: &[u8], current: &[u8], links: &[(&[u8], &[u8])]) -> Result<Vec<(StableId, StableId)>, IdentityError>
+identity_spill.rs: #[derive(Debug)] pub enum CarryError
+identity_spill.rs: CarryError::Identity(IdentityError)
+identity_spill.rs: CarryError::Spill(SpillError)
+identity_spill.rs: CarryError::Map(SpillError)
+identity_spill.rs: CarryError::NotDense
+identity_spill.rs: impl fmt::Display for CarryError
+identity_spill.rs: impl std::error::Error for CarryError {}
+identity_spill.rs: impl From<IdentityError> for CarryError
+identity_spill.rs: impl From<SpillError> for CarryError
+identity_spill.rs: pub trait MapRead: Send
+identity_spill.rs: MapRead::read(&mut self, out: &mut [u8]) -> Result<usize, SpillError>
+identity_spill.rs: pub struct PreviousStream
+identity_spill.rs: PreviousStream.header: IdentityHeader
+identity_spill.rs: PreviousStream.artifact_digest: [u8; 32]
+identity_spill.rs: PreviousStream.map: Box<dyn MapRead>
+identity_spill.rs: #[derive(Debug)] pub struct SpilledIdentity
+identity_spill.rs: SpilledIdentity.header: IdentityHeader
+identity_spill.rs: SpilledIdentity.entities: u64
+identity_spill.rs: pub struct SpillCarry
+identity_spill.rs: SpillCarry::new(store: Store, budget: usize, scheme: u16, seed: &[u8], previous: Option<PreviousStream>, embed: bool) -> SpillCarry
+identity_spill.rs: SpillCarry::push(&mut self, entity: EntityId, key: &[u8], digest: u64) -> Result<(), CarryError>
+identity_spill.rs: SpillCarry::finish(self, map_out: &mut dyn ByteSink) -> Result<SpilledIdentity, CarryError>
 integrity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Integrity
 integrity.rs: Integrity::None
 integrity.rs: Integrity::Checksums
@@ -632,6 +656,7 @@ lib.rs: pub mod directory
 lib.rs: pub mod error
 lib.rs: pub mod header
 lib.rs: pub mod identity
+lib.rs: pub mod identity_spill
 lib.rs: pub mod integrity
 lib.rs: pub mod limits
 lib.rs: pub mod manifest
@@ -938,6 +963,8 @@ reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRev
 reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
 reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
 reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
+reader.rs: ContainerReader<S>::identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError>
+reader.rs: ContainerReader<S>::identity_resolution(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Option<Resolution>, ReadError>
 reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
@@ -1121,6 +1148,13 @@ spill.rs: ExternalSorter::finish(mut self) -> SpillResult<Sorted>
 spill.rs: impl Iterator for Merge
 spill.rs: #[derive(Debug)] pub struct Sorted(Inner)
 spill.rs: impl Iterator for Sorted
+spill.rs: #[derive(Debug)] pub struct KeySorter
+spill.rs: KeySorter::new(store: &Store, budget: usize) -> KeySorter
+spill.rs: KeySorter::push(&mut self, key: Vec<u8>, payload: Vec<u8>) -> SpillResult<()>
+spill.rs: KeySorter::finish(mut self) -> SpillResult<KeySorted>
+spill.rs: impl Iterator for KeyMerge
+spill.rs: #[derive(Debug)] pub struct KeySorted(KeyInner)
+spill.rs: impl Iterator for KeySorted
 spill_writer.rs: #[derive(Debug)] #[non_exhaustive] pub enum FinishError
 spill_writer.rs: FinishError::Write(WriteError)
 spill_writer.rs: FinishError::Spill(SpillError)
@@ -1131,6 +1165,7 @@ spill_writer.rs: impl From<WriteError> for FinishError
 spill_writer.rs: impl From<SpillError> for FinishError
 spill_writer.rs: pub trait ByteSink
 spill_writer.rs: ByteSink::put(&mut self, bytes: &[u8]) -> Result<(), SpillError>
+spill_writer.rs: impl ByteSink for Vec<u8>
 spill_writer.rs: #[derive(Clone, Debug)] pub struct HotRecord
 spill_writer.rs: HotRecord.tag: Vec<u8>
 spill_writer.rs: HotRecord::meta(&self) -> &EntityMeta
@@ -1150,6 +1185,7 @@ spill_writer.rs: SpillWriter::with_options(config: WriterConfig, options: Writer
 spill_writer.rs: SpillWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::identity(&mut self, table: IdentityTable) -> Result<(), FinishError>
+spill_writer.rs: SpillWriter::identity_spilled(&mut self, identity: SpilledIdentity)
 spill_writer.rs: SpillWriter::store(&self) -> Store
 spill_writer.rs: SpillWriter::budget(&self) -> usize
 spill_writer.rs: SpillWriter::hot_count(&self) -> u64
@@ -1310,6 +1346,7 @@ writer.rs: ContainerWriter::push_raster_tiles(&mut self, raster: RasterId, tiles
 writer.rs: ContainerWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError>
 writer.rs: ContainerWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError>
 writer.rs: ContainerWriter::identity(&mut self, table: IdentityTable) -> Result<(), WriteError>
+writer.rs: ContainerWriter::identity_map(&mut self, map: Vec<u8>)
 writer.rs: ContainerWriter::finish(mut self) -> Result<Vec<u8>, WriteError>
 writer.rs: impl<E> From<WriteError> for RasterFail<E>
 writer.rs: pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteError>

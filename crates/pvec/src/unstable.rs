@@ -56,6 +56,7 @@ pub use pvec_components::{
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::identity::Previous;
 use pvec_container::identity::{IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry};
+use pvec_container::identity_spill::{CarryError, MapRead, SpillCarry};
 use pvec_container::integrity::sha256;
 pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
 pub use pvec_container::negotiate::{Effect, ReaderCapabilities};
@@ -520,9 +521,32 @@ fn finish_error(e: FinishError) -> PvecError {
     }
 }
 
-struct IoSink<'a, W: std::io::Write>(&'a mut W);
+/// The previous revision's id map as a stream: its header, its artifact digest and the map, read front to back once.
+pub struct PreviousStream {
+    /// The previous artifact's header.
+    pub header: IdentityHeader,
+    /// The previous artifact's digest, which becomes the parent of this one.
+    pub artifact_digest: [u8; 32],
+    /// The previous id map.
+    pub map: Box<dyn std::io::Read + Send>,
+}
 
-impl<W: std::io::Write> ByteSink for IoSink<'_, W> {
+struct IoRead(Box<dyn std::io::Read + Send>);
+
+impl MapRead for IoRead {
+    fn read(&mut self, out: &mut [u8]) -> Result<usize, SpillError> {
+        loop {
+            match self.0.read(out) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                other => return other.map_err(SpillError::new),
+            }
+        }
+    }
+}
+
+struct IoSink<'a, W: std::io::Write + ?Sized>(&'a mut W);
+
+impl<W: std::io::Write + ?Sized> ByteSink for IoSink<'_, W> {
     fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError> {
         self.0.write_all(bytes).map_err(SpillError::new)
     }
@@ -900,18 +924,35 @@ pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration
     }
 }
 
-#[derive(Debug)]
 struct Lineage {
     scheme: u16,
     seed: Vec<u8>,
     previous: Option<(IdentityHeader, [u8; 32], Vec<u8>)>,
+    stream: Option<PreviousStream>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Keys {
     lineage: Option<Lineage>,
     rows: Vec<(u32, Vec<u8>, u64)>,
+    spilled: Option<SpillCarry>,
+    embed: bool,
     pub(crate) pushed: u32,
+}
+
+impl std::fmt::Debug for Keys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Keys").field("rows", &self.rows.len()).field("pushed", &self.pushed).finish()
+    }
+}
+
+fn carry_error(e: CarryError) -> PvecError {
+    match e {
+        CarryError::Identity(e) => write_error(e.rule()),
+        CarryError::NotDense => write_error("IDENT-08"),
+        CarryError::Spill(e) => spill_error("spill", e),
+        CarryError::Map(e) => spill_error("id map", e),
+    }
 }
 
 impl Keys {
@@ -939,8 +980,8 @@ impl PvecWriter {
     /// `previous` is the revision this one is compiled from (its header, its artifact digest and its id map). Every
     /// entity then comes in through [`PvecWriter::push_keyed`], and [`PvecWriter::finish_with_id_map`] seals the file
     /// and hands back the map the next revision needs. A previous map that is not the parent's is refused at the seal as
-    /// `IDENT-07`. A writer that keeps its pushes in files (`with_spill`) carries no identity yet and refuses it as
-    /// `IDENT-08`.
+    /// `IDENT-07`. A writer that keeps its pushes in files (`with_spill`) carries it in files too (`docs/IDENTITY.md` section 11), and
+    /// [`PvecWriter::finish_to_with_id_map`] is the call that keeps the map out of memory as well.
     pub fn identity(
         &mut self,
         scheme: u16,
@@ -951,8 +992,35 @@ impl PvecWriter {
             scheme,
             seed: seed.to_vec(),
             previous: previous.map(|p| (p.header.clone(), p.artifact_digest, p.map.to_vec())),
+            stream: None,
         });
         Ok(())
+    }
+
+    /// [`PvecWriter::identity`] with the previous id map as a stream, read front to back once: a writer made with [`PvecWriter::with_spill`] joins it with the keys without holding it, so the compile stays inside its budget at any number of entities. Any other writer reads it whole here, and a failure of the stream is [`PvecError::Io`] with stage `"id map"`.
+    pub fn identity_streamed(
+        &mut self,
+        scheme: u16,
+        seed: &[u8],
+        previous: Option<PreviousStream>,
+    ) -> Result<(), PvecError> {
+        let Some(p) = previous else {
+            return self.identity(scheme, seed, None);
+        };
+        if self.spill.is_some() {
+            self.keys.lineage =
+                Some(Lineage { scheme, seed: seed.to_vec(), previous: None, stream: Some(p) });
+            return Ok(());
+        }
+        let mut map = Vec::new();
+        let PreviousStream { header, artifact_digest, map: mut reader } = p;
+        reader.read_to_end(&mut map).map_err(|e| io_error("id map", e))?;
+        self.identity(scheme, seed, Some(Previous { header: &header, artifact_digest, map: &map }))
+    }
+
+    /// Keeps the id map in the file as well as returning it (kind 17, bit 3 of the identity header, `docs/IDENTITY.md` section 10), so the next revision can be compiled from the artifact alone. Call it before the first [`PvecWriter::push_keyed`].
+    pub fn identity_embed_map(&mut self) {
+        self.keys.embed = true;
     }
 
     /// Adds an entity under a key that names it across revisions (1 to 1,024 bytes, never repeated in one file, else
@@ -968,6 +1036,35 @@ impl PvecWriter {
             .map_err(|e| PvecError::Write { rule: e.to_string() })?;
         let digest = u64::from_le_bytes(sha256(&encoded.bytes)[..8].try_into().expect("eight bytes"));
         self.push(id, curve)?;
+        if let (Some(spill), Some(lineage)) = (&self.spill, &mut self.keys.lineage) {
+            if self.keys.spilled.is_none() {
+                let previous = match lineage.stream.take() {
+                    Some(p) => Some(p),
+                    None => lineage.previous.take().map(|(header, artifact_digest, map)| PreviousStream {
+                        header,
+                        artifact_digest,
+                        map: Box::new(std::io::Cursor::new(map)),
+                    }),
+                }
+                .map(|p| pvec_container::identity_spill::PreviousStream {
+                    header: p.header,
+                    artifact_digest: p.artifact_digest,
+                    map: Box::new(IoRead(p.map)),
+                });
+                self.keys.spilled = Some(SpillCarry::new(
+                    spill.writer.store(),
+                    spill.writer.budget(),
+                    lineage.scheme,
+                    &lineage.seed,
+                    previous,
+                    self.keys.embed,
+                ));
+            }
+            if let Some(carry) = &mut self.keys.spilled {
+                carry.push(id, key, digest).map_err(carry_error)?;
+            }
+            return Ok(());
+        }
         self.keys.rows.push((id.index(), key.to_vec(), digest));
         Ok(())
     }
@@ -975,24 +1072,54 @@ impl PvecWriter {
     /// Seals the file and returns its bytes with the id map of this revision, which the next revision's
     /// [`Previous`] carries. The map is empty when the file has no identity.
     pub fn finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError> {
+        if self.spill.is_some() {
+            let (mut out, mut map) = (Vec::new(), Vec::new());
+            self.finish_to_with_id_map(&mut out, &mut map)?;
+            return Ok((out, map));
+        }
         let (table, map) = match self.keys.table()? {
-            Some((table, map)) if self.spill.is_none() => (Some(table), map),
-            Some(_) => return Err(write_error("IDENT-08")),
+            Some((table, map)) => (Some(table), map),
             None => (None, Vec::new()),
         };
         let kept = if self.index.is_some() { table.clone() } else { None };
         if let Some(t) = table {
             self.inner.identity(t).map_err(refused)?;
-        }
-        if self.spill.is_some() {
-            let mut out = Vec::new();
-            self.finish_to(&mut out)?;
-            return Ok((out, map));
+            if self.keys.embed {
+                self.inner.identity_map(map.clone());
+            }
         }
         let bytes = match self.index {
             Some(index) => index.lay_out(self.inner, kept)?,
             None => self.inner.finish().map_err(refused)?,
         };
         Ok((bytes, map))
+    }
+
+    /// [`PvecWriter::finish_to`] with the id map of this revision written to `map_out` as it is built. On a writer made with [`PvecWriter::with_spill`] the keys are joined with the previous map in files, so neither the keys nor the map are ever held whole and the compile stays inside its budget at any number of entities. The map is the one [`PvecWriter::finish_with_id_map`] returns, and the file the one it returns. A failure of `map_out` is [`PvecError::Io`] with stage `"id map"`.
+    pub fn finish_to_with_id_map(
+        mut self,
+        out: &mut impl std::io::Write,
+        map_out: &mut dyn std::io::Write,
+    ) -> Result<u64, PvecError> {
+        let Some(spill) = self.spill.as_mut() else {
+            let (bytes, map) = self.finish_with_id_map()?;
+            map_out.write_all(&map).map_err(|e| io_error("id map", e))?;
+            out.write_all(&bytes).map_err(|e| io_error("output", e))?;
+            out.flush().map_err(|e| io_error("output", e))?;
+            return Ok(bytes.len() as u64);
+        };
+        match self.keys.spilled.take() {
+            Some(carry) => {
+                let identity = carry.finish(&mut IoSink(&mut *map_out)).map_err(carry_error)?;
+                map_out.flush().map_err(|e| io_error("id map", e))?;
+                if identity.entities != u64::from(self.keys.pushed) {
+                    return Err(write_error("IDENT-08"));
+                }
+                spill.writer.identity_spilled(identity);
+            }
+            None if !self.keys.rows.is_empty() => return Err(write_error("IDENT-08")),
+            None => {}
+        }
+        self.finish_to(out)
     }
 }

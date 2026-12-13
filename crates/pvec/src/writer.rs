@@ -58,7 +58,9 @@ impl PvecWriter {
         {
             self.touched = true;
             if let Some(spill) = &mut self.spill {
-                return spill.push(id, curve);
+                spill.push(id, curve)?;
+                self.keys.pushed += 1;
+                return Ok(());
             }
         }
         self.inner.push_curve(id, 0, 0, curve).map_err(refused)?;
@@ -88,7 +90,9 @@ impl PvecWriter {
         {
             self.touched = true;
             if let Some(spill) = &mut self.spill {
-                return spill.push_composite(meta, &ids, closed);
+                spill.push_composite(meta, &ids, closed)?;
+                self.keys.pushed += 1;
+                return Ok(());
             }
         }
         self.inner.push_composite(meta, &ids, None, closed).map_err(refused)?;

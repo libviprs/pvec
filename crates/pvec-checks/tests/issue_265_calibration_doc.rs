@@ -1,4 +1,4 @@
-//! Issue #265 (#263 slice 1): the calibration specification wording. ADR 0019 is accepted and records the choices
+//! Issue #265 (#263 slice 1): the calibration specification wording.
 
 use pvec_checks::repo_root;
 use std::fs;

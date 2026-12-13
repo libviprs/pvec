@@ -21,7 +21,7 @@ Five decisions. Each names the two options that lost. The layouts and rules are 
 3. **The key is the source's own identity (E-D26).** The producer decides the key (libviprs#1834). Where the source has none the promise is smaller, and that is the producer's to document.
    * Lost: one content key for every source, which throws handles away.
    * Lost: match by nearest geometry when a key is gone, where a wrong match is silent.
-4. **One optional capability with cold blocks, and an id map beside the artifact (E-D27).** Capability 30, kinds 13 to 16, in no plan. The first revision stores nothing per entity. The map is derived data, named by SHA-256 in the header.
+4. **One optional capability with cold blocks, and an id map beside the artifact (E-D27).** Capability 30, kinds 13 to 17, in no plan (kind 17 keeps the id map in the artifact when asked, docs/IDENTITY.md section 10). The first revision stores nothing per entity. The map is derived data, named by SHA-256 in the header.
    * Lost: a stable id column inside the hot block, 8 bytes on every entity of every viewport read.
    * Lost: a sidecar for the ids too, since the first copy of the file loses them.
 5. **Proven by tests, priced by rows (E-D28).** Red-first tests for the three promises and a model-based test a thousand revisions deep. Costs are report rows and none is a gate.

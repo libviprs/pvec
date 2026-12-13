@@ -1,4 +1,4 @@
-//! Issue #215 (R1.1): the raster specification wording. `docs/RASTER.md` exists and carries the layout, the
+//! Issue #215 (R1.1): the raster specification wording.
 
 use pvec_checks::repo_root;
 use std::fs;

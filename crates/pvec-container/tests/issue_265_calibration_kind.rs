@@ -1,4 +1,4 @@
-//! Issue #265 (#263 slice 1, ADR 0019): kind 11 is reserved for capability 22. A reader without 22 skips the kind
+//! Issue #265 (#263 slice 1, ADR 0019): kind 11 is reserved for capability 22.
 
 mod support;
 
