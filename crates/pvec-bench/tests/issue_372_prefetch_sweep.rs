@@ -6,9 +6,8 @@ use pvec_bench::layout_bench::Row;
 use pvec_bench::prefetch_bench::{MARGINS_PX, rows};
 use pvec_bench::progressive_bench::LINKS;
 use pvec_bench::{bounds, build, viewports};
-use pvec_container::ContainerReader;
 use pvec_container::source::MemorySource;
-use pvec_container::ReaderConfig;
+use pvec_container::{ContainerReader, ReaderConfig};
 
 const ENTRY: &str = "architectural-1e5";
 
@@ -37,22 +36,32 @@ fn every_margin_has_a_latency_row_on_each_network_link_and_the_byte_rows() {
                 get(&r, link.name, m, metric);
             }
         }
-        for metric in ["visible_bytes_per_pan_mean", "prefetch_bytes_per_script_mean", "wasted_bytes_per_script_mean", "wasted_share"] {
+        for metric in [
+            "visible_bytes_per_pan_mean",
+            "prefetch_bytes_per_script_mean",
+            "wasted_bytes_per_script_mean",
+            "wasted_share",
+        ] {
             get(&r, "bytes", m, metric);
         }
     }
 }
 
 #[test]
-fn no_margin_fetches_nothing_extra_and_a_wider_margin_fetches_more() {
+fn no_margin_fetches_nothing_extra_and_a_margin_fetches_something_it_may_waste() {
     let r = sweep();
     assert_eq!(get(&r, "bytes", 0.0, "prefetch_bytes_per_script_mean"), 0.0);
     assert_eq!(get(&r, "bytes", 0.0, "wasted_bytes_per_script_mean"), 0.0);
-    let fetched: Vec<f64> = MARGINS_PX.iter().map(|m| get(&r, "bytes", *m, "prefetch_bytes_per_script_mean")).collect();
-    assert!(fetched.windows(2).all(|w| w[0] <= w[1]), "prefetch bytes grow with the margin: {fetched:?}");
-    assert!(fetched[3] > 0.0, "a 256 px margin prefetches something on this entry");
+    // not monotone in the margin: the planner coalesces a margin block that touches a visible request into it, and that
+    // block is then counted as visible, so a wider margin can show fewer prefetch bytes (the file has few leaves).
+    let fetched: Vec<f64> =
+        MARGINS_PX.iter().map(|m| get(&r, "bytes", *m, "prefetch_bytes_per_script_mean")).collect();
+    assert!(fetched.iter().any(|&b| b > 0.0), "some margin prefetches something on this entry: {fetched:?}");
     for m in MARGINS_PX {
-        let (p, w) = (get(&r, "bytes", m, "prefetch_bytes_per_script_mean"), get(&r, "bytes", m, "wasted_bytes_per_script_mean"));
+        let (p, w) = (
+            get(&r, "bytes", m, "prefetch_bytes_per_script_mean"),
+            get(&r, "bytes", m, "wasted_bytes_per_script_mean"),
+        );
         assert!(w <= p * 1.0001 + 1.0, "margin {m}: wasted {w} is more than fetched {p}");
     }
 }
