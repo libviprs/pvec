@@ -264,3 +264,12 @@ base = mixed
 caps = 31:required:1.0
 garbage = 18:31:64
 outcome = open
+
+case reader-1-5-0-leaf-subblocks-file-refused-by-name
+reader = s_150
+base = mixed
+caps = 31:required:1.0
+garbage = 18:31:64
+outcome = refuse
+rule = NEGOTIATE-01
+named = 31

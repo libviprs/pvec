@@ -40,7 +40,7 @@ fn list(text: Option<&String>) -> Vec<String> {
 }
 
 fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
-    let mut old = (14..=30).fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
+    let mut old = (14..=31).fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
     old.version = Version::new(1, 0, 0);
     let mut new = ReaderCapabilities::v1().with(CapabilityId::new(99), 3, 1);
     new.version = Version::new(1, 1, 0);
@@ -53,7 +53,8 @@ fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
         .without(CapabilityId::new(27))
         .without(CapabilityId::new(28))
         .without(CapabilityId::new(29))
-        .without(CapabilityId::new(30));
+        .without(CapabilityId::new(30))
+        .without(CapabilityId::new(31));
     raster.version = Version::new(1, 1, 0);
     let text =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/reader-0.1.0.caps"))
@@ -67,11 +68,14 @@ fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
         .filter(|id| !known.contains(id))
         .fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
     r010.version = Version::new(1, 4, 0);
+    let mut s150 = ReaderCapabilities::v1().without(CapabilityId::new(31));
+    s150.version = Version::new(1, 5, 0);
     vec![
         ("s_old", old),
         ("s_new", new),
         ("s_raster", raster),
         ("r010", r010),
+        ("s_150", s150),
         ("v1", ReaderCapabilities::v1()),
     ]
 }
@@ -215,7 +219,7 @@ fn every_crossing_of_a_reader_and_a_file_is_consistent_with_the_reader_that_open
             assert_eq!(negotiate(&file.manifest, &file.entries, &reader), out, "{here}: deterministic");
         }
     }
-    assert_eq!(crossings, 5 * files.len());
+    assert_eq!(crossings, 6 * files.len());
 }
 
 #[test]
