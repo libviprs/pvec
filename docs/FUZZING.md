@@ -227,10 +227,10 @@ Each target also got one `timeout` artifact, in chunk 1 (about 01:33Z), both rep
 
 Run on mars (native x86_64) at main 2478bdb with `tools/fuzz.sh --host mars --seconds 300 fuzz_identity_blocks fuzz_id_map fuzz_identity_carry`, one target after the other.
 
-| target | executions | per second | corpus | peak RSS |
-|---|---|---|---|---|
-| `fuzz_identity_blocks` | 557,474 | 1,852 | 23 -> 240 | 413 MB |
-| `fuzz_id_map` | 64,581,678 | 191,637 | 45 -> 93 | 551 MB |
-| `fuzz_identity_carry` | 1,558,654 | 4,979 | 29 -> 433 | 561 MB |
+| target | executions | libFuzzer exec/s | executions / exec/s (s) | corpus | peak RSS |
+|---|---|---|---|---|---|
+| `fuzz_identity_blocks` | 557,474 | 1,852 | 301 | 23 -> 240 | 413 MB |
+| `fuzz_id_map` | 64,581,678 | 191,637 | 337 | 45 -> 93 | 551 MB |
+| `fuzz_identity_carry` | 1,558,654 | 4,979 | 313 | 29 -> 433 | 561 MB |
 
-No crash, no out-of-memory, no timeout, so there is no reproducer to add to `tests/regressions/`. The identity row of `docs/FREEZE-v1.md` stays NOT FROZEN until issue 410.
+No crash, no out-of-memory, no timeout, so there is no reproducer to add to `tests/regressions/`. Each run had a 300 second budget (`-max_total_time=300`); `exec/s` is libFuzzer's own `stat::average_exec_per_sec`, which it averages on its own clock, so executions divided by it comes out a little over 300 and is not a wall time. The identity row of `docs/FREEZE-v1.md` stays NOT FROZEN: it waits on the read side at the facade root and the 1e7 run, and on the last box of issue 405 (the row updated from these runs). The four hour runs of issue 410 cover the other fifteen targets, not these three.
