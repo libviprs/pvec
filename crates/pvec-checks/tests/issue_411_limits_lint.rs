@@ -18,7 +18,33 @@ const MODULES: &[&str] = &[
 
 const NEEDLES: &[&str] = &["Vec::with_capacity(", "HashSet::with_capacity(", "HashMap::with_capacity(", "vec!["];
 
-const ALLOWED: &[(&str, &str, &str)] = &[];
+const ALLOWED: &[(&str, &str, &str)] = &[
+    ("crates/pvec-container/src/identity.rs", "ids.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/identity.rs", "MAP_FIXED+self.records.iter().map(|(k,_)|k.len()+22).sum::<usize>()", "the encoded size of an in-memory map whose records decode held to the key limit and to the bytes of the block"),
+    ("crates/pvec-container/src/identity.rs", "order.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/identity.rs", "entities.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/identity.rs", "entities.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/identity.rs", "entities.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/identity.rs", "count as usize", "the entity count of the file taken from the directory after LIMIT-07 and LIMIT-08 held it, and the identity table is charged to the accountant (E3.8)"),
+    ("crates/pvec-container/src/spill_writer.rs", "96+self.tag.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/spill_writer.rs", "n", "a count read through Cursor::count, which refuses one the rest of the record cannot hold at its element size"),
+    ("crates/pvec-container/src/spill_writer.rs", "n", "a count read through Cursor::count, which refuses one the rest of the record cannot hold at its element size"),
+    ("crates/pvec-container/src/spill_writer.rs", "t", "a count read through Cursor::count, which refuses one the rest of the record cannot hold at its element size"),
+    ("crates/pvec-container/src/spill_writer.rs", "16+s.payload.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/spill_writer.rs", "chunk.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/spill_writer.rs", "ids.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/spill.rs", "self.runs.len().div_ceil(FAN_IN)", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/engine.rs", "records.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/engine.rs", "self.entries.len()", "the block directory entries, whose count LIMIT-06 held before the directory was parsed"),
+    ("crates/pvec-container/src/reader.rs", "request.blocks.len()", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/reader.rs", "chunks.len()*6", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-container/src/compress.rs", "declared", "the public owned decode: the reader decodes through decompress_into into storage the accountant reserved, and the callers of this one (fuzz seeds and the reference decoder) pass a directory entry length"),
+    ("crates/pvec-container/src/blocks/aligned.rs", "bytes.len().div_ceil(8)", "sized by a slice or collection already in memory that the caller owns, not by a count read from the file"),
+    ("crates/pvec-components/src/source_revision.rs", "FIXED+r.label.len()", "the encoded size of a record whose label is held to 255 bytes by the SRC rules"),
+    ("crates/pvec-codec/src/decode.rs", "kind_count", "checked just above against the bytes left in the block at 8 bytes a kind"),
+    ("crates/pvec-codec/src/decode.rs", "width", "the column count of a fixed kind, a constant of the kind and at most 8"),
+    ("crates/pvec-codec/src/decode.rs", "n", "the row count of a section, whose id column was read first and checked against the bytes left"),
+];
 
 fn production_code(src: &str) -> String {
     let end = src.find("#[cfg(test)]").unwrap_or(src.len());
