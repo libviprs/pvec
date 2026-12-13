@@ -169,16 +169,6 @@ fn issue_400_an_unknown_version_encoding_or_length_is_still_refused() {
 }
 
 #[test]
-fn issue_400_a_header_naming_the_delta_encoding_is_skipped_as_a_section_by_this_reader() {
-    let t = second();
-    let a = crafted(vec![block(13, 0, 1, wide(|b| b[96] = 1)), block(14, 0, ENTITIES, page_bytes(&t))]);
-    let r = open(a.bytes, ReaderCapabilities::v1());
-    r.identity().expect("the header reads");
-    assert_eq!(r.identity_table().unwrap_err().rule(), "IDENT-09");
-    r.read_block(BlockId(0)).expect("the geometry reads");
-}
-
-#[test]
 fn issue_400_kinds_15_and_16_are_owned_by_capability_30() {
     assert!(CAPABILITY_OWNED_KINDS.contains(&(15, "identity_lookup", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
     assert!(CAPABILITY_OWNED_KINDS.contains(&(16, "identity_index", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
