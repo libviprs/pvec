@@ -1,5 +1,4 @@
 //! Issue #215 (R1.1): the raster specification wording. `docs/RASTER.md` exists and carries the layout, the
-//! conversions, the test vector and the rule table; the documents around it say the same thing about kinds 9 and 10.
 
 use pvec_checks::repo_root;
 use std::fs;
@@ -76,5 +75,5 @@ fn migration_and_the_freeze_record_carry_the_new_wording() {
     let f = read("docs/FREEZE-v1.md");
     let row = f.lines().find(|l| l.starts_with("| extension rules")).expect("the extension rules row");
     assert!(row.contains("a capability may own block kinds") && row.contains("2026-"), "row: {row}");
-    assert!(f.contains("capability format version 1.5.0"));
+    assert!(f.contains("capability format version 1.6.0"));
 }

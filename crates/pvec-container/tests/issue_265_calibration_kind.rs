@@ -1,7 +1,4 @@
 //! Issue #265 (#263 slice 1, ADR 0019): kind 11 is reserved for capability 22. A reader without 22 skips the kind
-//! 11 entry from the directory alone and reports `Effect::Uncalibrated`, a reader with it is handed the entry, a
-//! kind 11 entry naming any other capability is refused, 22 can never be declared required, and the step to
-//! format 1.2.0 moves no byte of a file that has no calibration.
 
 mod support;
 
@@ -20,12 +17,10 @@ fn cap(id: u32) -> CapabilityId {
     CapabilityId::new(id)
 }
 
-/// `mixed` plus one opaque kind 11 block naming `capability`, with 22 declared at `requirement`.
 fn calibrated(requirement: Requirement, capability: u16) -> Art {
     let base = art::from_input_with(&mixed(), SEALED);
     rebuild(&base, Integrity::Full, |m, blocks| {
         m.capabilities.push(Declared { id: cap(22), requirement, version: Version::new(1, 0, 0) });
-        // the capability the block names is declared too, so the refusal is about the kind and not NEGOTIATE-05
         if capability != 22 {
             m.capabilities.push(Declared {
                 id: cap(u32::from(capability)),
@@ -103,8 +98,6 @@ fn twenty_two_declared_required_is_refused_at_negotiate_04() {
     assert_eq!(r.rule(), "NEGOTIATE-04");
 }
 
-/// The digests every fixture had at format 1.1.0 (`tests/golden/digests.txt` before #265). The step to 1.2.0
-/// adds a capability nothing here uses, so not one byte may move.
 #[test]
 fn files_without_a_calibration_are_byte_identical_to_what_1_1_0_wrote() {
     let at_1_1_0: BTreeMap<&str, &str> = [
@@ -126,5 +119,5 @@ fn files_without_a_calibration_are_byte_identical_to_what_1_1_0_wrote() {
     for (name, digest) in &here {
         assert_eq!(at_1_1_0.get(name.as_str()), Some(&digest.as_str()), "{name} moved");
     }
-    assert_eq!(pvec_capabilities::FORMAT_VERSION, Version::new(1, 5, 0));
+    assert_eq!(pvec_capabilities::FORMAT_VERSION, Version::new(1, 6, 0));
 }

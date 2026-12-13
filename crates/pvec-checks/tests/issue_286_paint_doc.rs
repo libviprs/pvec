@@ -1,5 +1,4 @@
 //! Issue 286, P1: the docs and the matrix say what the registry says about capabilities 23 and 24, and
-//! `docs/COMPONENT_STREAMS.md` lists the layouts and the new rules. The rule table is the codec's own list.
 
 use pvec_capabilities::{FORMAT_VERSION, Registry, Version, render_markdown};
 use pvec_checks::repo_root;
@@ -11,9 +10,9 @@ fn read(rel: &str) -> String {
 
 #[test]
 fn the_format_version_is_1_5_0_and_the_snapshot_says_so() {
-    assert_eq!(FORMAT_VERSION, Version::new(1, 5, 0));
-    assert!(read("docs/capabilities.toml").contains("format_version = \"1.5.0\""));
-    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.5.0 today"));
+    assert_eq!(FORMAT_VERSION, Version::new(1, 6, 0));
+    assert!(read("docs/capabilities.toml").contains("format_version = \"1.6.0\""));
+    assert!(read("docs/COMPATIBILITY.md").contains("`FORMAT_VERSION`, 1.6.0 today"));
 }
 
 #[test]
@@ -111,7 +110,6 @@ fn p3_the_registry_docs_and_matrix_know_capability_26() {
     assert!(read("tests/compat/matrix.txt").contains("case old-reader-clip-file-open-degraded"));
 }
 
-/// The text of section 5.4, up to the next heading.
 fn clip_section() -> String {
     let d = read("docs/PAINT.md");
     let from = d.find("### 5.4 Clips").expect("section 5.4");

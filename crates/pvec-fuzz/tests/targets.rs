@@ -10,7 +10,7 @@ use support::*;
 #[global_allocator]
 static ALLOCATOR: counting_alloc::Counting = counting_alloc::Counting;
 
-const NAMES: [&str; 20] = [
+const NAMES: [&str; 21] = [
     "fuzz_header",
     "fuzz_directory_traversal",
     "fuzz_immediate_blocks",
@@ -31,6 +31,7 @@ const NAMES: [&str; 20] = [
     "fuzz_identity_blocks",
     "fuzz_id_map",
     "fuzz_identity_carry",
+    "fuzz_leaf_subblocks",
 ];
 
 #[test]
@@ -52,7 +53,7 @@ fn each_target_has_a_libfuzzer_entry_point_in_the_fuzz_workspace() {
         assert!(manifest.contains(&format!("name = \"{name}\"")), "fuzz/Cargo.toml has no bin {name}");
     }
     let root = std::fs::read_to_string(repo().join("Cargo.toml")).unwrap();
-    assert!(root.contains("exclude = [\"spikes\", \"fuzz\"]"), "libfuzzer-sys stays out of the root lock");
+    assert!(root.contains("exclude = [\"spikes\", \"fuzz\""), "libfuzzer-sys stays out of the root lock");
     assert!(!std::fs::read_to_string(repo().join("Cargo.lock")).unwrap().contains("libfuzzer-sys"));
 }
 
@@ -254,6 +255,23 @@ fn the_source_revision_target_reaches_its_parser_and_each_rule_it_is_for() {
     assert!(ok >= 3, "only {ok} seeds parse");
     for input in &inputs {
         assert_eq!(panics(|| drop(pvec_fuzz::fuzz_source_revision(input))), None);
+    }
+}
+
+#[test]
+fn the_leaf_subblocks_target_reaches_its_parser_and_each_rule_it_is_for() {
+    let seeds = corpus();
+    let inputs = for_target("fuzz_leaf_subblocks", &seeds);
+    assert!(inputs.len() >= 40, "only {} seeds", inputs.len());
+    let words: std::collections::BTreeSet<String> =
+        inputs.iter().map(|i| pvec_fuzz::fuzz_leaf_subblocks(i)).collect();
+    for want in
+        ["ok", "SUBBLK-01", "SUBBLK-02", "SUBBLK-03", "SUBBLK-04", "SUBBLK-05", "SUBBLK-06", "SUBBLK-08"]
+    {
+        assert!(words.contains(want), "no seed reaches {want}: {words:?}");
+    }
+    for input in &inputs {
+        assert_eq!(panics(|| drop(pvec_fuzz::fuzz_leaf_subblocks(input))), None);
     }
 }
 
