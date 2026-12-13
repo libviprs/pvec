@@ -1,6 +1,3 @@
-//! The read side of stable ids at the facade root (issue #348, from the container's identity section of #347). The
-//! writer side (`push_keyed`, `PvecWriter::identity`) is the facade step of #347 and is not here.
-
 use crate::reader::container;
 use crate::{EntityId, PvecError, PvecReader};
 use pvec_container::identity::{IDENTITY_IDS_KIND, IDS_PER_PAGE, IdentityHeader, Resolution};
@@ -30,7 +27,6 @@ impl PvecReader {
 
     /// What became of `id`, read at revision `seen` of `lineage`: live and unchanged, live and changed since, retired,
     /// or unknown (another lineage, an id this artifact never handed out, a later revision, or no identity at all).
-    /// Nothing is answered by position.
     pub fn resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError> {
         Ok(match self.inner.identity_table().map_err(container)? {
             Some(table) => table.resolve(lineage, seen, id),
@@ -75,8 +71,6 @@ mod tests {
         }
     }
 
-    /// Two revisions of a lineage over the same two entities, the second with the entity at key "b" edited. The
-    /// facade has no writer call for identity yet, so the table goes in through the container writer.
     fn revisions() -> (Vec<u8>, Vec<u8>, IdentityHeader) {
         let keys: [&[u8]; 2] = [b"a", b"b"];
         let line = |x: f64| {

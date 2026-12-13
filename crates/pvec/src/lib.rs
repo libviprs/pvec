@@ -1,12 +1,4 @@
 //! The PVec facade (issue P7.1): the semantic reader and writer surface, and nothing of the encoding.
-//!
-//! A consumer compiles against curve semantics here, not against the block layout of
-//! `pvec-container`. The frozen-intent core is [`PvecReader`], [`PvecWriter`], [`Manifest`],
-//! [`CapabilityId`], [`EntityId`], [`Curve`], [`CurveRef`], [`Domain`], [`Bounds2`], [`Transform2`] and
-//! [`PvecError`], plus the component payloads under [`components`]. It is frozen at P8.7, and until then
-//! the snapshot in `public-api.txt` is what makes any change loud. The streaming types sit behind the
-//! `unstable-stream` feature in `unstable` and have their own snapshot. Nothing from `pvec-container`
-//! is re-exported; `docs/API.md` has the semver rule for each part.
 #![deny(missing_docs)]
 
 mod bounds;

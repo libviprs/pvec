@@ -1,7 +1,6 @@
 //! Issue #348 (E4.1, EPIC E): the read side of stable ids is stable. The types and the four reader methods resolve from
 //! the facade root with the default features, every enum and struct is `#[non_exhaustive]`, and the id map reader
 //! stays out of the root. The writer side (`push_keyed`, `PvecWriter::identity`) is the facade step of #347.
-
 use pvec::{
     Bounds2, Curve, EntityId, IdentityHeader, Manifest, Point2, PvecReader, PvecWriter, Resolution, StableId,
 };
@@ -30,8 +29,6 @@ fn issue_348_an_artifact_without_identity_answers_none_and_unknown() {
     assert_eq!(r.identity_ranges(&[], &[]).unwrap(), Vec::<std::ops::Range<u64>>::new());
 }
 
-/// A match with no wildcard arm would not compile if the enum were exhaustive from outside, and one with it does
-/// not warn when it is, so the test is that this compiles and that the arm is the one taken.
 #[test]
 fn issue_348_resolution_is_non_exhaustive() {
     let r = Resolution::Gone;
