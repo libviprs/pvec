@@ -4,8 +4,21 @@ use std::fs;
 use std::path::PathBuf;
 
 const CANDIDATES: [&str; 15] = [
-    "#336", "#337", "#338", "#339", "#340", "#341", "#342", "#343", "#344", "#345", "#346", "#347", "libviprs/libviprs#1831",
-    "libviprs/libviprs#1832", "libviprs/libviprs#1834",
+    "#336",
+    "#337",
+    "#338",
+    "#339",
+    "#340",
+    "#341",
+    "#342",
+    "#343",
+    "#344",
+    "#345",
+    "#346",
+    "#347",
+    "libviprs/libviprs#1831",
+    "libviprs/libviprs#1832",
+    "libviprs/libviprs#1834",
 ];
 const VERDICTS: [&str; 4] = ["runs", "runs after", "measure first", "does not run"];
 
@@ -25,8 +38,15 @@ fn every_candidate_has_a_row_with_a_verdict_and_a_baseline_cell() {
     let text = gate();
     for id in CANDIDATES {
         let cells: Vec<&str> = row(&text, id).split('|').map(str::trim).collect();
-        assert!(cells.len() >= 7, "{id}: a row has the candidate, primary metric, baseline, spread, armed and verdict cells");
-        assert!(VERDICTS.contains(&cells[cells.len() - 2]), "{id}: the last cell is not a verdict: {}", cells[cells.len() - 2]);
+        assert!(
+            cells.len() >= 7,
+            "{id}: a row has the candidate, primary metric, baseline, spread, armed and verdict cells"
+        );
+        assert!(
+            VERDICTS.contains(&cells[cells.len() - 2]),
+            "{id}: the last cell is not a verdict: {}",
+            cells[cells.len() - 2]
+        );
         assert!(!cells[3].is_empty(), "{id}: no baseline cell");
     }
 }
@@ -35,7 +55,10 @@ fn every_candidate_has_a_row_with_a_verdict_and_a_baseline_cell() {
 fn a_metric_the_a_a_spread_cannot_resolve_says_its_line_is_not_armed() {
     let text = gate();
     for id in ["#336", "#339", "#341"] {
-        assert!(row(&text, id).contains("not armed"), "{id}: a timing read from the disturbed A/A must say not armed");
+        assert!(
+            row(&text, id).contains("not armed"),
+            "{id}: a timing read from the disturbed A/A must say not armed"
+        );
     }
     for id in ["#338", "libviprs/libviprs#1832"] {
         assert!(row(&text, id).contains("armed (exact count)"), "{id}: an exact count is armed");
