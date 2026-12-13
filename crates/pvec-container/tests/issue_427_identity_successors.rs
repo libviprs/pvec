@@ -1,3 +1,4 @@
+//! Issue 427.
 mod support;
 
 use pvec_container::identity::{IdentityTable, Keyed, Previous, Resolution, carry, prove_successors};
@@ -66,7 +67,7 @@ fn issue_427_a_link_proved_from_keys_makes_the_retired_id_answer_successor() {
     let lineage = t.header.lineage;
     assert_eq!(t.resolve(&lineage, 0, id(3)), Resolution::Successor(id(142)));
     assert_eq!(t.resolve(&lineage, 0, id(9)), Resolution::Gone, "no link, no successor");
-    assert!(matches!(t.resolve(&lineage, 0, id(142)), Resolution::Exact(_)));
+    assert!(matches!(t.resolve(&lineage, 1, id(142)), Resolution::Exact(_)));
     assert_eq!(t.header.flags & 3, 3, "the lookup and the successors are announced");
 }
 

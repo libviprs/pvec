@@ -698,7 +698,12 @@ pub fn carry(
     Ok((IdentityTable::new(header, ids, changed)?, map))
 }
 
-pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<(Vec<u64>, Vec<(u64, u64)>), IdentityError> {
+pub(crate) struct Index {
+    pub(crate) firsts: Vec<u64>,
+    pub(crate) successors: Vec<(u64, u64)>,
+}
+
+pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
     use IdentityError::Malformed;
     let word = |at: usize| -> Result<usize, IdentityError> {
         let w = b.get(at..at + 4).ok_or(Malformed)?;
@@ -725,7 +730,7 @@ pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<(Vec<u64>, Vec<(u64
     if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
         return Err(Malformed);
     }
-    Ok((firsts, successors))
+    Ok(Index { firsts, successors })
 }
 
 pub(crate) fn decode_lookup_page(
