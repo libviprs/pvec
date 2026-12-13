@@ -249,7 +249,13 @@ fn issue_e31_mep_1e5_streams_to_the_bytes_new_indexed_gives_for_three_budgets() 
 #[test]
 #[ignore = "a million entities: run in release"]
 fn issue_e31_the_million_entity_entry_streams_to_the_bytes_new_indexed_gives_for_three_budgets() {
-    check("architectural-1e6", &pvec_bench::build("architectural-1e6").unwrap(), &BIG_BUDGETS, Some(MAX_ERROR), usize::MAX);
+    check(
+        "architectural-1e6",
+        &pvec_bench::build("architectural-1e6").unwrap(),
+        &BIG_BUDGETS,
+        Some(MAX_ERROR),
+        usize::MAX,
+    );
 }
 
 #[test]

@@ -11,6 +11,7 @@
 //! `next_id`, in ascending `EntityId` order, and an id below `next_id` that no live entity holds is retired by definition,
 //! so a retired id is never handed out again. The rules and layouts are `docs/IDENTITY.md`.
 
+use crate::compress::{Codec, compress};
 use crate::integrity::sha256;
 use crate::writer::RawBlock;
 use pvec_capabilities::CapabilityId;
@@ -26,6 +27,12 @@ pub const IDENTITY_HEADER_KIND: u16 = 13;
 /// The block kind of an id page.
 pub const IDENTITY_IDS_KIND: u16 = 14;
 
+/// The block kind of a lookup page: reserved and specified under capability 30, no writer emits it yet (`docs/IDENTITY.md` section 8).
+pub const IDENTITY_LOOKUP_KIND: u16 = 15;
+
+/// The block kind of the identity index: reserved and specified under capability 30, no writer emits it yet.
+pub const IDENTITY_INDEX_KIND: u16 = 16;
+
 /// LIMIT-20: the most bytes the header block may be stored as or decode to.
 pub const MAX_IDENTITY_HEADER_BYTES: u32 = 1_024;
 
@@ -36,8 +43,8 @@ pub const IDS_PER_PAGE: u32 = 32_768;
 pub const MAX_KEY_BYTES: usize = 1_024;
 
 const VERSION: u16 = 1;
-/// version, scheme, ordinal, next_id, lineage, parent, id_map.
-const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32;
+/// version, scheme, ordinal, next_id, lineage, parent, id_map, page encoding, reserved, flags, reserved.
+const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32 + 2 + 2 + 4 + 24;
 /// A row of an id page: the id and the revision it last changed at.
 const ROW: usize = 8 + 4;
 const MAP_MAGIC: [u8; 4] = *b"PVIM";
@@ -140,9 +147,13 @@ pub struct IdentityHeader {
     pub scheme: u16,
     /// SHA-256 of the id map this compile wrote.
     pub id_map: [u8; 32],
+    /// How the id pages are laid out: 0 rows, 1 delta. This reader refuses a table that names 1.
+    pub page_encoding: u16,
+    /// Bit 0 a lookup page is present, bit 1 successor records are present, bit 2 a weak list is present. Bits this reader does not know are ignored.
+    pub flags: u32,
 }
 
-/// The bytes of a header: the version, scheme, ordinal, `next_id`, lineage, parent and id map digest, little-endian.
+/// The bytes of a header: the version, scheme, ordinal, `next_id`, lineage, parent, id map digest, page encoding and flags, little-endian, with the reserved bytes zero.
 pub fn encode_header(h: &IdentityHeader) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN);
     out.extend_from_slice(&VERSION.to_le_bytes());
@@ -152,10 +163,14 @@ pub fn encode_header(h: &IdentityHeader) -> Vec<u8> {
     out.extend_from_slice(&h.lineage);
     out.extend_from_slice(&h.parent);
     out.extend_from_slice(&h.id_map);
+    out.extend_from_slice(&h.page_encoding.to_le_bytes());
+    out.extend_from_slice(&[0; 2]);
+    out.extend_from_slice(&h.flags.to_le_bytes());
+    out.extend_from_slice(&[0; 24]);
     out
 }
 
-/// Parses a header: the size held to LIMIT-20 first, then the version and the length exactly.
+/// Parses a header: the size held to LIMIT-20 first, then the version, the length exactly and the page encoding. Flag bits and reserved bytes are not refused.
 pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError> {
     if b.len() > MAX_IDENTITY_HEADER_BYTES as usize {
         return Err(IdentityError::TooLarge { declared: b.len() as u64 });
@@ -163,7 +178,13 @@ pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError> {
     if b.len() != HEADER_LEN || u16::from_le_bytes([b[0], b[1]]) != VERSION {
         return Err(IdentityError::Malformed);
     }
+    let page_encoding = u16::from_le_bytes([b[96], b[97]]);
+    if page_encoding > 1 {
+        return Err(IdentityError::Malformed);
+    }
     Ok(IdentityHeader {
+        page_encoding,
+        flags: u32::from_le_bytes(b[100..104].try_into().expect("four bytes")),
         scheme: u16::from_le_bytes([b[2], b[3]]),
         ordinal: u32::from_le_bytes(b[4..8].try_into().expect("four bytes")),
         next_id: u64::from_le_bytes(b[8..16].try_into().expect("eight bytes")),
@@ -314,7 +335,13 @@ impl IdentityTable {
             {
                 let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
                 b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
-                out.push(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b));
+                let deflated = compress(Codec::Deflate, &b);
+                let mut block = raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b);
+                if deflated.len() < block.stored.len() {
+                    block.codec = Codec::Deflate.id();
+                    block.stored = deflated;
+                }
+                out.push(block);
             }
         }
         out
@@ -327,6 +354,9 @@ impl IdentityTable {
         entities: u64,
         pages: &[(u32, u32, &[u8])],
     ) -> Result<IdentityTable, IdentityError> {
+        if header.page_encoding != 0 {
+            return Err(IdentityError::Malformed);
+        }
         if header.ordinal == 0 {
             return if pages.is_empty() {
                 IdentityTable::first(header, u32::try_from(entities).map_err(|_| IdentityError::Pages)?)
@@ -415,7 +445,6 @@ impl IdMap {
             ordinal: u32::from_le_bytes(b[8..12].try_into().expect("four bytes")),
             next_id: u64::from_le_bytes(b[12..20].try_into().expect("eight bytes")),
             lineage: b[20..36].try_into().expect("sixteen bytes"),
-            // every record is at least 22 bytes, so the bytes bound what is allocated
             records: Vec::with_capacity(count.min(b.len() / 22)),
         };
         let mut at = MAP_FIXED;
@@ -577,7 +606,6 @@ pub fn carry(
             )
         }
     };
-    // join by exact key bytes: both sides are ascending, so one merge walk finds every key the map holds
     let mut held: Vec<Option<IdMapRecord>> = vec![None; entities.len()];
     if let Some(m) = &old {
         let mut j = 0;
@@ -605,7 +633,16 @@ pub fn carry(
             }
         }
     }
-    let mut header = IdentityHeader { lineage, ordinal, parent, next_id, scheme, id_map: [0; 32] };
+    let mut header = IdentityHeader {
+        lineage,
+        ordinal,
+        parent,
+        next_id,
+        scheme,
+        id_map: [0; 32],
+        page_encoding: 0,
+        flags: 0,
+    };
     let table = IdentityTable::new(header.clone(), ids.clone(), changed.clone())?;
     let map = id_map(&header, entities, &table)?;
     header.id_map = sha256(&map);
