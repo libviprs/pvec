@@ -4,7 +4,7 @@ Part of #335. I rank the candidates of EPIC E on the rows committed in `docs/ben
 
 ## What the baseline can and cannot resolve
 
-The A/A spread I use is the per-case one worked out from the committed A/A pairs (the table in `BASELINE.md`), not the `[spread]` table of `rules.toml`, because that table is the widest case over all cases and the geometry part of it is overstated by a key bug in `harness aa-rules` (described in `BASELINE.md`). With resolve at 3, the 15 percent line is armed for a metric whose spread is at most 5 percent, and the 5 percent regression line only if its spread is at most 1.7 percent.
+The A/A spread I use is the per-case one worked out from the committed A/A pairs (the table in `BASELINE.md`), not the `[spread]` table of `rules.toml`, because that table is the widest case over all cases (the geometry rows are keyed on curve, transform and budget_px since #440, and the regenerated geometry widest cases agree with the per-case table in `BASELINE.md`). With resolve at 3, the 15 percent line is armed for a metric whose spread is at most 5 percent, and the 5 percent regression line only if its spread is at most 1.7 percent.
 
 - Exact counts (bytes, ranges, allocations, stored bytes, index bytes): spread 0, both lines armed.
 - Geometry `ns_per_tess`: median case 4.7 percent, widest 15 percent. The 15 percent line is armed on the median case only, the 5 percent line is not.
@@ -54,5 +54,4 @@ The derived display blocks have no issue and stay deferred, as the EPIC says.
 
 - The baseline progressive rows (#334).
 - A quiet rerun of the baseline layout, then #336 again.
-- `harness aa-rules` keyed on `curve`, `transform` and `budget_px` for the geometry rows, then the `[spread]` table regenerated.
 - The viewer's baseline issue linking this one and naming the same fixture ids.
