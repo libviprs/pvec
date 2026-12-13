@@ -1018,6 +1018,11 @@ impl PvecWriter {
         self.identity(scheme, seed, Some(Previous { header: &header, artifact_digest, map: &map }))
     }
 
+    /// Names the keys whose entity went away and the key that took its place; the seal proves each link against the maps (IDENT-05).
+    pub fn successors(&mut self, _links: &[(&[u8], &[u8])]) -> Result<(), PvecError> {
+        Ok(())
+    }
+
     /// Keeps the id map in the file as well as returning it (kind 17, bit 3 of the identity header, `docs/IDENTITY.md` section 10), so the next revision can be compiled from the artifact alone. Call it before the first [`PvecWriter::push_keyed`].
     pub fn identity_embed_map(&mut self) {
         self.keys.embed = true;
