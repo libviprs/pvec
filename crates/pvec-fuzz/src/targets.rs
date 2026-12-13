@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 20] = [
+pub const TARGETS: [(&str, Target); 21] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -42,6 +42,7 @@ pub const TARGETS: [(&str, Target); 20] = [
     ("fuzz_identity_blocks", crate::identity::fuzz_identity_blocks),
     ("fuzz_id_map", crate::identity::fuzz_id_map),
     ("fuzz_identity_carry", crate::identity::fuzz_identity_carry),
+    ("fuzz_leaf_subblocks", fuzz_leaf_subblocks),
 ];
 
 fn input(data: &[u8]) -> Cow<'_, [u8]> {
@@ -52,9 +53,7 @@ fn input(data: &[u8]) -> Cow<'_, [u8]> {
     }
 }
 
-/// The input with its block checksums and artifact digest recomputed over the layout it already has, when
-/// that layout parses. Nothing else is touched, so a hostile layout stays hostile; only the checksum no
-/// longer gives it away.
+/// The input with its block checksums and artifact digest recomputed over the layout it already has, when that layout parses.
 pub fn reseal(data: &[u8]) -> Option<Vec<u8>> {
     let layout = Layout::of(data)?;
     let mut out = data.to_vec();
@@ -179,8 +178,7 @@ fn six_blocks(data: &[u8]) -> Option<[&[u8]; 6]> {
     Some(out)
 }
 
-/// The six advanced blocks (records, knots, weights, control points, segments, trims), framed as six `u32`
-/// lengths and then the blocks.
+/// The six advanced blocks (records, knots, weights, control points, segments, trims), framed as six `u32` lengths and then the blocks.
 pub fn fuzz_advanced_blocks(data: &[u8]) -> String {
     let Some(blocks) = six_blocks(data) else { return "short".to_string() };
     let aligned: Vec<AlignedBytes> = blocks.iter().map(|b| AlignedBytes::from_bytes(b)).collect();
@@ -238,8 +236,8 @@ pub fn fuzz_advanced_blocks(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
 /// What the reader did with a block whose codec, declared length and stored bytes the input chose.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Boundary {
     /// The input is shorter than its frame.
     NotFramed,
@@ -270,9 +268,7 @@ fn base_manifest() -> &'static Manifest {
     })
 }
 
-/// Frames the input as `[codec: u8][declared length: u32 le][stored bytes]`, lays it out as a one-block
-/// artifact and reads the block back through the reader. A declared length beyond the expansion ratio of the
-/// stored length is a refusal and never a decode.
+/// Frames the input as `[codec: u8][declared length: u32 le][stored bytes]`, lays it out as a one-block artifact and reads the block back through the reader.
 pub fn decompress_boundary(data: &[u8]) -> Boundary {
     let Some((head, stored)) = data.split_at_checked(5) else { return Boundary::NotFramed };
     let declared = u32::from_le_bytes([head[1], head[2], head[3], head[4]]);
@@ -302,8 +298,7 @@ pub fn decompress_boundary(data: &[u8]) -> Boundary {
     }
 }
 
-/// What a decompress boundary does with the stream: see [`decompress_boundary`]. It asserts the expansion
-/// ratio, so a bomb that is decoded is a crash and not a slow input.
+/// What a decompress boundary does with the stream: see [`decompress_boundary`].
 pub fn fuzz_decompress_boundary(data: &[u8]) -> String {
     into_slice_agrees_with_the_allocating_path(data);
     match decompress_boundary(data) {
@@ -443,12 +438,7 @@ pub fn fuzz_raster_index(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// A tile and the placement it is under, framed as `[codec][edge][format][bytes]`: the codec id (1 PNG, 2 JPEG,
-/// 3 WebP, anything else an unknown codec), the edge in units of 128 (2 is 256, 4 is 512, 8 is 1024, and every other
-/// value is an edge the tile will not match), the format (the low two bits are the channels less one, bit 2 says
-/// one bit deep and not eight), then the bytes of the tile. This is the sniffers' target: the first image-header
-/// parsers in the workspace, which read a constant number of bytes of whatever they are given. A tile that passes
-/// has to be what the contract says it is, so a sniffer that accepts something it should not is a crash.
+/// A tile and the placement it is under, framed as `[codec][edge][format][bytes]`: the codec id (1 PNG, 2 JPEG, 3 WebP, anything else an unknown codec), the edge in units of 128 (2 is 256, 4 is 512, 8 is 1024, and every other value is an edge the tile will not match), the format (the low two bits are the channels less one, bit 2 says one bit deep and not eight), then the bytes of the tile.
 pub fn fuzz_raster_headers(data: &[u8]) -> String {
     let Some((head, bytes)) = data.split_at_checked(3) else { return "short".to_string() };
     let (codec, edge) = (head[0], u32::from(head[1]) * 128);
@@ -495,14 +485,10 @@ pub fn fuzz_raster_headers(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// The bytes in front of the container in a `fuzz_vector_plan` input: the viewport (four `f64`), the scale, the
-/// prefetch margin in pixels, the tier budget and the decoded budget (`u64` each, 0 meaning none for the second).
+/// The bytes in front of the container in a `fuzz_vector_plan` input: the viewport (four `f64`), the scale, the prefetch margin in pixels, the tier budget and the decoded budget (`u64` each, 0 meaning none for the second).
 pub const VECTOR_PLAN_FRAME: usize = 64;
 
-/// A viewport plan over an artifact (issue pvec#345): the frame names a viewport, a margin and the two budgets,
-/// the rest is a container with a spatial directory. The plan, tiered and not, never panics, every request's
-/// `decoded_bytes` is the sum over its blocks, the classes add up to the requests, and a plan under a decoded
-/// budget is under it unless it is one request holding one block.
+/// A viewport plan over an artifact (issue pvec#345): the frame names a viewport, a margin and the two budgets, the rest is a container with a spatial directory.
 pub fn fuzz_vector_plan(data: &[u8]) -> String {
     use pvec_stream::{Aabb, SpatialDirectory, Tier0Leaves, ViewportConfig, ViewportQuery};
     let Some((f, file)) = data.split_at_checked(VECTOR_PLAN_FRAME) else { return "short".to_string() };
@@ -563,9 +549,7 @@ pub fn fuzz_vector_plan(data: &[u8]) -> String {
 /// The bytes of a `fuzz_raster_plan` input: grid, tile lookup seed, request limits, placement and viewport.
 pub const RASTER_PLAN_FRAME: usize = 116;
 
-/// A raster placement and a viewport (pvec#220), framed as little endian
-/// `[width u32][height u32][edge selector u8][levels u8][channels u8][slot seed u8][gap u32][max request u32]`
-/// `[max plan decoded bytes u64][pixel_to_source 6 x f64][min x, min y, max x, max y, scale 5 x f64]`.
+/// A raster placement and a viewport (pvec#220), framed as little endian `[width u32][height u32][edge selector u8][levels u8][channels u8][slot seed u8][gap u32][max request u32]` `[max plan decoded bytes u64][pixel_to_source 6 x f64][min x, min y, max x, max y, scale 5 x f64]`.
 pub fn fuzz_raster_plan(data: &[u8]) -> String {
     use pvec_container::BlockId;
     use pvec_stream::{Aabb, RasterGrid, RasterPlanError, TileSlot, ViewportQuery, plan_raster};
@@ -652,11 +636,7 @@ pub fn fuzz_raster_plan(data: &[u8]) -> String {
     if plan.tiles.is_empty() { "empty".to_string() } else { "ok".to_string() }
 }
 
-/// A PMTiles archive handed to the raster import (pvec#222): the archive reader, the `vnd.pvec` placement text and
-/// the import checks, over bytes an archive from anywhere can carry. The limits are small, so an input cannot make
-/// the target allocate what it claims. An archive that reads has to be one the writer would write back to the same
-/// tiles, its tiles have to sit at distinct addresses of their zoom, and an import that succeeds has to give a
-/// placement the stream encoder accepts and tiles inside its pyramid; anything else is a crash.
+/// A PMTiles archive handed to the raster import (pvec#222): the archive reader, the `vnd.pvec` placement text and the import checks, over bytes an archive from anywhere can carry.
 pub fn fuzz_raster_archive(data: &[u8]) -> String {
     use pvec_interchange::pmtiles::{
         RasterReadLimits, import_raster, placement_from_json, read_raster_archive, write_raster_archive,
@@ -707,9 +687,7 @@ pub fn fuzz_raster_archive(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// One payload of the fill paint stream (capability 25, `docs/PAINT.md` section 2.4). A payload that parses must
-/// encode to the bytes it came from, so a decoder that accepts what the writer would refuse is a crash, and every
-/// count, gradient and tiling it holds is inside the ceilings the layout promises.
+/// One payload of the fill paint stream (capability 25, `docs/PAINT.md` section 2.4).
 pub fn fuzz_fill_paint(data: &[u8]) -> String {
     use pvec_components::{
         FillPaintStream, FillSource, GradientCoords, MAX_STOPS, MAX_TILING_POINTS, TilingPrimitive,
@@ -751,10 +729,7 @@ pub fn fuzz_fill_paint(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// The calibration block (kind 11, `docs/CALIBRATION.md`, ADR 0019), the parser the reader runs at open over
-/// hostile bytes. A block that parses must encode to the bytes it came from, so a parser that accepts a block the
-/// writer would not write is a crash; its affine passes NP-19, its counts are inside their caps, and the residual
-/// check of `pvec validate` runs on it without panicking.
+/// The calibration block (kind 11, `docs/CALIBRATION.md`, ADR 0019), the parser the reader runs at open over hostile bytes.
 pub fn fuzz_calibration(data: &[u8]) -> String {
     use pvec_components::{MAX_CALIBRATION_POINTS, check_residual, decode_calibration, encode_calibration};
     let c = match decode_calibration(data) {
@@ -779,9 +754,7 @@ pub fn fuzz_calibration(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// The source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346), the parser the reader runs at open over
-/// hostile bytes. A record that parses must encode to the bytes it came from, so a parser that accepts a record the
-/// writer would not write is a crash, and its label is inside its cap.
+/// The source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346), the parser the reader runs at open over hostile bytes.
 pub fn fuzz_source_revision(data: &[u8]) -> String {
     use pvec_components::{MAX_SOURCE_LABEL, decode_source_revision, encode_source_revision};
     let r = match decode_source_revision(data) {
@@ -797,11 +770,35 @@ pub fn fuzz_source_revision(data: &[u8]) -> String {
     "ok".to_string()
 }
 
-/// The scene plan and the clip tree (`pvec-scene`, `docs/PAINT.md` sections 2.2 and 5.3) over hostile paint order
-/// and clip payloads. The input is six bytes (strokes, fills, texts, rasters, the bands of the rasters one bit
-/// each, the batch limit) and a split byte, then the paint order payload up to the split and the clip payload after
-/// it. Whatever the payloads hold, the plan names every item once, a plan that gave up equals the legacy plan, and
-/// every item is either in a run of the clip tree or counted in a `ClipUnbuildable`.
+/// The sub-blocked leaf (kind 18, capability 31, ADR 0024) over hostile bytes: the table is parsed and every count, offset and length is checked.
+pub fn fuzz_leaf_subblocks(data: &[u8]) -> String {
+    use pvec_container::subblocks::{decode_part, parse_table, table_len};
+    let Ok(block_len) = u32::try_from(data.len()) else {
+        return "long".to_string();
+    };
+    let table = match parse_table(data, block_len) {
+        Ok(t) => t,
+        Err(e) => return e.rule().to_string(),
+    };
+    assert!(table_len(table.entries.len() as u32) <= data.len() as u64);
+    let mut reached = "ok";
+    let mut end = table_len(table.entries.len() as u32);
+    for (i, e) in table.entries.iter().enumerate() {
+        let (from, to) = (u64::from(e.offset), u64::from(e.offset) + u64::from(e.stored_length));
+        assert!(
+            from >= end && to <= data.len() as u64,
+            "a table that parses names a range the block cannot hold"
+        );
+        end = to;
+        match decode_part(&table, i, &data[from as usize..to as usize]) {
+            Ok(decoded) => assert_eq!(decoded.len(), e.decoded_length as usize),
+            Err(err) => reached = err.rule(),
+        }
+    }
+    reached.to_string()
+}
+
+/// The scene plan and the clip tree (`pvec-scene`, `docs/PAINT.md` sections 2.2 and 5.3) over hostile paint order and clip payloads.
 pub fn fuzz_scene_plan(data: &[u8]) -> String {
     use pvec_capabilities::{CapabilityId, ids};
     use pvec_components::{Band, ItemKind, Stream};

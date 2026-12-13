@@ -1,12 +1,4 @@
 //! Capability negotiation and unknown-block skipping (issue P4.7).
-//!
-//! A reader that meets a block it has never heard of has to skip it correctly without parsing its
-//! payload, or every future capability is a breaking change. This module is the match between what a file
-//! declares (its manifest's capability list, from P3.4, and the descriptors of its blocks) and what a
-//! build supports ([`ReaderCapabilities`]), and the three outcomes of it: [`Outcome::Open`],
-//! [`Outcome::OpenDegraded`] with a report of what was skipped, and [`Outcome::Refuse`] naming the
-//! capability and its version. Chapter 5 of `docs/CONTAINER.md` is the contract and is rendered from the
-//! constants here.
 
 use crate::directory::{BlockEntry, BlockKind};
 use crate::manifest::Manifest;
@@ -41,8 +33,7 @@ impl ReaderCapabilities {
         ReaderCapabilities { version, supported: Vec::new() }
     }
 
-    /// Supports capability `id` up to `major.minor`: files at that major and any minor opens, since a
-    /// newer minor only adds.
+    /// Supports capability `id` up to `major.minor`: files at that major and any minor opens, since a newer minor only adds.
     pub fn with(mut self, id: CapabilityId, major: u16, minor: u16) -> ReaderCapabilities {
         self.supported.retain(|(i, _, _)| *i != id);
         self.supported.push((id, major, minor));
@@ -153,15 +144,12 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30, kind 18 belongs to capability 31) names another capability, or none",
     ),
 ];
 
-/// The block kinds a capability owns, outside `BlockKind::ALL`: the kind id, its name and the owner
-/// (ADR 0018, ADR 0019). A block of one of these kinds must name its owner in its directory entry (`NEGOTIATE-06`);
-/// a reader that implements the owner is handed the block, and one that does not skips it as a kind it does
-/// not know. `DIR-02` is untouched: a kind the format defines still names no capability.
-pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9] = [
+/// The block kinds a capability owns, outside `BlockKind::ALL`: the kind id, its name and the owner (ADR 0018, ADR 0019).
+pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 10] = [
     (9, "raster_index", CapabilityId::new(21)),
     (10, "raster_tiles", CapabilityId::new(21)),
     (11, "calibration", CapabilityId::new(22)),
@@ -171,6 +159,7 @@ pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9] = [
     (15, "identity_lookup", CapabilityId::new(30)),
     (16, "identity_index", CapabilityId::new(30)),
     (17, "identity_map", CapabilityId::new(30)),
+    (18, "leaf_subblocks", CapabilityId::new(31)),
 ];
 
 impl fmt::Display for Refusal {
@@ -298,8 +287,7 @@ pub struct PartialOpen {
     pub capabilities: Vec<SkippedCapability>,
     /// The blocks skipped, in directory order.
     pub blocks: Vec<SkippedBlock>,
-    /// The entities in the file, all of which a skipped capability may apply to. Which of them a skipped
-    /// stream names is in its payload, which is not read.
+    /// The entities in the file, all of which a skipped capability may apply to.
     pub entities: u64,
 }
 
@@ -337,10 +325,7 @@ impl PartialOpen {
         self.capabilities.is_empty() && self.blocks.is_empty()
     }
 
-    /// The decision on re-writing: a rewrite that goes through the decoded model cannot carry what the
-    /// reader did not decode, so it refuses when anything was skipped. A tool that must keep the blocks
-    /// byte for byte copies them raw (`ContainerReader::read_stored` and `writer::assemble`), which
-    /// preserves them exactly.
+    /// The decision on re-writing: a rewrite that goes through the decoded model cannot carry what the reader did not decode, so it refuses when anything was skipped.
     pub fn ensure_lossless_rewrite(&self) -> Result<(), RewriteRefused> {
         if self.is_empty() { Ok(()) } else { Err(RewriteRefused { skipped: self.skipped_ids() }) }
     }
@@ -437,9 +422,6 @@ fn effect_of(id: CapabilityId) -> Effect {
 }
 
 /// Negotiates `manifest` and the block directory against `reader`.
-///
-/// Reads only what the manifest and the descriptors say: no payload is looked at, so what is skipped is
-/// skipped from its descriptor alone.
 pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCapabilities) -> Outcome {
     if manifest.min_reader > reader.version {
         return Outcome::Refuse(Refusal::ReaderTooOld {
@@ -578,8 +560,7 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
     Outcome::OpenDegraded(PartialOpen { capabilities: skipped, blocks, entities })
 }
 
-/// A capability the file declares at a newer minor version than the reader implements. The reader reads
-/// the subset it understands, since a minor only adds, and reports the gap.
+/// A capability the file declares at a newer minor version than the reader implements.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VersionGap {
     /// The capability.
@@ -590,8 +571,7 @@ pub struct VersionGap {
     pub supported: (u16, u16),
 }
 
-/// The capabilities `manifest` declares at a newer minor version of a major the reader implements,
-/// ascending by id.
+/// The capabilities `manifest` declares at a newer minor version of a major the reader implements, ascending by id.
 pub fn version_gaps(manifest: &Manifest, reader: &ReaderCapabilities) -> Vec<VersionGap> {
     let mut gaps: Vec<VersionGap> = manifest
         .capabilities
@@ -609,7 +589,6 @@ pub fn version_gaps(manifest: &Manifest, reader: &ReaderCapabilities) -> Vec<Ver
     gaps
 }
 
-/// Chapter 5 of `docs/CONTAINER.md`, rendered from the constants.
 pub(crate) fn render_chapter() -> String {
     let mut s = String::new();
     s.push_str(
@@ -648,7 +627,7 @@ when it is set (`DIR-04`);\n\
 * a block with a codec the reader does not know is skipped on the same terms (`DIR-05`);\n\
 * a block whose capability the reader skipped is skipped with it;\n\
 * a block of a kind a capability owns (kinds 9 and 10, which belong to capability 21, kind 11, which belongs to \
-capability 22, kind 12, which belongs to capability 29, and kinds 13 to 16, which belong to capability 30; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
+capability 22, kind 12, which belongs to capability 29, kinds 13 to 17, which belong to capability 30, and kind 18, which belongs to capability 31; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
 know, naming the capability from its entry, when it does not. It must name its owner and no other capability \
 (`NEGOTIATE-06`).\n\n\
 A skipped block is not fetched, not checksummed, not decompressed, not parsed and not counted in a read plan, and \

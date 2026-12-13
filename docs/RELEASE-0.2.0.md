@@ -18,7 +18,8 @@ Everything below is on main today.
 * **A plan contract for an outside scheduler.** `decoded_bytes` on each planned request and class, `ViewportQuery::decoded_budget`, local Tier 0 and bounded stale work (#345).
 * **Revision identity.** Capability 29 `source_revision`, block kind 12, `SourceRevision`, `ArtifactDescriptor` and `block_checksum` (#346, promoted to the facade root in #348).
 * **Stable entity ids.** Capability 30 `identity`, block kinds 13 and 14, `StableId`, `IdentityTable`, `IdMap` and `carry`. An id is allocated from the source's own keys, carried forward through an id map and never reused (#347).
-* **Format 1.5.0.** Both new capabilities are optional, so an older reader opens the file degraded and reads the same geometry. A file written with them off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
+* **Leaf sub-blocks.** Capability 31 `leaf_subblocks` (class layout, required), block kind 18, `ContainerWriter::leaf_subblock_bytes`, off by default (ADR 0024, #430).
+* **Format 1.6.0.** Capabilities 29 and 30 are optional, so an older reader opens a file that carries them degraded and reads the same geometry. Capability 31 is required: a file written with `leaf_subblock_bytes` is refused by a reader that lacks it, with NEGOTIATE-01 naming 31. A file written with all three off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
 * **New limits.** LIMIT-19 (`max_source_revision_bytes`) and LIMIT-20 (`max_identity_header_bytes`).
 * **Fuzzing.** New targets for the decompress boundary, the budget walk and vector plans; see `FUZZING.md` for the runs and what they do not claim (#350).
 * **Measurements.** The leaf sweep (`bench/LEAF-SWEEP.md`), the adoption rules (`bench/rules.toml`), the Tier 0 cost and prefetch rows and the 10^8 writer row are in `bench/` and `bench/TUNING.md`.
@@ -36,10 +37,11 @@ surface only grows (`public-api.txt` and `public-api-unstable.txt` show addition
 | pvec-container | `ReadStats` is `non_exhaustive` and gains six fields; `ReaderConfig` gains `recycle_bytes` | use the constructor or `Default`, not a struct literal |
 | pvec-container | `ReaderConfig` is `#[non_exhaustive]` (#407): a struct literal, with or without `..ReaderConfig::default()`, no longer compiles outside the crate | build from `ReaderConfig::default()` and assign the fields you change |
 | pvec-components | `SourceRevision` is `#[non_exhaustive]` (#407) and gains `SourceRevision::new`; it is at the stable root of `pvec`, and capability 30 stays provisional | build it with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`; to change one field of a record, clone it and assign |
+| pvec-container, pvec | `Accountant`, `Reservation`, `AdvancedSet`, `DecodedBlock`, `ContainerReader`, `AsyncContainerReader`, `ContainerWriter` and `pvec::PvecWriter` no longer implement `UnwindSafe` and `RefUnwindSafe`, because the accountant now holds the host budget as an `Arc<dyn HostBudget>` | only a consumer that passes one of them across `catch_unwind` or a `&` into it: wrap it in `AssertUnwindSafe` |
 | pvec-container | `engine::Core::decode` takes the recycled buffer and a scratch vector and returns the two copy counts with the block | only a consumer that calls the engine directly; semver-checks does not reach it, the `api.txt` snapshot shows it |
-| pvec-container | `CAPABILITY_OWNED_KINDS` has 6 rows, not 3 | only a consumer that indexes it |
+| pvec-container | `CAPABILITY_OWNED_KINDS` has 10 rows, not 3 | only a consumer that indexes it |
 | pvec-stream | `PlannedRequest` and `ClassMetrics` gain `decoded_bytes: u64`, `ViewportQuery` gains `decoded_budget: Option<u64>` | `decoded_budget: None` keeps the plan as it was; `ViewportQuery::new` is unaffected |
-| pvec-capabilities | registry entries 29 and 30; `FORMAT_VERSION` is 1.5.0 | a registry snapshot taken at 1.4.0 needs a new snapshot |
+| pvec-capabilities | registry entries 29, 30 and 31 (`Class::Layout` and `WriteError::LeafSubBlocks` are non-breaking additions); `FORMAT_VERSION` is 1.6.0 | a registry snapshot taken at 1.4.0 needs a new snapshot |
 
 ## Known limitations
 
@@ -49,13 +51,13 @@ I am not claiming more than the records say.
 * The index, layout and progressive-tier gates that were red at 0.1.0 are not shown green by anything on main. The leaf sweep says which option would move them; whether it is adopted is still open (#344).
 * The four hour fuzz run is done for two targets (4.0 h each, x86_64 only); the other targets ran 1.94 h or less and neither architecture ran every target for 4 hours (`FUZZING.md`, "What is not claimed").
 * The second gate of the architecture spec for the 2D side (fidelity, memory and streaming across native, WebGPU and WebGL2) is shared with a viewer. The share here is native and wasm32, with no GPU, and these notes do not claim the whole gate.
-* Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15 and 16 and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
+* Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15, 16 and 17 (the id map kept in the artifact, IDENT-12, bit 3 of the identity header) and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
 * What a PDF's stable ids can and cannot promise is in `ENTITY_ID.md`; a PDF has no source handle, so its ids depend on content keys.
 * The crate packages carry no README and no license text of their own (see "What blocks publishing").
 
 ## How to go back
 
-Pin `=0.1.0` of all nine crates. Both new capabilities are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`), and a file written with both off is byte for byte what 1.4.0 wrote.
+Pin `=0.1.0` of all nine crates. Capabilities 29 and 30 are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`). Capability 31 is required, so a file written with `leaf_subblock_bytes` is refused by an older reader, not opened degraded, and the way back is to compile the artifact again with the option off (`pvec migrate --layout new` is #408, not built). A file written with all three off is byte for byte what 1.4.0 wrote.
 
 ## Publish order
 
@@ -94,7 +96,7 @@ Run in a container (`rust:1.99.1-bookworm`, arm64, 2 CPUs, 3 GB, no registry tok
 | `cargo publish --dry-run --allow-dirty -p <each of the nine>` in one command | all nine package, verify (build from the unpacked package) and reach "aborting upload due to dry run". Cargo resolves each crate against a local overlay of the ones before it, in dependency order |
 | the same, one crate at a time, at 0.2.0 | crates 2 to 9 fail with "failed to select a version" for the `=0.2.0` pin of a crate that is not on the registry yet. That is expected before the first real upload and is why the single command is the check |
 | the same, one crate at a time, on the unbumped tree (0.1.0) | numeric, geometry, entity, capabilities, codec, components and stream verify against the published 0.1.0 siblings; `pvec-container` and `pvec-facade` fail to build because main uses API that 0.1.0 of their siblings does not have (`ReadError::SourceRevision` and the like). This is the reason the nine go out together |
-| `cargo semver-checks check-release -p <crate>` (v0.52.0) against the registry 0.1.0, per crate | numeric, geometry, entity, capabilities, codec, components and facade: no semver update required. `pvec-container`: 4 major checks fail (new public fields on `Limits` and `ReaderConfig`, new `LimitKind` variants, `ReadStats` marked `non_exhaustive`). `pvec-stream`: 1 major check fails (`decoded_bytes` on `PlannedRequest` and `ClassMetrics`, `decoded_budget` on `ViewportQuery`). All of them are in the table above, and 0.1.0 to 0.2.0 is the allowed place for them |
+| `cargo semver-checks check-release -p <crate>` (v0.52.0) against the registry 0.1.0, per crate | numeric, geometry, entity, capabilities, codec, components and facade: no semver update required. `pvec-container`: 4 major checks fail (new public fields on `Limits` and `ReaderConfig`, new `LimitKind` variants, `ReadStats` and `ReaderConfig` marked `non_exhaustive`, and the unwind-safety auto traits lost by the types in the table above). `pvec-stream`: 1 major check fails (`decoded_bytes` on `PlannedRequest` and `ClassMetrics`, `decoded_budget` on `ViewportQuery`). `pvec-facade`: 1 major check fails (`PvecWriter` loses `UnwindSafe` and `RefUnwindSafe`). Rerun on main at 8eca036 for #407, and every failure is in the table above, and 0.1.0 to 0.2.0 is the allowed place for them |
 | `cargo package --no-verify` per crate | packages: numeric 10 files and 12.7 KiB compressed, capabilities 10 files and 29.0 KiB, components 32 files and 89.2 KiB; the others fail only on the unpublished `=0.2.0` pin |
 
 The real upload order above is the only way to run each crate's own dry run to the end, so the maintainer reruns `--dry-run` for crate N after crate N-1 is live if they want that comparison.

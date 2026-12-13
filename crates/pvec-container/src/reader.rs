@@ -7,8 +7,8 @@ use crate::blocks::hot::{HotBlockView, HotError};
 use crate::blocks::raster::{IndexError, RasterIndex, Tile};
 use crate::blocks::sniff::{TileRefusal, max_tile_bytes, sniff_tile};
 use crate::compress::CodecError;
-use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
+use crate::directory::{BlockEntry, BlockKind};
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
     IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
@@ -20,6 +20,10 @@ use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, Lim
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
 use crate::spill_writer::ByteSink;
+use crate::subblocks::{
+    LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES, declared_count, decode_part,
+    parse_table, table_len,
+};
 use crate::{ContainerError, Header, Manifest};
 use pvec_capabilities::{Reader, Registry};
 use pvec_components::{
@@ -64,9 +68,7 @@ pub struct ReaderConfig {
     pub capabilities: ReaderCapabilities,
     /// Refuse a file that carries no block checksum table or no artifact digest.
     pub require_integrity: bool,
-    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest
-    /// scratch buffer it keeps between decompressions. The storage stays charged to the accountant, so the
-    /// memory bound is the cache plus this; the scratch is not charged, and at most this big. Zero keeps none.
+    /// The bytes of evicted blocks' storage the reader keeps to decode the next blocks into, and the largest scratch buffer it keeps between decompressions.
     pub recycle_bytes: u64,
 }
 
@@ -104,8 +106,7 @@ pub enum ReadError {
     Arena(ArenaError),
     /// The component stream set was refused.
     Stream(StreamError),
-    /// The layout of the file is not the canonical one (`LAYOUT-nn`), or the blocks and the directory
-    /// disagree (`CONSIST-nn`).
+    /// The layout of the file is not the canonical one (`LAYOUT-nn`), or the blocks and the directory disagree (`CONSIST-nn`).
     Layout {
         /// The rule.
         rule: &'static str,
@@ -118,13 +119,11 @@ pub enum ReadError {
     Integrity(IntegrityError),
     /// A required capability is not supported.
     Negotiation(Refusal),
-    /// A raster was refused (`RASTER-nn`, or `LIMIT-14`). The raster is, and the file is not: the geometry and
-    /// every other raster still read.
+    /// A raster was refused (`RASTER-nn`, or `LIMIT-14`).
     Raster(IndexError),
     /// A tile the sniffer refuses (`RASTER-03`, `RASTER-04`): the raster's other tiles and the file read.
     Tile(TileRefusal),
-    /// The raster placement stream is damaged or refused (`RASTER-nn`, `COMP-nn`). The rasters are, the geometry
-    /// and the other streams are not.
+    /// The raster placement stream is damaged or refused (`RASTER-nn`, `COMP-nn`).
     Placement(RasterError),
     /// The calibration is refused (`CAL-nn`, `docs/CALIBRATION.md`). The calibration is, the file is not.
     Calibration(CalibrationError),
@@ -147,8 +146,7 @@ pub enum ReadError {
 }
 
 impl ReadError {
-    /// The rule a refusal is pinned by: the variant name for a header or manifest refusal, `DIR-nn`,
-    /// `HOT-nn`, `ARN-nn`, `STREAM-nn`, `LIMIT-nn`, `LAYOUT-nn` or `CONSIST-nn`.
+    /// The rule a refusal is pinned by: the variant name for a header or manifest refusal, `DIR-nn`, `HOT-nn`, `ARN-nn`, `STREAM-nn`, `LIMIT-nn`, `LAYOUT-nn` or `CONSIST-nn`.
     pub fn rule(&self) -> String {
         match self {
             ReadError::Source(_) => "SOURCE".to_string(),
@@ -224,14 +222,25 @@ impl From<IdentityError> for ReadError {
     }
 }
 
+fn subblock_error(e: SubBlockError) -> ReadError {
+    ReadError::Layout { rule: e.rule(), detail: e.to_string() }
+}
+
+fn subblock_entry(entry: &BlockEntry) -> Result<(), ReadError> {
+    let whole = entry.kind == LEAF_SUBBLOCKS_KIND
+        && u32::from(entry.capability) == pvec_capabilities::ids::LEAF_SUBBLOCKS.get()
+        && entry.codec == 0
+        && entry.stored_length == entry.uncompressed_length;
+    if whole { Ok(()) } else { Err(subblock_error(SubBlockError::Disagrees)) }
+}
+
 impl From<LimitExceeded> for ReadError {
     fn from(e: LimitExceeded) -> ReadError {
         ReadError::Limit(e)
     }
 }
 
-/// A block as it is decoded: aligned bytes whose size is held against the allocation budget until the
-/// block is dropped.
+/// A block as it is decoded: aligned bytes whose size is held against the allocation budget until the block is dropped.
 #[derive(Debug)]
 pub struct DecodedBlock {
     id: BlockId,
@@ -283,8 +292,7 @@ pub struct AdvancedSet {
 }
 
 impl AdvancedSet {
-    /// Parses the six blocks and checks the nesting of the composites against the reader's ceiling
-    /// before any segment is resolved.
+    /// Parses the six blocks and checks the nesting of the composites against the reader's ceiling before any segment is resolved.
     pub fn view(&self) -> Result<CheckedView<'_>, ReadError> {
         let b = &self.blocks;
         let view = AdvancedView::parse(BlockSlices {
@@ -301,9 +309,7 @@ impl AdvancedSet {
     }
 }
 
-/// The advanced curves of a file, read under the reader's limits: a curve whose offset-table entries
-/// declare more control points or knots than the ceiling is refused as a limit before anything is read
-/// out of the arenas.
+/// The advanced curves of a file, read under the reader's limits: a curve whose offset-table entries declare more control points or knots than the ceiling is refused as a limit before anything is read out of the arenas.
 #[derive(Clone, Copy, Debug)]
 pub struct CheckedView<'a> {
     view: AdvancedView<'a>,
@@ -337,8 +343,7 @@ impl<'a> CheckedView<'a> {
     }
 }
 
-/// Counters a reader keeps about itself. New counters are added over time, so build one with
-/// `ReadStats::default()` and set the fields you need.
+/// Counters a reader keeps about itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReadStats {
@@ -360,8 +365,7 @@ pub struct ReadStats {
     pub copied_source: u64,
     /// Bytes copied after the codec ran, into the block's aligned storage.
     pub copied_decode: u64,
-    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to
-    /// grow, one per aligned block that did not land on recycled storage.
+    /// Buffers the reader allocated for blocks: one per fetch, one per decompression whose scratch had to grow, one per aligned block that did not land on recycled storage.
     pub buffers: u64,
     /// Blocks decoded into storage recycled from an evicted block.
     pub recycled: u64,
@@ -402,12 +406,10 @@ struct CacheEntry {
 
 struct Cache {
     map: HashMap<BlockId, CacheEntry>,
-    /// Entries by the tick they were last used at, so the oldest is the first.
     order: BTreeMap<u64, BlockId>,
     bytes: u64,
     budget: u64,
     tick: u64,
-    /// Storage of evicted blocks nobody held, with the room it is still charged for, ready to decode into.
     pool: Vec<(AlignedBytes, Reservation)>,
     pool_bytes: u64,
     recycle_budget: u64,
@@ -535,20 +537,14 @@ struct Shared {
     acct: Accountant,
     cache: Mutex<Cache>,
     counters: Counters,
-    /// The buffer a compressed block is decompressed into, kept between decodes up to `recycle_bytes`.
     scratch: Mutex<Vec<u8>>,
-    /// The raster indexes read so far, parsed and checked, each with the room it holds in the budget.
     rasters: Mutex<HashMap<u32, (Arc<RasterIndex>, Reservation)>>,
-    /// The raster placements, read from the component set the first time a raster is asked for.
     placements: Mutex<Option<Result<Arc<Vec<Placement>>, ReadError>>>,
 }
 
 enum TilePlan {
-    /// The tile is not stored: no bytes and no error.
     NotStored,
-    /// The tile is in the index block, already in hand.
     Inline(Tile, Bytes),
-    /// The tile is a range of a tile block: the offset in the file and the length.
     Range { tile: Tile, offset: u64, len: u32 },
 }
 
@@ -913,9 +909,7 @@ macro_rules! accessors {
             &self.shared.config
         }
 
-        /// Evicts least recently used blocks until the cache holds at most `bytes`, and keeps that as the
-        /// cache's budget. Returns the bytes freed. A block a caller still holds leaves the cache but stays
-        /// charged until the last holder drops it, so this can free less than the cache lost.
+        /// Evicts least recently used blocks until the cache holds at most `bytes`, and keeps that as the cache's budget.
         pub fn set_cache_bytes(&self, bytes: u64) -> u64 {
             let (freed, evicted) = self.shared.cache.lock().map(|mut c| c.shrink(bytes)).unwrap_or((0, 0));
             self.shared.counters.evictions.fetch_add(evicted, Ordering::Relaxed);
@@ -932,21 +926,17 @@ macro_rules! accessors {
             self.shared.stats()
         }
 
-        /// What the open left out because this reader does not support it, or `None` when it left out
-        /// nothing.
+        /// What the open left out because this reader does not support it, or `None` when it left out nothing.
         pub fn partial_open(&self) -> Option<&PartialOpen> {
             self.shared.core.partial.as_ref()
         }
 
-        /// Whether block `id` is in the decoded-block cache right now. It looks and does not touch: the
-        /// block is not made the most recently used and no hit or miss is counted, so a planner can ask
-        /// about many blocks without changing what it is asking about.
+        /// Whether block `id` is in the decoded-block cache right now.
         pub fn is_cached(&self, id: BlockId) -> bool {
             self.shared.cache.lock().map(|c| c.map.contains_key(&id)).unwrap_or(false)
         }
 
-        /// The requests that would fetch `ids`, coalescing blocks whose gap is within the configured
-        /// threshold and never spanning more than the configured request size. Nothing is fetched.
+        /// The requests that would fetch `ids`, coalescing blocks whose gap is within the configured threshold and never spanning more than the configured request size.
         pub fn plan(&self, ids: &[BlockId]) -> Result<Vec<RangeRequest>, ReadError> {
             self.shared.core.plan(ids, self.shared.config.gap_threshold, self.shared.config.max_request_bytes)
         }
@@ -960,17 +950,13 @@ pub struct ContainerReader<S: BlockSource> {
 }
 
 impl<S: BlockSource> ContainerReader<S> {
-    /// Opens an artifact: the first 4 KiB (header and, when it fits, the manifest), the manifest when it
-    /// did not, and the directory. Everything fetched is checked before the next range is asked for.
+    /// Opens an artifact: the first 4 KiB (header and, when it fits, the manifest), the manifest when it did not, and the directory.
     pub fn open(source: S, config: ReaderConfig) -> Result<ContainerReader<S>, ReadError> {
         let acct = Accountant::new(&config.limits);
         ContainerReader::open_with(source, config, acct)
     }
 
-    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget
-    /// ([`Accountant::with_host`]) and may be shared with other readers. Its allocation and work budgets
-    /// must be those of `config.limits`, or the open is refused with the `LimitExceeded` that names the
-    /// budget (the accountant's value as `declared`, the configuration's as `ceiling`).
+    /// As [`ContainerReader::open`], counting against `acct`, which may carry a host budget ([`Accountant::with_host`]) and may be shared with other readers.
     pub fn open_with(
         source: S,
         config: ReaderConfig,
@@ -1011,8 +997,7 @@ impl<S: BlockSource> ContainerReader<S> {
         self.shared.finish_block(id, &stored, decoded)
     }
 
-    /// Several blocks, fetched through [`ContainerReader::plan`]: blocks close together arrive in one
-    /// request. The result is in the order of `ids`.
+    /// Several blocks, fetched through [`ContainerReader::plan`]: blocks close together arrive in one request.
     pub fn read_blocks(&self, ids: &[BlockId]) -> Result<Vec<Arc<DecodedBlock>>, ReadError> {
         let mut found: HashMap<BlockId, Arc<DecodedBlock>> = HashMap::new();
         let mut missing: Vec<BlockId> = Vec::new();
@@ -1043,22 +1028,98 @@ impl<S: BlockSource> ContainerReader<S> {
             .collect()
     }
 
+    /// The blocks of kind 18, the sub-blocked leaves, in directory order.
+    pub fn leaf_subblock_blocks(&self) -> Vec<BlockId> {
+        let skipped = |i: usize| self.shared.core.is_skipped(BlockId(i as u32));
+        (0..self.entries().len())
+            .filter(|i| self.entries()[*i].kind == LEAF_SUBBLOCKS_KIND && !skipped(*i))
+            .map(|i| BlockId(i as u32))
+            .collect()
+    }
+
+    /// The table of a sub-blocked leaf: one range of at most 4 KiB when the leaf has 72 sub-blocks or fewer, two otherwise. The count is checked against the block's length and `MAX_SUBBLOCKS` before the second range is sized by it.
+    pub fn subblock_table(&self, id: BlockId) -> Result<SubBlockTable, ReadError> {
+        let entry = *self.shared.core.check_readable(id)?;
+        subblock_entry(&entry)?;
+        let probe = entry.stored_length.min(TABLE_PROBE_BYTES);
+        let mut head = self.fetch(entry.offset, probe)?;
+        let count = declared_count(&head, entry.stored_length).map_err(subblock_error)?;
+        let wanted = table_len(count) as u32;
+        if wanted > probe {
+            head = self.fetch(entry.offset, wanted)?;
+        }
+        let table = parse_table(&head, entry.stored_length).map_err(subblock_error)?;
+        let total: u64 = table.entries.iter().map(|e| u64::from(e.count)).sum();
+        if total != u64::from(entry.count) {
+            return Err(subblock_error(SubBlockError::Disagrees));
+        }
+        Ok(table)
+    }
+
+    /// One sub-block of a leaf as a decoded hot block, fetched alone: its range is checked against the table, its checksum against its entry.
+    pub fn read_subblock(
+        &self,
+        id: BlockId,
+        table: &SubBlockTable,
+        index: usize,
+    ) -> Result<Arc<DecodedBlock>, ReadError> {
+        let entry = *self.shared.core.check_readable(id)?;
+        subblock_entry(&entry)?;
+        let part = *table.entries.get(index).ok_or_else(|| subblock_error(SubBlockError::Disagrees))?;
+        let end = u64::from(part.offset) + u64::from(part.stored_length);
+        if end > u64::from(entry.stored_length) {
+            return Err(subblock_error(SubBlockError::Range { index: index as u32 }));
+        }
+        let limits = self.shared.core.limits;
+        let ceiling = u64::from(part.stored_length).saturating_mul(u64::from(limits.max_expansion_ratio));
+        if u64::from(part.decoded_length) > ceiling {
+            return Err(ReadError::Limit(LimitExceeded {
+                limit: LimitKind::ExpansionRatio,
+                declared: u64::from(part.decoded_length),
+                ceiling,
+            }));
+        }
+        limits.check(LimitKind::BlockBytes, u64::from(part.decoded_length))?;
+        limits.check(LimitKind::EntitiesPerBlock, u64::from(part.count))?;
+        self.shared.acct.charge_work(u64::from(part.stored_length) + u64::from(part.decoded_length))?;
+        let room = self.shared.reserve(u64::from(part.decoded_length))?;
+        let _in_flight = self.shared.reserve_as(
+            ByteClass::Encoded,
+            u64::from(part.stored_length) + u64::from(part.decoded_length) / 2 * 3,
+        )?;
+        let stored = self.fetch(entry.offset + u64::from(part.offset), part.stored_length)?;
+        let decoded = decode_part(table, index, &stored).map_err(subblock_error)?;
+        let view = HotBlockView::parse(&decoded).map_err(ReadError::Hot)?;
+        if view.len() != part.count as usize || view.kind().id() != entry.subtype {
+            return Err(subblock_error(SubBlockError::Disagrees));
+        }
+        let as_hot = BlockEntry {
+            offset: entry.offset + u64::from(part.offset),
+            stored_length: part.stored_length,
+            uncompressed_length: part.decoded_length,
+            count: part.count,
+            cell: entry.cell,
+            bounds: Some(part.bounds),
+            kind: BlockKind::Hot.id(),
+            subtype: entry.subtype,
+            flags: entry.flags,
+            codec: table.codec.id(),
+            capability: 0,
+        };
+        Ok(Arc::new(DecodedBlock::new(id, as_hot, AlignedBytes::from_bytes_in(&decoded, None), room)))
+    }
+
     /// How many chunks the advanced curves are in (0 when the file has none).
     pub fn advanced_chunk_count(&self) -> Result<usize, ReadError> {
         self.shared.core.advanced_chunks().map(|c| c.len())
     }
 
-    /// The record block of each chunk of the advanced curves, in chunk order: the `block_id` of a
-    /// `PayloadRef` to a row of that chunk.
+    /// The record block of each chunk of the advanced curves, in chunk order: the `block_id` of a `PayloadRef` to a row of that chunk.
     pub fn advanced_record_blocks(&self) -> Result<Vec<BlockId>, ReadError> {
         self.shared.core.advanced_chunks().map(|c| c.iter().map(|six| six[0]).collect())
     }
 
-    /// The six blocks of each of `chunks` (the record block, then the five arenas), chunk after chunk in the
-    /// order given. A caller that wants several chunks puts these in the `read_blocks` call that fetches
-    /// its hot blocks, so the planner coalesces the lot; `advanced` called chunk by chunk makes a plan of
-    /// its own for each. A chunk the file does not have is `NoSuchBlock` with the chunk number in `id` and
-    /// the number of chunks in `blocks`.
+    /// The six blocks of each of `chunks` (the record block, then the five arenas), chunk after chunk in the order given.
     pub fn advanced_chunk_blocks(&self, chunks: &[usize]) -> Result<Vec<BlockId>, ReadError> {
         let all = self.shared.core.advanced_chunks()?;
         let mut out = Vec::with_capacity(chunks.len() * 6);
@@ -1069,8 +1130,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(out)
     }
 
-    /// Chunk `chunk` of the advanced curves (its record block and five arenas, one range when they are
-    /// adjacent), or `None` when the file has no such chunk. Each block is cached on its own.
+    /// Chunk `chunk` of the advanced curves (its record block and five arenas, one range when they are adjacent), or `None` when the file has no such chunk.
     pub fn advanced(&self, chunk: usize) -> Result<Option<AdvancedSet>, ReadError> {
         let chunks = self.shared.core.advanced_chunks()?;
         let Some(ids) = chunks.get(chunk) else { return Ok(None) };
@@ -1089,8 +1149,7 @@ impl<S: BlockSource> ContainerReader<S> {
         check.finish()
     }
 
-    /// The bytes of a block as they are stored, undecoded and unchecked, for a tool that carries a block
-    /// it does not understand. Skipped blocks can be read this way, and only this way.
+    /// The bytes of a block as they are stored, undecoded and unchecked, for a tool that carries a block it does not understand.
     pub fn read_stored(&self, id: BlockId) -> Result<Bytes, ReadError> {
         let (offset, len) = self.shared.core.range_of(id)?;
         let _room = self.shared.admit_gap(len)?;
@@ -1102,10 +1161,7 @@ impl<S: BlockSource> ContainerReader<S> {
         self.shared.core.raster_ids()
     }
 
-    /// The calibration of the file (kind 11, capability 22, ADR 0019): `None` when the file has none or this reader
-    /// skipped it at open. The directory is checked first (`CAL-12`) and the entry's lengths are held to LIMIT-17
-    /// before the block is fetched; the block is then read like any other and parsed. A refusal is an error for
-    /// the calibration only: the file stays open and the geometry reads.
+    /// The calibration of the file (kind 11, capability 22, ADR 0019): `None` when the file has none or this reader skipped it at open.
     pub fn calibration(&self) -> Result<Option<Calibration>, ReadError> {
         let entries = self.entries();
         let mut kind_11 = entries.iter().enumerate().filter(|(_, e)| e.kind == CALIBRATION_KIND);
@@ -1125,9 +1181,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_calibration(block.as_bytes()).map(Some).map_err(ReadError::Calibration)
     }
 
-    /// The source revision record of the file (kind 12, capability 29, issue 346): `None` when the file has none or
-    /// this reader skipped it at open. The directory is checked first (`SRC-06`) and the entry's lengths are held to
-    /// LIMIT-19 before the block is fetched. A refusal is an error for the record only: the file stays open.
+    /// The source revision record of the file (kind 12, capability 29, issue 346): `None` when the file has none or this reader skipped it at open.
     pub fn source_revision(&self) -> Result<Option<SourceRevision>, ReadError> {
         let entries = self.entries();
         let mut kind_12 = entries.iter().enumerate().filter(|(_, e)| e.kind == SOURCE_REVISION_KIND);
@@ -1148,9 +1202,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_source_revision(block.as_bytes()).map(Some).map_err(ReadError::SourceRevision)
     }
 
-    /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader
-    /// skipped it at open. It is read the first time it is asked for, never at open, and its entry's lengths are held
-    /// to LIMIT-20 before the block is fetched. A refusal is an error for the section only: the file stays open.
+    /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader skipped it at open.
     pub fn identity(&self) -> Result<Option<IdentityHeader>, ReadError> {
         let entries = self.entries();
         let mut headers = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_HEADER_KIND);
@@ -1171,10 +1223,7 @@ impl<S: BlockSource> ContainerReader<S> {
         decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
     }
 
-    /// The stable id and revision of last change of every entity (issue 347): the header and, from the second
-    /// revision of the lineage, every id page, checked against the file (IDENT-01 to IDENT-04). `None` when the
-    /// section is absent or skipped. A refusal is an error for the section only, and every id of the artifact is then
-    /// unknown. Nothing here is in a read plan.
+    /// The stable id and revision of last change of every entity (issue 347): the header and, from the second revision of the lineage, every id page, checked against the file (IDENT-01 to IDENT-04).
     pub fn identity_table(&self) -> Result<Option<IdentityTable>, ReadError> {
         let Some(header) = self.identity()? else {
             return Ok(None);
@@ -1381,9 +1430,7 @@ impl<S: BlockSource> ContainerReader<S> {
         }
     }
 
-    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
-    /// through the counted request path so [`ReadStats`] sees it. `None` when the file has no table, has no such
-    /// block, or the range cannot be read. Each call is one request: a host should ask once per block it caches.
+    /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued through the counted request path so [`ReadStats`] sees it.
     pub fn block_checksum(&self, block: u32) -> Option<u64> {
         let table = self.manifest().block_checksums?;
         let at = u64::from(block).checked_mul(8)?;
@@ -1394,9 +1441,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
     }
 
-    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
-    /// [`ContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
-    /// A raster that is refused is an error for that raster; the file stays open and the others read.
+    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through [`ContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
     pub fn raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError> {
         if let Some(index) = self.shared.raster_cached(raster) {
             return Ok(index);
@@ -1407,7 +1452,6 @@ impl<S: BlockSource> ContainerReader<S> {
     }
 
     /// The placements of the raster stream of the component set, in `RasterId` order, read when first asked for.
-    /// A file with no raster stream places none, and a damaged stream is an error for the rasters only.
     pub fn raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError> {
         if let Some(p) = self.shared.placements_cached() {
             return p;
@@ -1425,12 +1469,7 @@ impl<S: BlockSource> ContainerReader<S> {
         all.get(raster as usize).cloned().ok_or(ReadError::Raster(IndexError::NoPlacement { raster }))
     }
 
-    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked
-    /// against them, whether or not the file carries a checksum table. A tile that is not stored is `None`.
-    ///
-    /// A tile in a chunk is a range of the chunk at the index's offset: the whole chunk is not read and
-    /// [`ContainerReader::read_stored`] is not involved, so the range is held to the budget (`LIMIT-03`,
-    /// `LIMIT-04`) like any block. The chunk's own checksum is full validation's to check.
+    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked against them, whether or not the file carries a checksum table.
     pub fn read_raster_tile(
         &self,
         raster: u32,
@@ -1454,8 +1493,7 @@ impl<S: BlockSource> ContainerReader<S> {
         }
     }
 
-    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and
-    /// every stored tile against its checksum, each chunk read whole once. The first fault is the error.
+    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and every stored tile against its checksum, each chunk read whole once.
     pub fn validate_raster(&self, raster: u32) -> Result<(), ReadError> {
         let placement = self.raster_placement(raster)?;
         let index = self.raster_index(raster)?;
@@ -1487,9 +1525,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(())
     }
 
-    /// Reads and checks the whole file: everything `open` checks, the bytes between blocks, and every
-    /// block against the parsers, the directory and each other. A file that passes is a canonical
-    /// artifact.
+    /// Reads and checks the whole file: everything `open` checks, the bytes between blocks, and every block against the parsers, the directory and each other.
     pub fn validate(&self) -> Result<Validated, ReadError> {
         let mut v = Validation::new(&self.shared.core, &self.shared.config.limits, &self.shared.acct)?;
         while let Some(need) = v.next_need() {
@@ -1630,9 +1666,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         self.shared.core.raster_ids()
     }
 
-    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through
-    /// [`AsyncContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
-    /// A raster that is refused is an error for that raster; the file stays open and the others read.
+    /// The index of `raster`, read when it is first asked for and kept: the kind 9 block through [`AsyncContainerReader::read_block`] (its accounting, its checksum), parsed and checked against the directory.
     pub async fn raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError> {
         if let Some(index) = self.shared.raster_cached(raster) {
             return Ok(index);
@@ -1660,12 +1694,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         all.get(raster as usize).cloned().ok_or(ReadError::Raster(IndexError::NoPlacement { raster }))
     }
 
-    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked
-    /// against them, whether or not the file carries a checksum table. A tile that is not stored is `None`.
-    ///
-    /// A tile in a chunk is a range of the chunk at the index's offset: the whole chunk is not read and
-    /// [`AsyncContainerReader::read_stored`] is not involved, so the range is held to the budget (`LIMIT-03`,
-    /// `LIMIT-04`) like any block. The chunk's own checksum is full validation's to check.
+    /// The encoded bytes of tile `(col, row)` of `level` of `raster`, after the index's XXH3-64 has been checked against them, whether or not the file carries a checksum table.
     pub async fn read_raster_tile(
         &self,
         raster: u32,
@@ -1689,8 +1718,7 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         }
     }
 
-    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and
-    /// every stored tile against its checksum, each chunk read whole once. The first fault is the error.
+    /// Everything about one raster that full validation can say: its index, the chunk blocks against it, and every stored tile against its checksum, each chunk read whole once.
     pub async fn validate_raster(&self, raster: u32) -> Result<(), ReadError> {
         let placement = self.raster_placement(raster).await?;
         let index = self.raster_index(raster).await?;

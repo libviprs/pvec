@@ -1,21 +1,4 @@
 //! The PVec capability registry (issue P3.4).
-//!
-//! Readers and writers need one authority on what a capability is, what it requires, and how an
-//! older reader must behave when it meets a newer file. This crate is that authority, as data: one
-//! [`Capability`] per entry with a stable numeric id, a semantic version, the ISO 10303-42 construct
-//! it is aligned to, a required-or-optional status, its STEP and GIS behaviour and the minimum reader
-//! version. `docs/CAPABILITIES.md` is generated from the same table by [`render_markdown`], and a
-//! repository check fails the gate if the committed file differs from the generated one by a byte.
-//!
-//! The registry is not a trait per capability. Geometry codecs and component streams read their ids
-//! and versions from [`ids`] and [`Registry::v1`].
-//!
-//! # What the STEP and GIS columns mean
-//!
-//! They state what the semantic profile declares, not what a round trip has demonstrated. Whether a
-//! declared exact form really comes back to the same locus is measured in phases 2 and 6.
-//!
-//! The crate has no dependencies, no I/O and no `unsafe`.
 
 use core::fmt;
 
@@ -32,8 +15,7 @@ pub use extension::{
     check_proposal,
 };
 
-/// A stable numeric capability id. Ids are never reused: a removed capability moves to the retired
-/// list and its number stays taken for good.
+/// A stable numeric capability id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CapabilityId(u32);
 
@@ -55,8 +37,7 @@ impl fmt::Display for CapabilityId {
     }
 }
 
-/// The ids of the v1 capabilities. The numbers of the geometry capabilities are the section numbers
-/// of `docs/ISO_PROFILE.md`, and a test pins every one of them.
+/// The ids of the v1 capabilities.
 pub mod ids {
     use super::CapabilityId;
 
@@ -116,6 +97,8 @@ pub mod ids {
     pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
     /// The stable entity id section (issue 347, EPIC E).
     pub const IDENTITY: CapabilityId = CapabilityId::new(30);
+    /// The sub-blocked leaf layout (issue 430, ADR 0024).
+    pub const LEAF_SUBBLOCKS: CapabilityId = CapabilityId::new(31);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
@@ -148,19 +131,16 @@ impl fmt::Display for Version {
 pub enum Class {
     /// A curve, point or transform of the semantic profile. Aligned to a named ISO construct.
     Geometry,
-    /// An independent stream (layer, style, text, hatch, provenance). Outside the geometry oracle, so
-    /// it names no ISO construct and is always optional.
+    /// An independent stream (layer, style, text, hatch, provenance).
     Component,
-    /// A custom geometry extension that earned its place through `docs/EXTENSIONS.md`. It names no ISO
-    /// construct (it exists because none fits), is optional unless an ADR is listed, and is registered only
-    /// through [`Registry::register_extension`].
+    /// A custom geometry extension that earned its place through `docs/EXTENSIONS.md`.
     Extension,
-    /// Pixels placed in the drawing's source space (ADR 0018). Optional by construction and never required,
-    /// refers to no entity, and may own block kinds. It is not a geometry extension.
+    /// Pixels placed in the drawing's source space (ADR 0018).
     Raster,
-    /// The scale and the georeference of the whole artifact (ADR 0019). Optional by construction and never
-    /// required, refers to no entity, and may own block kinds, on the pattern of `Raster`.
+    /// The scale and the georeference of the whole artifact (ADR 0019).
     Calibration,
+    /// How the blocks of the artifact are laid out (ADR 0024): required, with an ADR, and naming no ISO construct.
+    Layout,
 }
 
 /// Whether a reader that lacks the capability may still open the file.
@@ -207,8 +187,7 @@ pub struct Capability {
     pub class: Class,
     /// The semantic version of this capability.
     pub version: Version,
-    /// The ISO 10303-42 construct names this entry is aligned to, comma separated. Empty for a
-    /// component.
+    /// The ISO 10303-42 construct names this entry is aligned to, comma separated.
     pub iso_construct: &'static str,
     /// The number of the section of `docs/ISO_PROFILE.md` that defines it. Zero for a component.
     pub profile_section: u32,
@@ -222,8 +201,7 @@ pub struct Capability {
     pub min_reader: Version,
     /// The restriction PVec places on the construct, in a line.
     pub restriction: &'static str,
-    /// The ADR that justifies marking an extension required. Always `None` for the v1 geometry and
-    /// component entries.
+    /// The ADR that justifies marking an extension required.
     pub adr: Option<&'static str>,
 }
 
@@ -469,9 +447,7 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// Builds a registry and checks the rules that need no other document: ids are non-zero, unique
-    /// and never reused from the retired list; every id up to the highest is live or retired, so a
-    /// deleted entry cannot be forgotten; names are unique; components are optional.
+    /// Builds a registry and checks the rules that need no other document: ids are non-zero, unique and never reused from the retired list; every id up to the highest is live or retired, so a deleted entry cannot be forgotten; names are unique; components are optional.
     pub fn new(mut entries: Vec<Capability>, retired: Vec<Retired>) -> Result<Registry, RegistryError> {
         entries.sort_by_key(|c| c.id);
         let mut retired = retired;
@@ -515,7 +491,7 @@ impl Registry {
             return Err(RegistryError::ComponentMustBeOptional(c.name));
         }
         if let Some(c) = entries.iter().find(|c| {
-            c.class == Class::Extension
+            matches!(c.class, Class::Extension | Class::Layout)
                 && c.requirement == Requirement::Required
                 && c.adr.is_none_or(|a| a.is_empty())
         }) {
@@ -549,9 +525,7 @@ impl Registry {
         self.retired.binary_search_by_key(&id, |r| r.id).is_ok()
     }
 
-    /// Checks the coupling to `docs/ISO_PROFILE.md`: every geometry entry names a construct, points
-    /// at a section that exists and names that construct, and two entries on one construct are
-    /// distinguished by separate sections. A component names no construct.
+    /// Checks the coupling to `docs/ISO_PROFILE.md`: every geometry entry names a construct, points at a section that exists and names that construct, and two entries on one construct are distinguished by separate sections.
     pub fn validate_against_profile(&self, profile: &[ProfileSection]) -> Result<(), RegistryError> {
         for c in &self.entries {
             match c.class {
@@ -560,7 +534,7 @@ impl Registry {
                         return Err(RegistryError::ComponentNamesConstruct(c.name));
                     }
                 }
-                Class::Extension => {
+                Class::Extension | Class::Layout => {
                     if !c.iso_construct.is_empty() {
                         return Err(RegistryError::ExtensionNamesConstruct(c.name));
                     }
@@ -604,11 +578,6 @@ impl Registry {
     }
 
     /// Decides whether `reader` may open a file with this `file` declaration.
-    ///
-    /// The reader version is checked first. A required capability the reader lacks refuses the file
-    /// outright. A file cannot weaken a registered requirement by declaring it optional, and cannot
-    /// declare a component required. An unknown optional capability is skipped, an unknown required
-    /// one refuses. Nothing is rendered partially: the result is a refusal or an acceptance.
     pub fn negotiate(&self, reader: &Reader, file: &Declaration) -> Result<Negotiated, NegotiationError> {
         if file.min_reader > reader.version {
             return Err(NegotiationError::ReaderTooOld {
@@ -660,8 +629,7 @@ impl Registry {
         Ok(Negotiated { skipped })
     }
 
-    /// Raises the version of a component stream. Geometry versions are not touched by this, and a
-    /// component version never moves backwards or stays put, so a bump is always visible.
+    /// Raises the version of a component stream.
     pub fn bump_component_version(&mut self, id: CapabilityId, to: Version) -> Result<(), RegistryError> {
         let Some(i) = self.entries.iter().position(|c| c.id == id) else {
             return Err(RegistryError::UnknownId(id));
@@ -677,8 +645,7 @@ impl Registry {
         Ok(())
     }
 
-    /// The v1 registry: the thirteen capabilities of the semantic profile, the seven component streams, the raster
-    /// capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) the background fill and link streams 27 and 28 (1.4.0) the source revision record 29 and the identity section 30 (1.5.0).
+    /// The v1 registry: the thirteen capabilities of the semantic profile, the seven component streams, the raster capability (1.1.0), the calibration capability (1.2.0) the paint streams 23 to 26 (1.3.0) the background fill and link streams 27 and 28 (1.4.0) the source revision record 29 and the identity section 30 (1.5.0).
     pub fn v1() -> Registry {
         let g = |id: CapabilityId,
                  name: &'static str,
@@ -911,6 +878,20 @@ impl Registry {
                 "identity",
                 "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 reserved for the lookup pages and the index; embeds no curve; see issues 347 and 400",
             ),
+            Capability {
+                id: ids::LEAF_SUBBLOCKS,
+                name: "leaf_subblocks",
+                class: Class::Layout,
+                version: Version::new(1, 0, 0),
+                iso_construct: "",
+                profile_section: 0,
+                requirement: Requirement::Required,
+                step: StepBehaviour::NotApplicable,
+                gis: GisBehaviour::NotApplicable,
+                min_reader: Version::new(1, 0, 0),
+                restriction: "the exact payload of one index leaf split in Hilbert order into sub-blocks, each compressed alone and each with its own bounds in a table read on demand, as one block of kind 18 per leaf and hot type; embeds no curve; see ADR 0024 and issue 430",
+                adr: Some("0024"),
+            },
         ];
         let mut entries = entries;
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LINE_STYLE) {
@@ -923,7 +904,6 @@ impl Registry {
     }
 }
 
-/// The identifiers (letters, digits and underscores) in a piece of profile text.
 fn identifiers(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
         .filter(|s| !s.is_empty())
@@ -939,6 +919,7 @@ impl Class {
             Class::Extension => "extension",
             Class::Raster => "raster",
             Class::Calibration => "calibration",
+            Class::Layout => "layout",
         }
     }
 }
@@ -972,8 +953,7 @@ impl GisBehaviour {
     }
 }
 
-/// Renders `docs/CAPABILITIES.md` from a registry. The output is deterministic, ends in exactly one
-/// newline, and a repository check compares it with the committed file byte for byte.
+/// Renders `docs/CAPABILITIES.md` from a registry.
 pub fn render_markdown(registry: &Registry) -> String {
     let mut out = String::new();
     out.push_str("# PVec capabilities\n\n");
