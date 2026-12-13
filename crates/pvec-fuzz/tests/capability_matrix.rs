@@ -1,8 +1,3 @@
-//! Issue P7.8: the capability matrix as an ordinary test, not a fuzz target. Readers built at the capability
-//! sets `S_old` and `S_new` (and this build) are crossed with files written at both, and the pairs declared
-//! in `tests/compat/matrix.txt` (P7.6) keep their declared outcome. Every other crossing has to be consistent
-//! with the reader that opened it.
-
 #[path = "../../pvec-container/tests/support/mod.rs"]
 mod support;
 
@@ -44,7 +39,6 @@ fn list(text: Option<&String>) -> Vec<String> {
     text.map(|t| t.split(',').map(|s| s.trim().to_string()).collect()).unwrap_or_default()
 }
 
-/// The four readers of the matrix: `s_raster` is a 1.1.0 reader with rasters and no calibration (ADR 0019).
 fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
     let mut old = (14..=30).fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
     old.version = Version::new(1, 0, 0);
@@ -61,7 +55,25 @@ fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
         .without(CapabilityId::new(29))
         .without(CapabilityId::new(30));
     raster.version = Version::new(1, 1, 0);
-    vec![("s_old", old), ("s_new", new), ("s_raster", raster), ("v1", ReaderCapabilities::v1())]
+    let text =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/reader-0.1.0.caps"))
+            .expect("tests/compat/reader-0.1.0.caps");
+    let known: Vec<u32> = text
+        .lines()
+        .filter(|l| l.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        .map(|l| l.split_whitespace().next().unwrap().parse().unwrap())
+        .collect();
+    let mut r010 = (1..=99)
+        .filter(|id| !known.contains(id))
+        .fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
+    r010.version = Version::new(1, 4, 0);
+    vec![
+        ("s_old", old),
+        ("s_new", new),
+        ("s_raster", raster),
+        ("r010", r010),
+        ("v1", ReaderCapabilities::v1()),
+    ]
 }
 
 fn file_for(case: &Case) -> Art {
@@ -195,7 +207,7 @@ fn every_crossing_of_a_reader_and_a_file_is_consistent_with_the_reader_that_open
             assert_eq!(negotiate(&file.manifest, &file.entries, &reader), out, "{here}: deterministic");
         }
     }
-    assert_eq!(crossings, 4 * files.len());
+    assert_eq!(crossings, 5 * files.len());
 }
 
 #[test]
@@ -212,7 +224,6 @@ fn the_geometry_read_is_the_same_whichever_reader_opens_the_file() {
 
 #[test]
 fn the_matrix_turns_red_if_a_declared_outcome_changes() {
-    // the same harness, pointed at a case whose declared outcome has been edited, must disagree
     let (_, mut case) =
         cases().into_iter().find(|(n, _)| n == "old-reader-new-file-unknown-required-capability").unwrap();
     case.insert("rule".into(), "NEGOTIATE-02".into());
