@@ -115,7 +115,7 @@ fn issue_52_the_unstable_snapshot_names_the_stream_types() {
 /// no encoding detail. The stable snapshot may re-export none of it.
 const UNSTABLE_CONTAINER_REEXPORTS: [&str; 4] = [
     "pvec_container::negotiate::{Effect, ReaderCapabilities}",
-    "pvec_container::limits::Limits",
+    "pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}",
     "pvec_container::reader::ReaderConfig",
     "pvec_container::blocks::raster::TileIn",
 ];

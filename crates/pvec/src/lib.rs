@@ -10,6 +10,7 @@
 #![deny(missing_docs)]
 
 mod bounds;
+mod descriptor;
 mod error;
 mod eval;
 mod hit;
@@ -26,6 +27,7 @@ pub mod components;
 pub mod unstable;
 
 pub use bounds::{Bounds2, CurveRef};
+pub use descriptor::{ArtifactDescriptor, SourceRevision};
 pub use error::{IoFailure, PvecError};
 pub use eval::CurveEval;
 pub use hit::{curve_distance, curve_meets_box};
