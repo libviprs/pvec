@@ -5,6 +5,8 @@
 
 pub mod commands;
 pub mod decode;
+/// `pvec identity check`.
+pub mod identity_check;
 /// `pvec identity rebuild`.
 pub mod identity_rebuild;
 pub mod json;
@@ -55,6 +57,7 @@ const USAGE: &str = "usage: pvec <subcommand> [--format json|human] <args>
   bench-open <file.pvec> [--iterations <n>]
   migrate <in.pvec> <out.pvec> --layout old|new
   identity rebuild <file.pvec> <keys.txt> <id-map.bin>
+  identity check <old.pvec> <old-map.bin> <new.pvec> <new-map.bin> [--same-inputs]
   calibrate <file.pvec> (--remove | --block <calibration.bin> | --scale <m> [--provenance manual|declared_unit|georeference]
             | --plan-scale <n>:<d> --paper-unit <m> | --measured <x0,y0,x1,y1> --distance <m>) [--note <text>]
 exit codes: 0 conforms, 1 non-conformance found, 2 refused or invalid, 3 unsupported required capability, 64 usage, 65 io, 70 internal";
@@ -118,8 +121,8 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                 }
                 _ => Err(format!("--iterations is 1 to 100000, not {v}")),
             }),
-            "--remove" => {
-                calibrate.insert("--remove", String::new());
+            flag @ ("--remove" | "--same-inputs") => {
+                calibrate.insert(flag, String::new());
                 Ok(())
             }
             flag @ ("--layout" | "--block" | "--scale" | "--provenance" | "--plan-scale" | "--paper-unit"
@@ -137,7 +140,12 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
         }
     }
     if command == "identity" {
-        return identity_rebuild::dispatch(&positional, json);
+        return match positional.split_first() {
+            Some((&"check", files)) => {
+                identity_check::dispatch(files, calibrate.contains_key("--same-inputs"), json)
+            }
+            _ => identity_rebuild::dispatch(&positional, json),
+        };
     }
     let wanted = match command.as_str() {
         "compare-step" | "migrate" => 2,

@@ -639,6 +639,11 @@ impl IdMap {
         self.records.is_empty()
     }
 
+    /// Every key and its row, in key order.
+    pub fn iter(&self) -> impl Iterator<Item = (&[u8], IdMapRecord)> {
+        self.records.iter().map(|(k, r)| (k.as_slice(), *r))
+    }
+
     /// The row of a key.
     pub fn get(&self, key: &[u8]) -> Option<IdMapRecord> {
         self.records.binary_search_by(|(k, _)| k.as_slice().cmp(key)).ok().map(|i| self.records[i].1)
