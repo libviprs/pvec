@@ -1,13 +1,3 @@
-//! The plan contract for an outside scheduler (issue E3.5, pvec#345).
-//!
-//! A consumer that keeps its own scheduler above `ViewportQuery::plan_tiered` reserves budget per request before
-//! it fetches, so a request has to say what its blocks decode to. These tests hold the planner to that number
-//! (`decoded_bytes` on a request and on each class of metrics), to the `decoded_budget` ceiling, to the rule that
-//! Tier 0 is local (a plan asks for the Tier 0 blocks of leaves that touch the viewport or its margin and no
-//! others), and to the bound on stale work after a generation advance.
-//!
-//! The fixtures are the ones of the tier plan tests (pvec#129): a 6,400 entity drawing with and without Tier 0,
-//! `rooms-1m`, and one with straddlers.
 #![allow(missing_docs)]
 
 use pvec_container::directory::BlockKind;
@@ -23,7 +13,6 @@ use pvec_stream::{
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-/// The leaf size these fixtures are built for (the 64 of P1.6). The shipped default is `CELL_CAPACITY`.
 const LEAF: u32 = 64;
 
 struct Rng(u64);
@@ -89,7 +78,6 @@ fn to_bounds(b: Aabb) -> Bounds {
     Bounds { min: b.min(), max: b.max() }
 }
 
-/// A Tier 0 plan over `total` entities: a preview for one in ten, the rest exact.
 fn tier0_plan(total: u32) -> pvec_stream::Tier0Plan {
     let mut b = Tier0Builder::new(total, Tier0Params { max_error: 5.0 }).unwrap();
     for i in 0..total {
@@ -104,7 +92,6 @@ fn tier0_plan(total: u32) -> pvec_stream::Tier0Plan {
     b.finish().unwrap()
 }
 
-/// Entities in their cells, and a Tier 0 block per leaf when `tier0` is set.
 fn artifact(entities: &[EntityBox], tier0: bool) -> Vec<u8> {
     let built = build_directory(entities, LEAF).expect("directory");
     let mut w = ContainerWriter::new(config());
@@ -122,9 +109,6 @@ fn artifact(entities: &[EntityBox], tier0: bool) -> Vec<u8> {
     w.finish().unwrap()
 }
 
-/// Long lines that cross the whole drawing, so `classify` makes straddlers of them. Their payload blocks
-/// are hot blocks in the payload cells, and the Tier 0 plan covers every entity but is cut by the leaves,
-/// so the straddlers are in no Tier 0 block.
 fn with_straddlers() -> Vec<u8> {
     let mut all = rooms(12, 12, 250, 500.0);
     let mut rng = Rng(77);
@@ -172,7 +156,11 @@ fn million() -> &'static Vec<u8> {
 type Mem = Recording<MemorySource<Vec<u8>>>;
 
 fn open(bytes: &[u8]) -> (ContainerReader<Mem>, SpatialDirectory, Tier0Leaves) {
-    let cfg = ReaderConfig { cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let r = ContainerReader::open(Recording::new(MemorySource::new(bytes.to_vec())), cfg).unwrap();
     let dir = SpatialDirectory::open(&r).unwrap().expect("a directory");
     let leaves = Tier0Leaves::new(r.entries(), &dir).unwrap();
@@ -191,8 +179,6 @@ fn kind_of(r: &ContainerReader<Mem>, id: BlockId) -> Option<BlockKind> {
     r.entries()[id.0 as usize].block_kind()
 }
 
-// ------------------------------------------------------------ the corpus and the zoom script
-
 fn corpus() -> Vec<(&'static str, Vec<u8>)> {
     vec![
         ("small-tier0", small(true)),
@@ -202,7 +188,6 @@ fn corpus() -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
-/// Viewports from a full view down to a small window, panned over the drawing: the zoom script of the plans.
 fn script(extent: f64) -> Vec<ViewportQuery> {
     let mut out = Vec::new();
     for (i, frac) in [1.0, 0.4, 0.1, 0.03].into_iter().enumerate() {
@@ -234,8 +219,6 @@ fn decoded(r: &ContainerReader<Mem>, blocks: &[BlockId]) -> u64 {
 fn all_requests(plan: &ReadPlan) -> impl Iterator<Item = &pvec_stream::PlannedRequest> {
     plan.requests.iter().chain(&plan.deferred)
 }
-
-// ------------------------------------------------------------ decoded bytes
 
 #[test]
 fn decoded_bytes_of_every_request_is_the_sum_of_the_uncompressed_lengths_of_its_blocks() {
@@ -275,8 +258,6 @@ fn the_decoded_bytes_of_the_classes_add_up_to_those_of_the_requests() {
     }
 }
 
-// ------------------------------------------------------------ the decoded ceiling
-
 #[test]
 fn without_a_decoded_budget_the_plan_is_what_it_was() {
     let (r, dir, leaves) = open(&small(true));
@@ -309,7 +290,6 @@ fn a_decoded_budget_keeps_the_requests_under_it_and_defers_the_rest() {
                         "{name}: a lone block bigger than the budget"
                     );
                 }
-                // nothing is lost: what the budget pushed out is in the deferred list
                 let kept: BTreeSet<BlockId> =
                     all_requests(&plan).flat_map(|p| p.request.blocks.iter().copied()).collect();
                 let wanted: BTreeSet<BlockId> =
@@ -352,8 +332,6 @@ fn the_decoded_budget_also_holds_back_prefetch() {
     assert!(plan.deferred.iter().any(|p| p.priority == Priority::Prefetch));
 }
 
-// ------------------------------------------------------------ Tier 0 is local
-
 #[test]
 fn a_tiered_plan_asks_for_the_tier_0_blocks_of_leaves_that_touch_the_view_or_its_margin_and_no_others() {
     for (name, bytes) in corpus().into_iter().filter(|(n, _)| *n != "small-exact") {
@@ -391,8 +369,6 @@ fn a_tiered_plan_asks_for_the_tier_0_blocks_of_leaves_that_touch_the_view_or_its
     }
 }
 
-// ------------------------------------------------------------ stale work
-
 #[test]
 fn after_an_advance_no_job_of_the_older_generation_commits_and_each_runs_at_most_one_more_unit() {
     for seed in 0..64u64 {
@@ -409,7 +385,6 @@ fn after_an_advance_no_job_of_the_older_generation_commits_and_each_runs_at_most
                 if advanced {
                     steps_after += 1;
                 }
-                // the viewport changes while the job at `advance_at` is mid-unit
                 if j == jobs / 2 && u == advance_at.min(units - 1) && !advanced {
                     clock.advance();
                     advanced = true;
@@ -432,8 +407,6 @@ fn after_an_advance_no_job_of_the_older_generation_commits_and_each_runs_at_most
         assert!(steps_after <= jobs, "seed {seed}: {steps_after} steps after the advance for {jobs} jobs");
     }
 }
-
-// ------------------------------------------------------------ the shape
 
 #[test]
 fn a_request_and_a_class_can_be_built_with_their_decoded_bytes() {

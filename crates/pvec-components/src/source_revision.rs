@@ -31,6 +31,7 @@ const FIXED: usize = 2 + 2 + 8 + 32 + 32 + 2;
 
 /// What an artifact was compiled from: the source bytes as the producer read them, and the conversion parameters.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceRevision {
     /// SHA-256 of the source bytes as the producer read them.
     pub source_digest: [u8; 32],
@@ -42,6 +43,19 @@ pub struct SourceRevision {
     pub source_kind: u16,
     /// Up to 255 bytes of UTF-8 for display (a file name or a document id, the producer's choice), empty for none.
     pub label: String,
+}
+
+impl SourceRevision {
+    /// A record from its five fields, which is the only way to build one outside this crate.
+    pub fn new(
+        source_digest: [u8; 32],
+        source_length: u64,
+        producer_params: [u8; 32],
+        source_kind: u16,
+        label: String,
+    ) -> SourceRevision {
+        SourceRevision { source_digest, source_length, producer_params, source_kind, label }
+    }
 }
 
 /// Why a source revision record was refused. The record is, and the file is not.

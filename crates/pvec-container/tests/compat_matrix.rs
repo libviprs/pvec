@@ -1,6 +1,3 @@
-//! The compatibility matrix (issue P7.6): readers built at two capability sets crossed with files
-//! written at both, and the outcome of every pair declared in `tests/compat/matrix.txt` rather than
-//! computed here. The rules are `docs/COMPATIBILITY.md`; changing what a pair does turns its case red.
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -144,7 +141,11 @@ fn reason_name(r: SkipReason) -> &'static str {
 }
 
 fn geometry(bytes: Vec<u8>, caps: ReaderCapabilities) -> Vec<(u16, u16, u32, Vec<u8>)> {
-    let cfg = ReaderConfig { capabilities: caps, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens");
     let mut out = Vec::new();
     for (i, e) in reader.entries().iter().enumerate() {
@@ -221,7 +222,11 @@ fn every_declared_pair_gives_its_declared_outcome() {
                 );
             }
         } else {
-            let cfg = ReaderConfig { capabilities: reader, ..ReaderConfig::default() };
+            let cfg = {
+                let mut built = ReaderConfig::default();
+                built.capabilities = reader;
+                built
+            };
             let e = ContainerReader::open(MemorySource::new(file.bytes.clone()), cfg).err().expect(&name);
             assert_eq!(e.rule(), case["rule"], "{name}: the open refuses with the same rule");
         }
@@ -233,7 +238,11 @@ fn a_block_of_pure_garbage_with_a_valid_length_is_skipped_and_never_parsed() {
     let (_, case) =
         cases().into_iter().find(|(n, _)| n == "old-reader-new-file-unknown-optional-block").unwrap();
     let file = file_for(&case);
-    let cfg = ReaderConfig { capabilities: reader_named("s_old"), ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = reader_named("s_old");
+        built
+    };
     let r = ContainerReader::open(MemorySource::new(file.bytes), cfg).expect("opens");
     let report = r.partial_open().expect("a report");
     assert_eq!(report.blocks.len(), 1);

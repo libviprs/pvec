@@ -492,12 +492,13 @@ source_revision.rs: pub const SOURCE_REVISION_CAPABILITY: CapabilityId
 source_revision.rs: pub const SOURCE_REVISION_KIND: u16
 source_revision.rs: pub const MAX_SOURCE_REVISION_BYTES: u32
 source_revision.rs: pub const MAX_SOURCE_LABEL: usize
-source_revision.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct SourceRevision
+source_revision.rs: #[derive(Clone, Debug, PartialEq, Eq)] #[non_exhaustive] pub struct SourceRevision
 source_revision.rs: SourceRevision.source_digest: [u8; 32]
 source_revision.rs: SourceRevision.source_length: u64
 source_revision.rs: SourceRevision.producer_params: [u8; 32]
 source_revision.rs: SourceRevision.source_kind: u16
 source_revision.rs: SourceRevision.label: String
+source_revision.rs: SourceRevision::new(source_digest: [u8; 32], source_length: u64, producer_params: [u8; 32], source_kind: u16, label: String) -> SourceRevision
 source_revision.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum SourceRevisionError
 source_revision.rs: SourceRevisionError::TooLarge { declared: u64 }
 source_revision.rs: SourceRevisionError::Truncated

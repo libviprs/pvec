@@ -1,12 +1,3 @@
-//! Viewport queries and priority range reads (issue P5.5, pvec#14).
-//!
-//! Each test is named for the acceptance criterion it holds the planner to. The fixture is the
-//! `rooms-1m` one of the P5.1 tests (50 x 50 rooms of 400 plan-like entities over 100,000 x 100,000,
-//! seed 1), written through the container writer with the spatial directory.
-//!
-//! The numbers the criteria say "a stated number" and "a stated fraction" for are the constants at
-//! the top, and the tests print what they measured beside them.
-
 use pvec_container::reader::RangeRequest;
 use pvec_container::source::{MemorySource, Recording};
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
@@ -19,27 +10,15 @@ use pvec_stream::{
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-/// The leaf size these fixtures are built for (the 64 of P1.6). The shipped default is `CELL_CAPACITY`.
 const LEAF: u32 = 64;
 
-/// Range requests a full-extent view of `rooms-1m` may issue for complete Tier 0 at the default
-/// reader configuration (64 KiB gap, 16 MiB request ceiling).
 const FULL_EXTENT_MAX_RANGES: u32 = 4;
-/// After a one-screen pan with a one-screen prefetch margin already fetched, the bytes of visible
-/// requests may be at most this fraction of the initial view's.
 const PAN_MAX_DELTA_FRACTION: f64 = 0.1;
-/// A half-screen pan with no prefetch: bytes requested after it as a fraction of the initial view's.
 const HALF_PAN_MAX_DELTA_FRACTION: f64 = 0.65;
-/// Bytes wasted through coalescing, as a fraction of bytes requested, at the default gap threshold, for
-/// a view of a sixteenth of the drawing or more.
 const MAX_WASTE_FRACTION: f64 = 0.25;
-/// The same for a view of a few dozen blocks, where the 64 KiB gap is many times a block (about 2.6 KB
-/// here) and the fixed threshold reads a lot of padding. Measured 0.49; the tuning is P8.6's.
 const MAX_WASTE_FRACTION_SMALL_VIEW: f64 = 0.55;
 
 const EXTENT: f64 = 100_000.0;
-
-// ---------------------------------------------------------------- fixtures
 
 struct Rng(u64);
 
@@ -122,18 +101,20 @@ fn million() -> &'static Vec<u8> {
 type Mem = Recording<MemorySource<Vec<u8>>>;
 
 fn open(bytes: &[u8]) -> (ContainerReader<Mem>, SpatialDirectory) {
-    let cfg = ReaderConfig { cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let r = ContainerReader::open(Recording::new(MemorySource::new(bytes.to_vec())), cfg).unwrap();
     let dir = SpatialDirectory::open(&r).unwrap().expect("a directory");
     (r, dir)
 }
 
-/// Makes the requests of a plan, which is what the reader (P4.5) does with it.
 fn execute(r: &ContainerReader<Mem>, plan: &ReadPlan) {
     r.read_blocks(&plan.block_ids()).unwrap();
 }
 
-/// A viewport of `w` x `h` source units whose lower left is `(x, y)`, shown on a 1,000 px wide screen.
 fn view(x: f64, y: f64, w: f64, h: f64) -> ViewportQuery {
     ViewportQuery::new(bx(x, y, x + w, y + h), 1000.0 / w)
 }
@@ -152,8 +133,6 @@ fn grow(b: Aabb, by: f64) -> Aabb {
     bx(lo[0] - by, lo[1] - by, hi[0] + by, hi[1] + by)
 }
 
-// ---------------------------------------------------------------- the criteria
-
 #[test]
 fn a_full_extent_view_issues_at_most_a_stated_number_of_range_requests_for_complete_tier_0() {
     let (r, dir) = open(million());
@@ -166,7 +145,6 @@ fn a_full_extent_view_issues_at_most_a_stated_number_of_range_requests_for_compl
     );
     assert!(m.ranges <= FULL_EXTENT_MAX_RANGES, "{} range requests", m.ranges);
     assert_eq!(plan.metrics.prefetch.ranges, 0, "nothing is outside the drawing to prefetch");
-    // complete: every hot block of the file is in the plan
     let hot = r.entries().iter().filter(|e| e.cell != 0).count();
     assert_eq!(plan.block_ids().len(), hot);
     assert_eq!(plan.requests.len() as u32, m.ranges);
@@ -179,7 +157,6 @@ fn a_pan_reuses_cached_blocks_and_requests_only_the_delta() {
     let initial = first.metrics.visible.bytes_requested;
     assert!(initial > 0);
     execute(&r, &first);
-    // half a screen to the right
     let panned = view(42_500.0, 30_000.0, 25_000.0, 25_000.0).plan(&dir, &r, &no_margin()).unwrap();
     let delta = panned.metrics.visible.bytes_requested;
     eprintln!(
@@ -189,7 +166,6 @@ fn a_pan_reuses_cached_blocks_and_requests_only_the_delta() {
     );
     assert!(delta as f64 <= HALF_PAN_MAX_DELTA_FRACTION * initial as f64);
     assert!(panned.metrics.visible.blocks_cached > 0, "the overlap comes from the cache");
-    // and nothing the first view fetched is asked for again
     let again: BTreeSet<BlockId> = first.block_ids().into_iter().collect();
     assert!(panned.block_ids().iter().all(|b| !again.contains(b)));
 }
@@ -228,7 +204,6 @@ fn bytes_wasted_through_coalescing_stay_under_a_stated_fraction_at_the_default_g
             eprintln!("view {w}: {name} wasted {} of {} bytes ({f:.4})", m.bytes_wasted, m.bytes_requested);
             assert!(f <= max, "{name}: {f}");
         }
-        // the waste is the requests' length less the blocks' stored length, whatever the metric says
         let blocks: u64 = plan
             .requests
             .iter()
@@ -237,7 +212,6 @@ fn bytes_wasted_through_coalescing_stay_under_a_stated_fraction_at_the_default_g
             .map(|b| u64::from(r.entries()[b.0 as usize].stored_length))
             .sum();
         assert_eq!(plan.metrics.visible.bytes_requested - plan.metrics.visible.bytes_wasted, blocks);
-        // the two classes add up to everything the requests span
         let spanned: u64 = plan.requests.iter().map(|p| u64::from(p.request.len)).sum();
         let (v, p) = (plan.metrics.visible, plan.metrics.prefetch);
         assert_eq!(v.bytes_requested + p.bytes_requested, spanned);
@@ -251,12 +225,10 @@ fn plan_generation_is_deterministic_for_a_viewport_artifact_and_cache_state() {
     let q = view(12_345.0, 54_321.0, 18_000.0, 9_000.0);
     let cfg = ViewportConfig::default();
     assert_eq!(q.plan(&d1, &r1, &cfg).unwrap(), q.plan(&d2, &r2, &cfg).unwrap());
-    // the same cache state, reached the same way, gives the same plan again
     let warm = view(10_000.0, 50_000.0, 12_000.0, 12_000.0).plan(&d1, &r1, &no_margin()).unwrap();
     execute(&r1, &warm);
     execute(&r2, &warm);
     assert_eq!(q.plan(&d1, &r1, &cfg).unwrap(), q.plan(&d2, &r2, &cfg).unwrap());
-    // and asking twice changes nothing: planning does not touch the cache or its counters
     let stats = r1.stats();
     let a = q.plan(&d1, &r1, &cfg).unwrap();
     assert_eq!(a, q.plan(&d1, &r1, &cfg).unwrap());
@@ -283,13 +255,11 @@ fn the_plan_never_contains_a_block_outside_the_viewport_plus_the_margin() {
             for id in &p.request.blocks {
                 let b = bounds_of(&r, *id);
                 assert!(b.intersects(&outer), "block {id:?} is outside the viewport and its margin");
-                // a prefetch block may ride in a visible request, but a prefetch request is all margin
                 if p.priority == Priority::Prefetch {
                     assert!(!b.intersects(&q.bounds), "{id:?} is visible");
                 }
             }
         }
-        // and nothing inside it is missing (nothing is cached yet)
         for (i, e) in r.entries().iter().enumerate() {
             if e.cell == 0 {
                 continue;
@@ -315,15 +285,12 @@ fn zooming_into_a_dense_region_does_not_re_request_blocks_decoded_for_the_outer_
     assert_eq!(r.stats().requests, before.requests, "planning makes no request");
 }
 
-// ---------------------------------------------------------------- the scope
-
 #[test]
 fn visible_requests_come_first_and_the_best_gain_per_byte_comes_first_among_them() {
     let (r, dir) = open(million());
     let plan = view(30_000.0, 30_000.0, 8_000.0, 8_000.0)
         .plan(&dir, &r, &ViewportConfig { prefetch_margin_px: 300.0, ..ViewportConfig::default() })
         .unwrap();
-    // prefetch-only requests, if there are any, come after every visible one
     let first_prefetch =
         plan.requests.iter().position(|p| p.priority == Priority::Prefetch).unwrap_or(plan.requests.len());
     assert!(plan.requests[first_prefetch..].iter().all(|p| p.priority == Priority::Prefetch));
@@ -334,16 +301,12 @@ fn visible_requests_come_first_and_the_best_gain_per_byte_comes_first_among_them
         assert!(rate(&w[0]) >= rate(&w[1]), "{} then {}", rate(&w[0]), rate(&w[1]));
     }
     assert!(visible.iter().all(|p| p.gain > 0.0));
-    // the margin is in the metrics on its own, whether it has requests of its own or rides in a
-    // visible one across a gap
     assert!(plan.metrics.prefetch.blocks > 0 && plan.metrics.prefetch.bytes_requested > 0);
     assert_eq!(plan.metrics.visible.ranges as usize, first_prefetch);
 }
 
 #[test]
 fn a_viewport_that_clips_a_cell_ranks_the_requests_by_the_share_they_bring_in() {
-    // two clusters of equal size far apart in the file, one fully in the viewport and one mostly
-    // outside it: the full one is worth more per byte and is requested first
     let mut entities = Vec::new();
     let mut id = 0u32;
     for (cx, cy) in [(100.0, 100.0), (5000.0, 5000.0)] {
@@ -355,7 +318,6 @@ fn a_viewport_that_clips_a_cell_ranks_the_requests_by_the_share_they_bring_in() 
     }
     let bytes = artifact(&entities);
     let (r, dir) = open(&bytes);
-    // covers the first cluster completely and the lower fifth of the second
     let q = ViewportQuery::new(bx(0.0, 0.0, 5100.0, 5003.0), 0.2);
     let plan = q.plan(&dir, &r, &no_margin()).unwrap();
     let blocks = plan.visible_block_ids();
@@ -377,7 +339,6 @@ fn a_tier_budget_defers_the_requests_it_cannot_afford_and_always_lets_the_first_
     assert_eq!(capped.requests.len() + capped.deferred.len(), all.requests.len());
     assert_eq!(capped.metrics.prefetch.ranges, 0, "no prefetch while visible work is deferred");
     assert_eq!(capped.metrics.deferred_ranges as usize, capped.deferred.len());
-    // a budget of zero still makes progress
     q.tier_budget = 0;
     let none = q.plan(&dir, &r, &ViewportConfig::default()).unwrap();
     assert_eq!(none.requests.len(), 1);
@@ -398,7 +359,6 @@ fn planning_a_plan_executes_to_every_visible_entity_on_a_small_drawing() {
     let want: usize = entities.iter().filter(|e| e.bounds.intersects(&q.bounds)).count();
     let got: u64 = held.iter().map(|b| u64::from(r.entries()[b.0 as usize].count)).sum();
     assert!(got as usize >= want, "{got} entities in the blocks, {want} visible");
-    // a second plan for the same view has nothing left to fetch
     let again = q.plan(&dir, &r, &no_margin()).unwrap();
     assert!(again.requests.is_empty());
     assert_eq!(again.metrics.visible.blocks_cached as usize, held.len());

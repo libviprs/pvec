@@ -34,6 +34,8 @@ surface only grows (`public-api.txt` and `public-api-unstable.txt` show addition
 | pvec-container | `LimitKind` gains `HostBudget`, `SourceRevisionBytes` and `IdentityHeaderBytes`; `LimitKind::ALL` is 20 long, not 17 | add the arms to an exhaustive `match` |
 | pvec-container | `ReadError` and `WriteError` gain `SourceRevision` and `Identity` | nothing, both are `non_exhaustive` (semver-checks does not flag them) |
 | pvec-container | `ReadStats` is `non_exhaustive` and gains six fields; `ReaderConfig` gains `recycle_bytes` | use the constructor or `Default`, not a struct literal |
+| pvec-container | `ReaderConfig` is `#[non_exhaustive]` (#407): a struct literal, with or without `..ReaderConfig::default()`, no longer compiles outside the crate | build from `ReaderConfig::default()` and assign the fields you change |
+| pvec-components | `SourceRevision` is `#[non_exhaustive]` (#407) and gains `SourceRevision::new`; it is at the stable root of `pvec`, and capability 30 stays provisional | build it with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`; to change one field of a record, clone it and assign |
 | pvec-container | `engine::Core::decode` takes the recycled buffer and a scratch vector and returns the two copy counts with the block | only a consumer that calls the engine directly; semver-checks does not reach it, the `api.txt` snapshot shows it |
 | pvec-container | `CAPABILITY_OWNED_KINDS` has 6 rows, not 3 | only a consumer that indexes it |
 | pvec-stream | `PlannedRequest` and `ClassMetrics` gain `decoded_bytes: u64`, `ViewportQuery` gains `decoded_budget: Option<u64>` | `decoded_budget: None` keeps the plan as it was; `ViewportQuery::new` is unaffected |

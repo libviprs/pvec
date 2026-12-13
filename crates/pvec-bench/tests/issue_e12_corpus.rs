@@ -1,6 +1,3 @@
-//! Issue E1.2 (pvec#332): the corpus gets seven more entries, and the lock is regenerated on purpose. Each test
-//! is named for what the issue asks of an entry. The 10^7 and 10^8 rows are `#[ignore]` and run by hand.
-
 use pvec_bench::{bounds, build, build_revisions, counts};
 use pvec_container::blocks::raster::KIND_TILES;
 use pvec_container::source::MemorySource;
@@ -19,7 +16,6 @@ const NEW: [&str; 7] = [
     "two-revisions",
     "revision-chain",
 ];
-/// The entries a default run rebuilds.
 const SMALL: [&str; 5] =
     ["hatch-text-1e5", "raster-mix", "repeated-blocks-1e5", "two-revisions", "revision-chain"];
 
@@ -203,7 +199,11 @@ fn synthetic_1e8_is_recorded_writer_only_and_refused_under_the_browser_limits() 
     assert_eq!(written.sha256, s(&e, "sha256"));
     assert_eq!(written.bytes as i64, n(&e, "bytes"));
     let source = pvec_sources::FileSource::open(&out).expect("the file");
-    let config = ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() };
+    let config = {
+        let mut built = ReaderConfig::default();
+        built.limits = Limits::BROWSER;
+        built
+    };
     match ContainerReader::open(source, config) {
         Err(ReadError::Limit(l)) => assert_eq!(l.limit, LimitKind::EntitiesPerArtifact),
         other => panic!("expected the entity limit, got {:?}", other.map(|_| ())),

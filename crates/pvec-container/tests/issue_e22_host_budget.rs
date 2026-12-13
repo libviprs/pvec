@@ -1,7 +1,3 @@
-//! Issue #337 (E2.2): a host budget behind the accountant, and bytes counted by class.
-//!
-//! The host here is a fake that keeps its own books, so every claim is "its books equal ours": the host
-//! and the accountant are two counters of the same bytes and must agree after every step.
 #![allow(missing_docs)]
 
 mod support;
@@ -21,7 +17,6 @@ struct Books {
     total: u64,
     peak: u64,
     calls: u64,
-    /// Refuse the call with this number (1 is the next one), once.
     refuse_call: Option<u64>,
 }
 
@@ -101,7 +96,6 @@ fn is_host_refusal(e: &ReadError) -> bool {
     matches!(e, ReadError::Limit(l) if l.limit == LimitKind::HostBudget)
 }
 
-/// xorshift64, so the walk is the same every run and needs no dependency.
 fn next(state: &mut u64) -> u64 {
     *state ^= *state << 13;
     *state ^= *state >> 7;
@@ -169,7 +163,6 @@ fn issue_337_ten_thousand_random_steps_keep_the_hosts_books_equal_to_live() {
 #[test]
 fn issue_337_a_refused_reservation_fails_the_read_leaks_nothing_and_the_next_read_succeeds() {
     let (art, hot) = fixture();
-    // the first reservation of a read is the decoded block, the second is the bytes in flight
     for nth in [1, 2] {
         let host = FakeHost::new(u64::MAX);
         let (r, acct) = open_on(&art, &host);
@@ -196,7 +189,6 @@ fn issue_337_a_host_refusal_is_not_the_files_ceiling() {
     assert_eq!(e.limit, LimitKind::HostBudget);
     assert_eq!(e.limit.rule(), "LIMIT-18");
     assert_eq!(acct.live(), 0, "refused, nothing held");
-    // the local ceiling is asked first, so a file that is too big is still the file's fault
     let small = Limits { max_alloc_bytes: 5, ..Limits::DEFAULT };
     let host = FakeHost::new(1_000);
     let acct = Accountant::with_host(&small, Arc::clone(&host) as Arc<dyn HostBudget>);
@@ -274,7 +266,6 @@ fn issue_337_a_reader_with_no_host_counts_as_before() {
     assert_eq!(plain.stats(), with.stats());
 }
 
-/// Run under `--release`: the workspace has no loom, and this is one function.
 #[test]
 fn issue_337_reserve_as_against_concurrent_drops_never_passes_the_cap_and_ends_at_zero() {
     let cap = 10_000;
@@ -305,7 +296,11 @@ fn issue_337_reserve_as_against_concurrent_drops_never_passes_the_cap_and_ends_a
 fn issue_337_an_accountant_whose_budgets_differ_from_the_configuration_is_refused_at_open() {
     let (art, _) = fixture();
     let acct = Accountant::new(&Limits::DEFAULT);
-    let config = ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() };
+    let config = {
+        let mut built = ReaderConfig::default();
+        built.limits = Limits::BROWSER;
+        built
+    };
     let e = ContainerReader::open_with(MemorySource::new(art.bytes), config, acct).err().expect("refused");
     match e {
         ReadError::Limit(l) => {

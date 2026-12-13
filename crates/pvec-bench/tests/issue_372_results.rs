@@ -1,7 +1,7 @@
 #![allow(missing_docs)]
 
-use pvec_bench::harness::{strip_pins, PIN_COLUMNS};
-use pvec_bench::layout_bench::{parse_rows, Row};
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
+use pvec_bench::layout_bench::{Row, parse_rows};
 use pvec_bench::prefetch_bench::rows;
 use pvec_bench::{bounds, build, viewports};
 use pvec_container::source::MemorySource;
@@ -64,7 +64,9 @@ fn the_committed_rows_of_the_small_entries_are_what_the_model_gives_on_both_plat
                             && g.param == want.param
                             && g.metric == want.metric
                     })
-                    .unwrap_or_else(|| panic!("no committed row for {e} {p} {} {} {}", want.arm, want.param, want.metric));
+                    .unwrap_or_else(|| {
+                        panic!("no committed row for {e} {p} {} {} {}", want.arm, want.param, want.metric)
+                    });
                 assert_eq!(got.value, want.value, "{e} {p} {} {} {}", want.arm, want.param, want.metric);
             }
         }
@@ -96,7 +98,16 @@ fn the_tuning_log_says_what_the_sweep_found_and_that_the_default_stays() {
     let at = t.find("### Prefetch margin").expect("a section on the prefetch margin");
     let section = &t[at..];
     let section = &section[..section.find("\n## ").unwrap_or(section.len())];
-    for needle in ["#372", "128", "prefetch.csv", "5mbit-100ms", "25mbit-50ms", "100mbit-20ms", "architectural-1e6", "stays"] {
+    for needle in [
+        "#372",
+        "128",
+        "prefetch.csv",
+        "5mbit-100ms",
+        "25mbit-50ms",
+        "100mbit-20ms",
+        "architectural-1e6",
+        "stays",
+    ] {
         assert!(section.contains(needle), "the section does not say {needle}");
     }
 }

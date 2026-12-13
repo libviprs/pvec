@@ -1,6 +1,3 @@
-//! Issue #346 (E3.6): the reference reader reads a file that carries a source revision record and hands the
-//! record back, so the oracle does not refuse every artifact libviprs writes with one.
-
 use pvec_components::SourceRevision;
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
 use pvec_container::{Bounds, LengthUnit, Metadata};
@@ -32,13 +29,7 @@ fn file(revision: Option<&SourceRevision>) -> Vec<u8> {
 
 #[test]
 fn a_file_with_a_source_revision_record_reads_and_gives_the_record_back() {
-    let rev = SourceRevision {
-        source_digest: [7; 32],
-        source_length: 1234,
-        producer_params: [8; 32],
-        source_kind: 2,
-        label: "plan.dwg".into(),
-    };
+    let rev = SourceRevision::new([7; 32], 1234, [8; 32], 2, "plan.dwg".into());
     let a = read(&file(Some(&rev))).expect("the oracle reads a file with a record");
     let b = read(&file(None)).unwrap();
     assert_eq!(a.source_revision, Some(rev));

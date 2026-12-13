@@ -1,8 +1,3 @@
-//! Issue #349 (E4.2, EPIC E), found by libviprs #1840: an artifact with a calibration (kind 11) and a source
-//! revision (kind 12) must read back. The reader wants the directory strictly ascending by (group, cell, kind,
-//! subtype) under LAYOUT-04, so kind 11 comes before kind 12; the writers put 12 first and every PDF page, which
-//! always has a calibration, was refused with LAYOUT-04.
-
 mod support;
 
 use pvec_components::{Calibration, Provenance, ScaleClaim, SourceRevision};
@@ -27,13 +22,7 @@ fn calibration(metres: f64) -> Calibration {
 }
 
 fn revision() -> SourceRevision {
-    SourceRevision {
-        source_digest: [7; 32],
-        source_length: 4_096,
-        producer_params: [8; 32],
-        source_kind: 3,
-        label: "plan.pdf".into(),
-    }
+    SourceRevision::new([7; 32], 4_096, [8; 32], 3, "plan.pdf".into())
 }
 
 fn kinds(bytes: &[u8]) -> Vec<u16> {

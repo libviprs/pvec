@@ -1,12 +1,3 @@
-//! Parser and resource security limits (issue P4.8).
-//!
-//! One named test per row of the issue's table. Each one builds a valid artifact with the real writer,
-//! changes a few bytes so that it lies about a count, a length or an offset, and asserts three things:
-//! the refusal is a `LimitExceeded` (or, where the issue says so, the parser's own rule), it carries the
-//! declared value and the ceiling, and a counting allocator saw that the size the file declared was
-//! never requested. A second group shows that the ceilings are configuration and not hard-coded
-//! refusals: raising one lets a fixture through that the lower value refused.
-
 #[path = "support/counting_alloc.rs"]
 mod counting_alloc;
 mod support;
@@ -25,10 +16,13 @@ static A: counting_alloc::Counting = counting_alloc::Counting;
 type Reader = ContainerReader<MemorySource<Vec<u8>>>;
 
 fn config(limits: Limits) -> ReaderConfig {
-    ReaderConfig { limits, ..ReaderConfig::default() }
+    {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built
+    }
 }
 
-/// Opens and fully validates, returning what was requested from the allocator while doing it.
 fn read(bytes: &[u8], limits: Limits) -> (Result<Validated, ReadError>, usize) {
     let source = MemorySource::new(bytes.to_vec());
     let before = counting_alloc::requested();
@@ -43,17 +37,12 @@ fn limit_of(result: Result<Validated, ReadError>) -> LimitExceeded {
     }
 }
 
-/// Far less than any size these tests have a file declare (the smallest is 1 MiB), and about what the
-/// reader needs for a file of a few KiB: the bound is tight enough that a reader which reserved even a
-/// 1 MiB buffer for what it was told fails it.
 const SMALL: usize = 64 << 10;
 
 fn hot_header(art: &Art, block: usize, name: &str) -> usize {
     let f = HOT_HEADER_FIELDS.iter().find(|f| f.name == name).expect("a hot header field");
     art.entries[block].offset as usize + f.offset
 }
-
-// ---------------------------------------------------------------- the table of the issue
 
 #[test]
 fn entity_counts_a_block_header_declaring_4294967295_entities_in_a_4kib_artifact() {
@@ -126,9 +115,7 @@ fn nesting_depth_a_composite_chain_deeper_than_the_ceiling_is_a_limit() {
     assert_eq!(l.limit, LimitKind::NestingDepth);
     assert_eq!((l.declared, l.ceiling), (4, 3), "the first level over the ceiling, and the ceiling");
     assert!(used < SMALL);
-    // at NP-18's own maximum the same chain is fine
     assert!(read(&art.bytes, Limits::DEFAULT).0.is_ok());
-    // the declared value is the first level over the ceiling, whatever the ceiling is
     let l = limit_of(read(&art.bytes, Limits { max_nesting_depth: 2, ..Limits::DEFAULT }).0);
     assert_eq!((l.declared, l.ceiling), (3, 2));
 }
@@ -151,7 +138,6 @@ fn nesting_depth_a_ceiling_of_zero_is_refused_at_open_and_a_cycle_is_a_cycle_at_
 #[test]
 fn nesting_depth_a_self_referential_cycle_is_refused_as_a_cycle() {
     let art = art::composites(2);
-    // record 0 is the spline (id 10), record 1 the composite (id 22); its one segment names record 0
     let segs = art.index_of(3, 4);
     let block = art.entries[segs].offset as usize;
     let entries = art.u32_at(block + 8) as usize;
@@ -246,7 +232,12 @@ fn allocation_budget_many_legal_blocks_whose_live_total_crosses_the_budget_are_r
     let one = u64::from(art.entries[0].uncompressed_length);
     let budget = 3 * one;
     let limits = Limits { max_alloc_bytes: budget, ..Limits::DEFAULT };
-    let cfg = ReaderConfig { limits, cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let reader: Reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg).expect("opens");
     let mut held = Vec::new();
     let mut refusal = None;
@@ -272,10 +263,7 @@ fn allocation_budget_many_legal_blocks_whose_live_total_crosses_the_budget_are_r
         used_by_refusal < one as usize / 2,
         "the refused block's {one} bytes were requested ({used_by_refusal} bytes)"
     );
-    // the stored bytes in flight are charged as well as the decoded block: a block that fits the
-    // budget three times over still peaks at twice its size
     assert!(reader.accountant().peak() >= 2 * one, "the bytes in flight were not charged");
-    // the reader is still usable: letting go makes room
     drop(held);
     assert!(reader.read_block(BlockId(0)).is_ok());
 }
@@ -285,7 +273,12 @@ fn allocation_budget_a_block_a_caller_holds_is_not_evicted_to_make_room_that_it_
     let art = art::lines(500, 12);
     let one = u64::from(art.entries[0].uncompressed_length);
     let limits = Limits { max_alloc_bytes: 5 * one, ..Limits::DEFAULT };
-    let cfg = ReaderConfig { limits, cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let reader: Reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg).expect("opens");
     let held: Vec<_> = (0..2).map(|i| reader.read_block(BlockId(i)).expect("room")).collect();
     drop(reader.read_block(BlockId(2)).expect("room for a third, which only the cache holds"));
@@ -299,14 +292,12 @@ fn allocation_budget_a_block_a_caller_holds_is_not_evicted_to_make_room_that_it_
 
 #[test]
 fn allocation_budget_padding_is_charged_before_it_is_fetched() {
-    // a gap of 1 MiB between the blocks, and a budget that cannot hold the chunk the validation reads
     let gapped = art::with_gaps(&art::lines(4, 2), &[0, 1 << 20]);
     let limits = Limits { max_alloc_bytes: 512 << 10, ..Limits::DEFAULT };
     let (result, used) = read(&gapped.bytes, limits);
     let l = limit_of(result);
     assert_eq!((l.limit, l.ceiling), (LimitKind::AllocationBudget, 512 << 10));
     assert!(used < SMALL, "the gap was fetched ({used} bytes requested) before it was refused");
-    // with room, the same file validates
     assert!(read(&gapped.bytes, Limits::DEFAULT).0.is_ok());
 }
 
@@ -336,19 +327,20 @@ fn allocation_budget_the_cache_gives_way_to_a_block_the_budget_would_refuse() {
     let art = art::lines(500, 12);
     let one = u64::from(art.entries[0].uncompressed_length);
     let limits = Limits { max_alloc_bytes: 3 * one, ..Limits::DEFAULT };
-    let cfg = ReaderConfig { limits, cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let reader: Reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg).expect("opens");
     for i in 0..art.entries.len() {
-        // each block is dropped at once, so only the cache holds it, and the cache is the first to go
         reader.read_block(BlockId(i as u32)).expect("room is made by evicting");
     }
     assert!(reader.stats().evictions > 0);
     assert!(reader.accountant().peak() <= 3 * one);
 }
 
-// ---------------------------------------------------------------- the ceilings are configuration
-
-/// Parses with `low` and is refused with `kind`, parses with `high` and is accepted.
 fn raising_lets_it_through(bytes: &[u8], low: Limits, kind: LimitKind, high: Limits) {
     let l = limit_of(read(bytes, low).0);
     assert_eq!(l.limit, kind, "{l:?}");
@@ -428,9 +420,6 @@ fn raising_a_ceiling_in_configuration_makes_a_refused_fixture_parse() {
 
 #[test]
 fn raising_the_ratio_is_what_admits_a_block_that_declares_more_than_it_stores() {
-    // with no codec the lengths must be equal (DIR-09), so the ratio can only be shown to be a
-    // configuration value by the refusal moving: at 64 it is the limit, at a ratio the lie fits in it
-    // is the container's own rule
     let art = art::lines(24, 1);
     let stored = art.entries[0].stored_length;
     let hostile = art.clone().with_u32(art.entry_field(0, "uncompressed_length"), stored * 65);
@@ -484,8 +473,6 @@ fn the_accountant_is_shared_by_clones_and_counts_what_is_live() {
     let _arc = Arc::new(a);
 }
 
-// ---------------------------------------------------------------- the raster ceilings (issue 217, ADR 0018)
-
 #[test]
 fn limit_13_to_16_exist_with_their_default_and_browser_values() {
     let rules: Vec<&str> = LimitKind::ALL[12..16].iter().map(|k| k.rule()).collect();
@@ -495,7 +482,6 @@ fn limit_13_to_16_exist_with_their_default_and_browser_values() {
     let (d, b) = (Limits::DEFAULT, Limits::BROWSER);
     assert_eq!((d.max_rasters, b.max_rasters), (4_096, 4_096));
     assert_eq!((d.max_raster_tiles, b.max_raster_tiles), (1_048_576, 131_072));
-    // LIMIT-15 is a formula of the placement, `2 * 4 * tile_edge^2` plus this header allowance
     assert_eq!((d.max_tile_bytes, b.max_tile_bytes), (65_536, 65_536));
     assert_eq!((d.max_plan_decoded_bytes, b.max_plan_decoded_bytes), (256 << 20, 256 << 20));
     for k in LimitKind::ALL[12..16].iter().copied() {
@@ -532,8 +518,6 @@ fn every_raster_limit_has_a_row_in_the_table_and_a_marked_proposed_value() {
         );
     }
 }
-
-// ---------------------------------------------------------------- the calibration ceiling (issue 266, ADR 0019)
 
 #[test]
 fn limit_17_is_the_calibration_block_ceiling_a_field_at_64_kib_in_both_presets() {

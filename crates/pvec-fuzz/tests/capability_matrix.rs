@@ -120,7 +120,11 @@ fn word(r: SkipReason) -> &'static str {
 }
 
 fn geometry(bytes: &[u8], caps: &ReaderCapabilities) -> Option<Vec<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: caps.clone(), ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps.clone();
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(bytes.to_vec()), cfg).ok()?;
     let mut out = Vec::new();
     for (i, e) in reader.entries().iter().enumerate() {
@@ -182,7 +186,11 @@ fn every_crossing_of_a_reader_and_a_file_is_consistent_with_the_reader_that_open
             crossings += 1;
             let here = format!("{reader_name} x {file_name}");
             let out = negotiate(&file.manifest, &file.entries, &reader);
-            let cfg = ReaderConfig { capabilities: reader.clone(), ..ReaderConfig::default() };
+            let cfg = {
+                let mut built = ReaderConfig::default();
+                built.capabilities = reader.clone();
+                built
+            };
             let opened = ContainerReader::open(MemorySource::new(file.bytes.clone()), cfg);
             match &out {
                 Outcome::Refuse(r) => {

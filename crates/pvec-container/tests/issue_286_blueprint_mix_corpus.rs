@@ -1,10 +1,3 @@
-//! Issue 286 follow-up: one golden file per paint stream (23 to 26, and 27 and 28 of issue 324), written with the semantics of the
-//! `blueprint-mix` page (a sheet frame, a filled title block, a raster underlay with a white mask and a translucent
-//! hatch over it, strokes in two colours, a title text, and a drawing area clip with a hole). Each file holds the
-//! geometry and that one stream. A current reader gets the stream back unchanged and skips nothing, and an old
-//! reader (no capability from 14 up) opens the file with the geometry intact, skips the stream as not implemented
-//! and never reads its payload. `PVEC_BLESS_FIXTURE=1` writes the files again.
-
 use pvec_capabilities::{CapabilityId, Reader, Registry, Version, ids};
 use pvec_components::*;
 use pvec_container::directory::BlockKind;
@@ -21,8 +14,6 @@ fn id(n: u32) -> EntityId {
     EntityId::new(n).expect("an id")
 }
 
-/// The page: eight closed or open polylines in points, y up. 0 sheet frame, 1 title block outline, 2 drawing line,
-/// 3 dimension line, 4 and 5 and 6 the rings of three fills (title block, white mask, hatch), 7 the clip ring.
 fn page() -> [(u32, Vec<[f64; 2]>); 8] {
     let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
     [
@@ -113,8 +104,6 @@ fn fill_paint() -> FillPaintStream {
     }
 }
 
-/// Issue 299: the two paints the blueprint-mix page does not use, a radial cone with no extension and a coloured
-/// tiling of a filled polygon, so each feature of `docs/features.toml` has a golden that exercises it.
 fn fill_paint_variants() -> FillPaintStream {
     FillPaintStream {
         gradients: vec![Gradient {
@@ -157,12 +146,10 @@ fn clip() -> ClipStream {
     }
 }
 
-/// Issue 324: hatch record 1 is the white mask of the page, which a wipeout writes as "the background".
 fn background_fill() -> BackgroundFillStream {
     BackgroundFillStream { hatches: vec![1] }
 }
 
-/// Issue 324: the title block and the drawing line carry a link.
 fn entity_link() -> EntityLinkStream {
     EntityLinkStream {
         links: vec![
@@ -194,7 +181,11 @@ fn cases() -> Vec<(&'static str, CapabilityId, Stream)> {
 }
 
 fn geometry(bytes: &[u8], caps: ReaderCapabilities) -> Vec<Vec<u8>> {
-    let cfg = ReaderConfig { capabilities: caps, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(bytes.to_vec()), cfg).expect("the file opens");
     let mut out = Vec::new();
     for (i, e) in reader.entries().iter().enumerate() {
@@ -276,7 +267,11 @@ fn an_old_reader_skips_each_stream_unread_and_keeps_the_geometry() {
         geometry(&fs::read(dir.join("blueprint-mix-23-paint-order.pvec")).unwrap(), ReaderCapabilities::v1());
     for (name, cap, _) in cases() {
         let bytes = fs::read(dir.join(format!("{name}.pvec"))).unwrap();
-        let cfg = ReaderConfig { capabilities: old_reader(), ..ReaderConfig::default() };
+        let cfg = {
+            let mut built = ReaderConfig::default();
+            built.capabilities = old_reader();
+            built
+        };
         let reader =
             ContainerReader::open(MemorySource::new(bytes.clone()), cfg).expect("an old reader opens it");
         let report = reader.partial_open().expect("a report");

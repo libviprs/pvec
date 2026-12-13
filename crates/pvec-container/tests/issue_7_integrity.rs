@@ -1,8 +1,3 @@
-//! Artifact integrity (issue P4.6): a per-block checksum over the stored bytes, so a corrupt block is
-//! caught before it is decompressed or parsed, and one SHA-256 over the whole file, so a streamed artifact
-//! can be pinned. The digest covers every byte with its own 32 bytes read as zero, which is what makes it
-//! a digest of the canonical byte stream and not of a part of it.
-
 mod support;
 
 use pvec_container::integrity::{
@@ -39,15 +34,12 @@ fn open(bytes: Vec<u8>) -> Result<ContainerReader<MemorySource<Vec<u8>>>, ReadEr
     ContainerReader::open(MemorySource::new(bytes), ReaderConfig::default())
 }
 
-/// Open, validate every block and verify the digest: what a consumer that wants to trust a file does.
 fn full_check(bytes: Vec<u8>) -> Result<(Validated, DigestStatus), ReadError> {
     let reader = open(bytes)?;
     let validated = reader.validate()?;
     let status = reader.verify_artifact_digest()?;
     Ok((validated, status))
 }
-
-// ---------------------------------------------------------------- the hashes
 
 #[test]
 fn the_xxh3_64_checksum_matches_the_published_vector_for_an_empty_input() {
@@ -79,8 +71,6 @@ fn the_artifact_digest_is_the_sha256_of_the_file_with_its_own_32_bytes_read_as_z
     assert_eq!(artifact_digest(&data, 50), sha256(&zeroed));
     assert_eq!(artifact_digest(&zeroed, 50), sha256(&zeroed), "whatever those bytes hold");
 }
-
-// ---------------------------------------------------------------- what the writer records
 
 #[test]
 fn the_default_writer_records_a_checksum_table_between_the_blocks_and_the_directory_and_a_digest() {
@@ -132,7 +122,6 @@ fn the_integrity_option_chooses_what_is_recorded() {
     let full = Art::new(input.write_with(SEALED).unwrap());
     assert!(full.manifest.block_checksums.is_some() && full.manifest.artifact_digest.is_some());
     assert_eq!(none.entries.len(), full.entries.len());
-    // the blocks are the same bytes either way, only the layout around them moves
     for ((a, b), (x, y)) in none
         .entries
         .iter()
@@ -143,8 +132,6 @@ fn the_integrity_option_chooses_what_is_recorded() {
         assert_eq!(x.stored, y.stored);
     }
 }
-
-// ---------------------------------------------------------------- what the reader does
 
 #[test]
 fn a_sealed_artifact_opens_validates_and_verifies_on_every_fixture_blocking_and_async() {
@@ -199,7 +186,6 @@ fn a_corrupt_byte_in_any_block_is_the_block_checksum_and_names_the_block() {
                     }
                     other => panic!("byte {at} of block {i}: {other:?}"),
                 }
-                // and the other blocks are untouched by it
                 for j in (0..art.entries.len()).filter(|j| *j != i) {
                     assert!(
                         reader.read_block(BlockId(j as u32)).is_ok(),
@@ -226,13 +212,11 @@ fn a_digest_that_is_present_but_zero_or_wrong_is_refused() {
 #[test]
 fn the_digest_sees_what_the_block_checksums_do_not_the_manifest_and_the_directory() {
     let art = art::lines_with(4, 2, SEALED);
-    // a character of the producer id, and the cell of the second block: no block byte changes
     let producer = art.header.manifest_offset as usize
         + 128
         + 16 * art.manifest.capabilities.len()
         + 24 * art.manifest.directories.len();
     let cell = art.entry_field(1, "cell");
-    // the cell goes from 1 to 3, which keeps the blocks in order
     for (at, mask) in [(producer, 0x01u8), (cell, 0x02)] {
         let mut bytes = art.bytes.clone();
         bytes[at] ^= mask;
@@ -288,19 +272,23 @@ fn a_file_with_no_integrity_has_nothing_to_verify_unless_the_reader_requires_it(
         let art = art::lines_with(4, 1, options);
         let reader = open(art.bytes.clone()).unwrap();
         assert_eq!(reader.verify_artifact_digest().unwrap(), DigestStatus::NotWritten);
-        let strict = ReaderConfig { require_integrity: true, ..ReaderConfig::default() };
+        let strict = {
+            let mut built = ReaderConfig::default();
+            built.require_integrity = true;
+            built
+        };
         let e = ContainerReader::open(MemorySource::new(art.bytes.clone()), strict).err().expect("refused");
         assert_eq!(e.rule(), "INTEGRITY-04");
     }
     let sealed = art::lines_with(4, 1, SEALED);
-    let strict = ReaderConfig { require_integrity: true, ..ReaderConfig::default() };
+    let strict = {
+        let mut built = ReaderConfig::default();
+        built.require_integrity = true;
+        built
+    };
     assert!(ContainerReader::open(MemorySource::new(sealed.bytes), strict).is_ok());
 }
 
-// ---------------------------------------------------------------- what it costs
-
-/// An artifact of `total` bytes: the real one with a gap of zeros between its blocks and the checksum
-/// table, which sits right before the directory as the writer puts it. Nothing is allocated for the gap.
 struct Sparse {
     prefix: Vec<u8>,
     tail_at: u64,
@@ -374,7 +362,11 @@ fn the_digest_is_hashed_in_bounded_chunks_and_every_byte_of_the_file_is_read_onc
             && reader.accountant().peak() < 3 << 20
     );
     let tight = Limits { max_alloc_bytes: 256 << 10, ..Limits::DEFAULT };
-    let cfg = ReaderConfig { limits: tight, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = tight;
+        built
+    };
     let r = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg).unwrap();
     assert!(
         r.verify_artifact_digest().is_err(),

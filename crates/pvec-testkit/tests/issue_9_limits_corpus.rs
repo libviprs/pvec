@@ -1,6 +1,3 @@
-//! The limits against the phase 2 corpus (issue P4.8): the defaults admit every fixture, and
-//! `docs/SECURITY_LIMITS.md` lists what the browser preset refuses.
-
 mod common;
 
 use common::bundle;
@@ -15,7 +12,11 @@ fn doc_path() -> PathBuf {
 }
 
 fn reads(bytes: &[u8], limits: Limits) -> bool {
-    let cfg = ReaderConfig { limits, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built
+    };
     ContainerReader::open(MemorySource::new(bytes.to_vec()), cfg).and_then(|r| r.validate()).is_ok()
 }
 

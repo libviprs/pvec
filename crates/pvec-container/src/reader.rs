@@ -49,6 +49,7 @@ pub struct RangeRequest {
 
 /// How a reader is configured.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReaderConfig {
     /// The ceilings a file is held to.
     pub limits: Limits,

@@ -40,10 +40,11 @@ fn file_of(t: &IdentityTable) -> Vec<u8> {
 }
 
 fn open(bytes: Vec<u8>, max_alloc_bytes: u64) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig {
-        capabilities: ReaderCapabilities::v1(),
-        limits: Limits { max_alloc_bytes, ..Limits::DEFAULT },
-        ..ReaderConfig::default()
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1();
+        built.limits = Limits { max_alloc_bytes, ..Limits::DEFAULT };
+        built
     };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }

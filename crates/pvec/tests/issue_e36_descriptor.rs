@@ -1,7 +1,3 @@
-//! Issue #346 (E3.6, EPIC E): the facade writes a source revision record and gives it back, with the rest of what a
-//! host keys a document by, in one `ArtifactDescriptor` (read together at open). The two revisions of one drawing
-//! give two descriptors that differ in `source` and in `artifact_digest`, and a block they share byte for byte
-//! has one checksum in both.
 #![cfg(feature = "unstable-stream")]
 
 use pvec::unstable::{
@@ -22,17 +18,9 @@ fn manifest() -> Manifest {
 }
 
 fn source(seed: u8) -> SourceRevision {
-    SourceRevision {
-        source_digest: [seed; 32],
-        source_length: 10_000 + u64::from(seed),
-        producer_params: [0x5a; 32],
-        source_kind: 1,
-        label: format!("plan-r{seed}.dwg"),
-    }
+    SourceRevision::new([seed; 32], 10_000 + u64::from(seed), [0x5a; 32], 1, format!("plan-r{seed}.dwg"))
 }
 
-/// The polylines of every revision are the same, so their hot block is the same bytes. Revision 2 adds a circle,
-/// which is a block of its own.
 fn write(revision: Option<&SourceRevision>, circle: bool, indexed: bool) -> Vec<u8> {
     let mut w = if indexed {
         PvecWriter::new_indexed(manifest(), 4, None).unwrap()
@@ -137,9 +125,10 @@ fn block_checksum_is_none_past_the_last_block_and_without_a_table() {
 fn a_reader_without_29_lists_it_as_skipped_and_everything_else_is_unchanged() {
     let bytes = write(Some(&source(1)), true, false);
     let full = PvecReader::open(bytes.clone()).unwrap().descriptor().unwrap();
-    let config = ReaderConfig {
-        capabilities: ReaderCapabilities::v1().without(CapabilityId::new(29)),
-        ..ReaderConfig::default()
+    let config = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1().without(CapabilityId::new(29));
+        built
     };
     let old = PvecReader::open_with_config(bytes, config).unwrap();
     assert_eq!(old.skipped_effects(), [(CapabilityId::new(29), Effect::Uncomponented)]);
@@ -162,13 +151,16 @@ fn the_indexed_writer_keeps_the_record() {
 #[test]
 fn a_record_the_rules_refuse_is_an_error_at_the_call_with_its_rule() {
     let mut w = PvecWriter::new(manifest()).unwrap();
-    let e = w.source_revision(&SourceRevision { label: "x".repeat(256), ..source(1) }).unwrap_err();
+    let e = w
+        .source_revision(&{
+            let mut built = source(1);
+            built.label = "x".repeat(256);
+            built
+        })
+        .unwrap_err();
     assert!(e.to_string().contains("SRC-03"), "{e}");
 }
 
-/// The two revisions of the corpus entry (pvec#332), each stamped with its own source record: the same drawing
-/// compiled twice. The descriptors differ in `source` and in `artifact_digest`, and what did not change is still
-/// the same stored block in both.
 #[test]
 fn the_two_revisions_corpus_entry_gives_two_descriptors_that_differ_in_source_and_digest() {
     let stamped: Vec<PvecReader> = pvec_bench::build_revisions("two-revisions")

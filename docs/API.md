@@ -95,13 +95,13 @@ What each item is after the promotion, and the semver rule it carries.
 | `ArtifactDescriptor`, `SourceRevision`, `PvecReader::descriptor`, `PvecReader::block_checksum` | root | stable, `ArtifactDescriptor` is `#[non_exhaustive]`: a field added later is a minor version |
 | `StableId`, `IdentityHeader`, `Resolution`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges` | root | stable, the read side of stable ids (issue 347); `IdentityHeader` and `Resolution` are `#[non_exhaustive]`. The identity items at the root follow the provisional status of capability 30, so they can change in a minor version until it is made stable. The writer side (`push_keyed`, `PvecWriter::identity`) is not here yet |
 | `HostBudget`, `ByteClass`, `Accountant` | `pvec::unstable` only | unstable: the facade names no container type as stable |
-| `ReaderConfig`, `ReadStats` | `pvec::unstable` | unchanged in this step; `#[non_exhaustive]` on `ReaderConfig` is a break and waits for 0.2.0 |
+| `ReaderConfig`, `ReadStats` | `pvec::unstable` | `ReaderConfig` is `#[non_exhaustive]` from 0.2.0 (issue 407) |
 | `BlockLease`, `PolylineSink`, `walk` | `pvec::unstable` | stays unstable one more release, if #339 builds them |
 | `ViewportQuery`, `ReadPlan`, `PlannedRequest`, `GenerationClock`, `CancelToken` | `pvec::unstable` | stays unstable: the freeze record still has tiers and index as not frozen |
 
 `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` still resolve and name the same types as the root ones.
 
-`SourceRevision` is not `#[non_exhaustive]`: all five fields are `pub`, so a consumer can build one by struct literal (the container tests do). Its fields are the kind 12 record's, so they change only with a format version, and adding one is a major version of the facade. It is not on the 0.2.0 `#[non_exhaustive]` list with `ReaderConfig`.
+`SourceRevision` and `ReaderConfig` are `#[non_exhaustive]` from 0.2.0 (issue 407): a consumer builds a `SourceRevision` with `SourceRevision::new` and a `ReaderConfig` from `Default` with its fields assigned, and a field added later is not a break. Capability 30 stays provisional.
 The viewer links `pvec-stream` and `pvec-container` at one exact revision, so it plans and reads without the `unstable-stream`
 feature; `crates/pvec-conformance/tests/issue_e41_consumer.rs` is the test that fails here when those shapes change.
 

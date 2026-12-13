@@ -1,5 +1,3 @@
-//! Issue 216: the per-capability `Effect` list of a degraded open is reachable from the facade, so a viewer can
-//! say "this file has an image your reader cannot show", and the geometry is bit-identical either way.
 #![cfg(feature = "unstable-stream")]
 
 use pvec::unstable::{Effect, ReaderCapabilities, ReaderConfig as Config};
@@ -30,7 +28,6 @@ fn plain() -> Vec<u8> {
     w.finish().unwrap()
 }
 
-/// `bytes` with an optional capability 21 declared and a kind 9 and a kind 10 entry naming it.
 fn raster(bytes: &[u8]) -> Vec<u8> {
     let r = ContainerReader::open(MemorySource::new(bytes.to_vec()), ReaderConfig::default()).unwrap();
     let mut manifest = r.manifest().clone();
@@ -75,7 +72,12 @@ fn raster(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn open(bytes: Vec<u8>, capabilities: ReaderCapabilities) -> PvecReader {
-    PvecReader::open_with_config(bytes, Config { capabilities, ..Config::default() }).unwrap()
+    PvecReader::open_with_config(bytes, {
+        let mut built = Config::default();
+        built.capabilities = capabilities;
+        built
+    })
+    .unwrap()
 }
 
 fn without_21() -> ReaderCapabilities {

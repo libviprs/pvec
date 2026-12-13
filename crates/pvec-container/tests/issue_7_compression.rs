@@ -1,9 +1,3 @@
-//! Per-block compression (issue P4.6): the codecs, what the writer does with them, and what the reader
-//! does when a compressed block lies. Compression is the place a hostile file is cheapest to make
-//! expensive, so most of this is about bounds: the decoder stops at the declared length, the declared
-//! length is held to the expansion ratio before it is reserved, and a corrupt block is caught before it
-//! reaches the decompressor.
-
 #[path = "support/counting_alloc.rs"]
 mod counting_alloc;
 mod support;
@@ -22,8 +16,6 @@ static A: counting_alloc::Counting = counting_alloc::Counting;
 
 const REAL: [Codec; 2] = [Codec::Lz4, Codec::Deflate];
 
-/// Bytes with structure at three levels of entropy, so a codec has something to find and something not
-/// to find.
 fn sample(rng: &mut Rng, len: usize, kind: usize) -> Vec<u8> {
     match kind % 4 {
         0 => vec![0; len],
@@ -34,14 +26,16 @@ fn sample(rng: &mut Rng, len: usize, kind: usize) -> Vec<u8> {
 }
 
 fn read_all(art: &Art, limits: Limits) -> Result<Vec<Vec<u8>>, ReadError> {
-    let cfg = ReaderConfig { limits, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.limits = limits;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg)?;
     (0..art.entries.len())
         .map(|i| reader.read_block(BlockId(i as u32)).map(|b| b.as_bytes().to_vec()))
         .collect()
 }
-
-// ---------------------------------------------------------------- the codecs
 
 #[test]
 fn codec_ids_are_the_ones_the_document_says_and_round_trip_through_from_id() {
@@ -155,8 +149,6 @@ fn the_none_codec_is_the_identity() {
     assert!(decompress(Codec::None, &data, 4).is_err(), "a length that disagrees is an error even for none");
 }
 
-// ---------------------------------------------------------------- what the writer does
-
 #[test]
 fn a_compressed_artifact_reads_back_to_the_bytes_of_the_uncompressed_one_for_every_fixture_and_codec() {
     for input in fixtures() {
@@ -190,7 +182,6 @@ fn the_codec_is_recorded_in_each_descriptor_and_a_block_that_does_not_shrink_sta
             }
         }
     }
-    // a block that would not shrink is stored as it is, not made larger by trying
     let mut rng = Rng(77);
     let noise = sample(&mut rng, 200, 3);
     for codec in REAL {
@@ -230,8 +221,6 @@ fn a_compressed_artifact_is_byte_identical_whatever_order_it_was_written_in() {
     }
 }
 
-// ---------------------------------------------------------------- what the reader does with a lie
-
 #[test]
 fn a_block_declaring_a_decompressed_length_above_the_ratio_is_refused_without_the_size_being_reserved() {
     for codec in REAL {
@@ -257,7 +246,6 @@ fn a_stream_that_expands_past_what_the_descriptor_declares_is_stopped_at_the_dec
         let art = art::from_input_with(&fixtures()[0], art::UNSEALED_WITH_CODEC(codec));
         let i = art.entries.iter().position(|e| e.codec == codec.id()).expect("a compressed block");
         let real = art.entries[i].uncompressed_length;
-        // the declaration is within the ratio, and a good deal less than the stream really holds
         let hostile = art.clone().with_u32(art.entry_field(i, "uncompressed_length"), real / 2);
         let cfg = ReaderConfig::default();
         let reader = ContainerReader::open(MemorySource::new(hostile.bytes.clone()), cfg).expect("opens");
@@ -389,8 +377,6 @@ fn the_expansion_ratio_is_exact_at_the_ceiling_and_a_refusal_reserves_nothing() 
     let i = art.entries.iter().position(|e| e.codec == Codec::Lz4.id()).expect("a compressed block");
     let ceiling = u64::from(art.entries[i].stored_length) * u64::from(Limits::DEFAULT.max_expansion_ratio);
     let at = art.entry_field(i, "uncompressed_length");
-    // exactly at the ceiling the descriptor is admitted (the stream will not decode to that, which is the
-    // decoder's business)
     let admitted = art.clone().with_u32(at, ceiling as u32);
     assert!(ContainerReader::open(MemorySource::new(admitted.bytes), ReaderConfig::default()).is_ok());
     let over = art.clone().with_u32(at, ceiling as u32 + 1);
@@ -400,7 +386,6 @@ fn the_expansion_ratio_is_exact_at_the_ceiling_and_a_refusal_reserves_nothing() 
         err.limit().map(|l| (l.limit, l.declared, l.ceiling)),
         Some((LimitKind::ExpansionRatio, ceiling + 1, ceiling))
     );
-    // and nothing is reserved for a declaration that is admitted and then fails to decode
     let reader = ContainerReader::open(
         MemorySource::new(art.clone().with_u32(at, ceiling as u32).bytes),
         ReaderConfig::default(),
