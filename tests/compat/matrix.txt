@@ -246,10 +246,10 @@ geometry = same
 case reader-0-1-0-unknown-required-capability-refused-by-name
 reader = r010
 base = mixed
-caps = 30:required:1.0
+caps = 99:required:1.0
 outcome = refuse
 rule = NEGOTIATE-01
-named = 30
+named = 99
 
 case reader-0-1-0-file-without-source-revision-open
 reader = r010

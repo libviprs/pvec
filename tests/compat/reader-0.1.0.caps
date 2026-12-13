@@ -1,0 +1,33 @@
+# The capability set of the tagged 0.1.0 reader (issue 349, EPIC E): what the nine crates published as 0.1.0 implement.
+# One line a capability: id, name, version, requirement. The matrix reads it as reader r010 and tools/compat-old-reader.sh
+# builds the real 0.1.0 crates to check the same thing against the code itself.
+reader 0.1.0
+format_version 1.4.0
+1 cartesian_point 1.0 required
+2 direction_vector 1.0 required
+3 axis_placement_2d 1.0 required
+4 line 1.0 required
+5 polyline 1.0 required
+6 circle 1.0 required
+7 ellipse 1.0 required
+8 trimmed_curve 1.0 required
+9 composite_curve 1.0 required
+10 bezier_curve 1.0 required
+11 b_spline_curve 1.0 required
+12 rational_b_spline_curve 1.0 required
+13 affine_transform_2d 1.0 required
+14 layer 2.0 optional
+15 line_style 2.0 optional
+16 text 1.0 optional
+17 hatch 1.0 optional
+18 source_provenance 1.0 optional
+19 dwg_semantics 1.0 optional
+20 semantic_class 1.0 optional
+21 raster 1.0 optional
+22 calibration 1.0 optional
+23 paint_order 1.0 optional
+24 stroke_paint 1.0 optional
+25 fill_paint 1.0 optional
+26 clip 1.0 optional
+27 background_fill 1.0 optional
+28 entity_link 1.0 optional

@@ -66,6 +66,21 @@ fn reader_named(name: &str) -> ReaderCapabilities {
             r = r.with(CapabilityId::new(99), 3, 1);
             r.version = Version::new(1, 1, 0);
         }
+        // the tagged 0.1.0 reader: the capability set checked in beside the matrix (issue 349)
+        "r010" => {
+            let text = std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../tests/compat/reader-0.1.0.caps"
+            ))
+            .expect("tests/compat/reader-0.1.0.caps");
+            let known: Vec<u32> = text
+                .lines()
+                .filter(|l| l.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                .map(|l| l.split_whitespace().next().unwrap().parse().unwrap())
+                .collect();
+            r = (1..=99).filter(|id| !known.contains(id)).fold(r, |r, id| r.without(CapabilityId::new(id)));
+            r.version = Version::new(1, 4, 0);
+        }
         "v1" => {}
         other => panic!("unknown reader {other}"),
     }
