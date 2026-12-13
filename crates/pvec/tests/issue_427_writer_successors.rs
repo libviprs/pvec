@@ -120,13 +120,45 @@ fn issue_427_two_links_from_one_key_are_ident_05() {
     assert!(matches!(e, PvecError::Write { ref rule } if rule == "IDENT-05"), "{e:?}");
 }
 
+fn ident_08(e: &PvecError) -> bool {
+    matches!(e, PvecError::Write { rule } if rule == "IDENT-08")
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("pvec427-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
 #[test]
 fn issue_427_a_spilling_writer_refuses_links_as_ident_08() {
     let r = &revisions()[0];
-    let dir = std::env::temp_dir().join(format!("pvec427-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = scratch("spill");
     let mut w = PvecWriter::new(manifest(r)).unwrap().with_spill(&dir, 1 << 20).unwrap();
     let e = w.successors(&[(b"a".as_slice(), b"b".as_slice())]).unwrap_err();
-    assert!(matches!(e, PvecError::Write { ref rule } if rule == "IDENT-08"), "{e:?}");
     std::fs::remove_dir_all(&dir).unwrap();
+    assert!(ident_08(&e), "{e:?}");
+}
+
+#[test]
+fn issue_427_links_set_before_with_spill_are_refused_as_ident_08() {
+    let r = &revisions()[0];
+    let dir = scratch("order");
+    let mut w = PvecWriter::new(manifest(r)).unwrap();
+    w.successors(&[(b"a".as_slice(), b"b".as_slice())]).unwrap();
+    let e = w.with_spill(&dir, 1 << 20).err();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(e.as_ref().is_some_and(ident_08), "{e:?}");
+}
+
+#[test]
+fn issue_427_links_with_no_identity_call_are_refused_as_ident_08() {
+    let r = &revisions()[0];
+    let mut w = PvecWriter::new(manifest(r)).unwrap();
+    w.successors(&[(old_key().as_slice(), b"redrawn".as_slice())]).unwrap();
+    for (i, c) in curves(r).iter().enumerate() {
+        w.push(EntityId::new(i as u32).unwrap(), c).unwrap();
+    }
+    let e = w.finish_with_id_map().unwrap_err();
+    assert!(ident_08(&e), "{e:?}");
 }
