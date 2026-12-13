@@ -56,7 +56,7 @@ impl PvecReader {
 mod tests {
     use super::*;
     use crate::{Bounds2, Curve, Manifest, Point2, PvecWriter};
-    use pvec_container::identity::{Keyed, Previous, carry};
+    use pvec_container::identity::{Keyed, Previous, carry, prove_successors};
     use pvec_geometry::Polyline;
 
     fn manifest() -> Manifest {
@@ -121,13 +121,22 @@ mod tests {
         assert_eq!(r.identity_ranges(&[], &[]).unwrap(), Vec::<Range<u64>>::new());
     }
 
+    const N: u32 = IDS_PER_PAGE * 2 + 5;
+
     fn big() -> Vec<u8> {
-        const N: u32 = IDS_PER_PAGE * 2 + 5;
+        big_with(None).0
+    }
+
+    fn big_with(link: Option<(&[u8], &[u8])>) -> (Vec<u8>, [u8; 16]) {
         let ks: Vec<Vec<u8>> = (0..N).map(|i| format!("h{i}").into_bytes()).collect();
         let e: Vec<Keyed<'_>> = ks.iter().map(|k| Keyed { key: k, digest: 0 }).collect();
         let first = carry(1, b"big", None, &e).unwrap();
-        let rev: Vec<Keyed<'_>> = e.iter().rev().copied().collect();
-        let (mut t, _) = carry(
+        let mut rev: Vec<Keyed<'_>> = e.iter().rev().copied().collect();
+        if let Some((old, new)) = link {
+            rev.retain(|k| k.key != old);
+            rev.push(Keyed { key: new, digest: 0 });
+        }
+        let (mut t, map) = carry(
             1,
             b"",
             Some(Previous { header: &first.0.header, artifact_digest: [1; 32], map: &first.1 }),
@@ -135,6 +144,11 @@ mod tests {
         )
         .unwrap();
         t.header.flags = 1;
+        if let Some(pair) = link {
+            let records = prove_successors(&first.1, &map, &[pair]).unwrap();
+            t = t.with_successors(records).unwrap();
+        }
+        let lineage = t.header.lineage;
         let mut w = PvecWriter::new(manifest()).unwrap();
         let c = Curve::Polyline(
             Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 1.0, y: 5.0 }]).unwrap(),
@@ -143,7 +157,38 @@ mod tests {
             w.push(EntityId::new(i).unwrap(), &c).unwrap();
         }
         w.inner.identity(t).unwrap();
-        w.finish().unwrap()
+        (w.finish().unwrap(), lineage)
+    }
+
+    #[test]
+    fn issue_427_resolve_reads_the_header_the_index_and_at_most_two_lookup_pages_and_one_id_page() {
+        let (bytes, lineage) = big_with(Some((b"h7", b"n7")));
+        let ask = |id: u64| {
+            let r = PvecReader::open(bytes.clone()).unwrap();
+            let before = r.inner.stats().cache_misses;
+            let answer = r.resolve(&lineage, 0, StableId::new(id)).unwrap();
+            (answer, r.inner.stats().cache_misses - before)
+        };
+        let (answer, reads) = ask(7);
+        assert_eq!(answer, Resolution::Successor(StableId::new(u64::from(N))));
+        assert!(reads <= 4, "a successor cost {reads} reads");
+        let (answer, reads) = ask(100);
+        assert!(matches!(answer, Resolution::Exact(_)), "{answer:?}");
+        assert!(reads <= 4, "a live id cost {reads} reads");
+        let (answer, reads) = ask(u64::from(N) + 10);
+        assert_eq!(answer, Resolution::Unknown);
+        assert!(reads <= 1, "an unknown id cost {reads} reads");
+    }
+
+    #[test]
+    fn issue_427_a_retired_id_with_no_link_is_gone_through_the_index_too() {
+        let (bytes, lineage) = big_with(None);
+        let r = PvecReader::open(bytes).unwrap();
+        let table = r.inner.identity_table().unwrap().unwrap();
+        for id in [0, 7, 40_000, u64::from(N) - 1] {
+            let id = StableId::new(id);
+            assert_eq!(r.resolve(&lineage, 0, id).unwrap(), table.resolve(&lineage, 0, id));
+        }
     }
 
     #[test]
