@@ -1,4 +1,3 @@
-//! Issue #404: identity on a writer that keeps its pushes in files.
 #![cfg(feature = "unstable-stream")]
 #![allow(missing_docs)]
 #[path = "support/chain.rs"]
