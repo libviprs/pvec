@@ -85,8 +85,10 @@ fn the_aa_rules_are_the_widest_spread_per_metric() {
 #[test]
 fn the_aa_rules_key_a_geometry_case_by_curve_transform_and_budget() {
     let head = "table,entry,platform,curve,transform,budget_px,metric,value,note\n";
-    let a = format!("{head}eval,e,p,line,identity,,ns_per_tess,10.0,\neval,e,p,arc,identity,0.5,ns_per_tess,100.0,\n");
-    let b = format!("{head}eval,e,p,line,identity,,ns_per_tess,10.0,\neval,e,p,arc,identity,0.5,ns_per_tess,100.0,\n");
+    let a = format!(
+        "{head}eval,e,p,line,identity,,ns_per_tess,10.0,\neval,e,p,arc,identity,0.5,ns_per_tess,100.0,\n"
+    );
+    let b = a.clone();
     let toml = aa_rules(&[(a.as_str(), b.as_str())]).expect("rules");
     assert!(toml.contains("\"ns_per_tess\" = 0.0000"), "{toml}");
     assert!(!toml.contains("\"budget_px\""), "{toml}");
