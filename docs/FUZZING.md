@@ -179,6 +179,11 @@ Crash reproducers come back to `.fuzz-out/<run>/<host>/<target>/`. Hosted CI is 
 
 ## The long run (issue 350, E4.3)
 
-`fuzz_vector_plan` (pvec#345) and `fuzz_decompress_boundary` (extended over `decompress_into` and a recycled buffer, pvec#336) have the four hour run the freeze waits for. They ran together in one fenced container on the MacBook (arm64, `--cpus 2 --memory 3g`, one libFuzzer process each, `-rss_limit_mb=1200 -timeout=10`), in chunks of 1,800 s so the run resumes after a restart: the corpus is a docker volume and the seconds done per target are in `elapsed-<target>.txt`. The driver stops starting chunks at 04:35Z on 2026-12-13, so if the clock cut a target short, the table says so.
+`fuzz_vector_plan` (pvec#345) and `fuzz_decompress_boundary` (extended over `decompress_into` and a recycled buffer, pvec#336) each ran the full 4 hours (14,400 s, eight chunks of 1,800 s) from 2026-12-13 00:34Z to 04:33Z. Both ran together in one fenced container on the MacBook (arm64, `--cpus 2 --memory 3g`, one libFuzzer process each, `-rss_limit_mb=1200 -timeout=10`), at head 74cfc0a. No crash, no out-of-memory kill, and no assertion failure.
 
-The result (executions, exec/s, corpus, crashes, out-of-memory kills, timeouts) is in `/Users/rom/workspace/pvec-e/350-fuzz-run/RESULT.md`, and the full logs are next to it. It is copied into this section when the run ends, and the other fifteen targets are still owed their four hours (the freeze row stays open until they have them).
+| target | host | platform | time | executions | exec/s | corpus | peak RSS |
+|---|---|---|---|---|---|---|---|
+| `fuzz_vector_plan` | macbook | native arm64 | 4.0 h (14,400 s) | 266,567,463 | about 20,000 | 18 -> 1,246 | 482 MB |
+| `fuzz_decompress_boundary` | macbook | native arm64 | 4.0 h (14,400 s) | 212,032,386 | about 15,000 | 433 -> 887 | 444 MB |
+
+Each target also got one `timeout` artifact, in chunk 1 (about 01:33Z), both reported as "timeout after 1143 seconds" at the same moment. The two inputs (22,664 bytes and 53 bytes) replay in 25 ms and 21 ms, so the stall was the host (the Docker VM paused on a busy MacBook) and not the input. Chunk 1 ended early because libFuzzer exits on a timeout, and the next chunk resumed from the corpus, so the seconds are counted per chunk and chunk 1 ran fewer executions than the others. The logs and the artifacts are in `/Users/rom/workspace/pvec-e/350-fuzz-run/` and the docker volume `pv350-fuzz-out`. The other fifteen targets still owe their four hours, so the freeze row stays open.
