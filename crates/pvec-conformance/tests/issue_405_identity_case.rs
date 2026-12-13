@@ -1,5 +1,3 @@
-//! Issue #405: the `identity` conformance case, `pvec identity check`, which holds a second producer to the three promises.
-
 use pvec_conformance::exit;
 use pvec_container::compress::CodecPolicy;
 use pvec_container::identity::{IdentityHeader, IdentityTable, Keyed, Previous, carry, id_map};
