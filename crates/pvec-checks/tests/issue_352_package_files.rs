@@ -1,12 +1,8 @@
-//! Issue #352: every published crate ships a README and the license file its manifest names.
-//! `cargo publish` packages only what is inside the crate directory, so the root `LICENSE` and the
-//! README the registry page shows have to sit in each of the nine crates. The license itself is the
-//! one the workspace declares (`license` in the root manifest); this test only checks the files.
+//! The package files of the nine published crates.
 
 use pvec_checks::repo_root;
 use std::fs;
 
-/// Directories of the crates whose manifest says `publish = true`.
 fn published_crates() -> Vec<String> {
     let mut dirs = Vec::new();
     for entry in fs::read_dir(repo_root().join("crates")).expect("crates directory") {
@@ -21,11 +17,15 @@ fn published_crates() -> Vec<String> {
     dirs
 }
 
-/// The value of a top-level `key = "value"` line of a manifest's `[package]` table.
 fn package_string(manifest: &str, key: &str) -> Option<String> {
     manifest
         .lines()
-        .filter_map(|l| l.strip_prefix(key)?.trim_start().strip_prefix('=').map(|v| v.trim().trim_matches('"').to_string()))
+        .filter_map(|l| {
+            l.strip_prefix(key)?
+                .trim_start()
+                .strip_prefix('=')
+                .map(|v| v.trim().trim_matches('"').to_string())
+        })
         .next()
 }
 
