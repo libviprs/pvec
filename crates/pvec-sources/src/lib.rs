@@ -1,14 +1,4 @@
-//! File sources for the PVec reader (issue P4.5).
-//!
-//! `pvec-container` is an API crate: it opens no file, socket or process, which is checked on every
-//! build (`crates/pvec-checks/tests/crate_boundaries.rs`). Reading a local file needs `std::fs`, so the
-//! two sources that do are here, and implement the traits that `pvec_container::source` defines. What
-//! a file returns is untrusted like any other bytes: the reader holds it to the same checks, and a file
-//! that is shorter than it was when it was opened is a `SourceError::Short`, not a short decode.
-//!
-//! There is no memory-mapped source here, because mapping needs `unsafe` and this crate forbids it. It is
-//! the `pvec-mmap` crate (ADR 0016), which holds the one `unsafe` block the workspace allows outside
-//! `pvec-container`'s `aligned.rs`.
+//! File sources for the PVec reader.
 #![forbid(unsafe_code)]
 
 use pvec_container::source::{BlockSource, Bytes, ReadAt, SourceError};
@@ -28,8 +18,8 @@ fn check(offset: u64, len: u32, source_len: u64) -> Result<(), SourceError> {
     }
 }
 
-/// A local file, read with a seek and a read under a lock, so it works wherever `std::fs` does.
 #[derive(Debug)]
+/// A local file, read with a seek and a read under a lock, so it works wherever `std::fs` does.
 pub struct FileSource {
     file: Mutex<File>,
     len: u64,
@@ -66,8 +56,8 @@ impl BlockSource for FileSource {
     }
 }
 
-/// A file with a positional read (`pread` on Unix), for use with `pvec_container::source::ReadAtSource`.
 #[derive(Debug)]
+/// A file with a positional read (`pread` on Unix), for use with `pvec_container::source::ReadAtSource`.
 pub struct PositionalFile {
     file: File,
 }
