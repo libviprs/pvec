@@ -6,6 +6,7 @@
 //! harness aa-rules A B [A B..] print the [spread] table of docs/bench/rules.toml from pairs of runs of one commit
 //! harness mmap ENTRY OUT PLATFORM   MmapSource against ReadAtSource on the viewport workload, cold and warm
 //! harness memory ENTRY OUT PLATFORM the accountant peak, the reader counters and the cgroup peak, side by side
+//! harness prefetch ENTRY OUT PLATFORM the prefetch margin sweep (#372), a model over the planner, no timing
 //! harness header               the CSV header of the rows above
 //! ```
 //!
@@ -225,8 +226,18 @@ fn main() {
         }
         Some("mmap") => mmap(&a[1], Path::new(&a[2]), &a[3]),
         Some("memory") => memory(&a[1], Path::new(&a[2]), &a[3]),
+        Some("prefetch") => {
+            let file = artifact(Path::new(&a[2]), &a[1]);
+            let wins = viewports(&a[1], bounds(&fs::read(&file).expect("the file")).expect("bounds"));
+            let f = fs::File::open(&file).expect("open");
+            let len = f.metadata().expect("metadata").len();
+            let r = ContainerReader::open(ReadAtSource::new(FileAt(f), len), ReaderConfig::default()).expect("opens");
+            for row in pvec_bench::prefetch_bench::rows(&a[1], &a[3], &r, &wins).unwrap_or_else(|e| panic!("{e}")) {
+                println!("{}", row.line());
+            }
+        }
         _ => eprintln!(
-            "usage: harness pin|strip CSV | aa-rules A B | mmap|memory ENTRY OUT PLATFORM | header ({} pin columns)",
+            "usage: harness pin|strip CSV | aa-rules A B | mmap|memory|prefetch ENTRY OUT PLATFORM | header ({} pin columns)",
             PIN_COLUMNS.len()
         ),
     }

@@ -15,6 +15,7 @@ pub mod layout_bench;
 pub mod lock;
 pub mod models;
 pub mod part21;
+pub mod prefetch_bench;
 pub mod progressive_bench;
 pub mod raster_bench;
 pub mod shape;
