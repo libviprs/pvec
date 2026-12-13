@@ -10,29 +10,6 @@ use pvec_container::{Bounds, LengthUnit, Metadata};
 use pvec_entity::{EntityId, StableId};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn base(entities: u32) -> Vec<u8> {
-    let mut w = ContainerWriter::new(WriterConfig {
-        unit: LengthUnit::Millimetre,
-        metadata: Metadata {
-            producer_id: "pvec-fuzz".into(),
-            producer_version: "identity".into(),
-            corpus_revision: None,
-        },
-        bounds: None,
-        capabilities: Vec::new(),
-    });
-    let bounds = Bounds { min: [0.0, 0.0], max: [1.0, 1.0] };
-    for i in 0..entities {
-        let id = EntityId::new(i).expect("a small id");
-        w.push_line(EntityMeta { id, style: 0, cell: 0, bounds }, [0.0, 0.0], [1.0, 1.0]).expect("a line");
-    }
-    let keys: Vec<Vec<u8>> = (0..entities).map(|i| i.to_le_bytes().to_vec()).collect();
-    let keyed: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
-    let (table, _) = carry(5, b"fuzz", None, &keyed).expect("a first revision");
-    w.identity(&table).expect("identity");
-    w.finish().expect("a file")
-}
-
 /// The identity header and an id page over hostile bytes: the section is refused whole with its rule or every id it holds is sound, and the file opens either way.
 pub fn fuzz_identity_blocks(data: &[u8]) -> String {
     let Some((head, rest)) = data.split_at_checked(3) else {
@@ -43,7 +20,29 @@ pub fn fuzz_identity_blocks(data: &[u8]) -> String {
     let Some((header, page)) = rest.split_at_checked(header_len) else {
         return "short".to_string();
     };
-    let bytes = base(entities);
+    let bytes = {
+        let mut w = ContainerWriter::new(WriterConfig {
+            unit: LengthUnit::Millimetre,
+            metadata: Metadata {
+                producer_id: "pvec-fuzz".into(),
+                producer_version: "identity".into(),
+                corpus_revision: None,
+            },
+            bounds: None,
+            capabilities: Vec::new(),
+        });
+        let bounds = Bounds { min: [0.0, 0.0], max: [1.0, 1.0] };
+        for i in 0..entities {
+            let id = EntityId::new(i).expect("a small id");
+            w.push_line(EntityMeta { id, style: 0, cell: 0, bounds }, [0.0, 0.0], [1.0, 1.0])
+                .expect("a line");
+        }
+        let keys: Vec<Vec<u8>> = (0..entities).map(|i| i.to_le_bytes().to_vec()).collect();
+        let keyed: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
+        let (table, _) = carry(5, b"fuzz", None, &keyed).expect("a first revision");
+        w.identity(&table).expect("identity");
+        w.finish().expect("a file")
+    };
     let layout = Layout::of(&bytes).expect("the base lays out");
     let mut blocks: Vec<RawBlock> = Vec::new();
     for (i, e) in layout.entries.iter().enumerate() {
@@ -127,7 +126,25 @@ pub fn fuzz_identity_carry(data: &[u8]) -> String {
         return "short".to_string();
     };
     if head[0] & 0x80 != 0 {
-        return wrong_map(head, script);
+        let keys: Vec<Vec<u8>> = (0..(head[1] % 8) + 1).map(|k| vec![k + 1]).collect();
+        let keyed: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
+        let (table, map) = carry(5, b"fuzz", None, &keyed).expect("a first revision");
+        let mut other = map.clone();
+        for (i, b) in script.iter().take(8).enumerate() {
+            let at = (usize::from(*b) + i * 7) % other.len();
+            other[at] ^= 1 << (i % 8);
+        }
+        let previous = Previous { header: &table.header, artifact_digest: [1; 32], map: &other };
+        match carry(5, b"fuzz", Some(previous), &keyed) {
+            Ok(_) => {
+                assert_eq!(other, map, "a previous map that is not the parent's was accepted");
+                "ok".to_string()
+            }
+            Err(e) => {
+                assert!(other != map || e.rule() == "IDENT-06", "the parent's own map was refused");
+                e.rule().to_string()
+            }
+        }
     }
     let alphabet = u64::from(head[1] % 48) + 1;
     let mut byte = script.iter().copied();
@@ -183,28 +200,6 @@ pub fn fuzz_identity_carry(data: &[u8]) -> String {
         previous = Some((table, map));
     }
     word.to_string()
-}
-
-fn wrong_map(head: &[u8], script: &[u8]) -> String {
-    let keys: Vec<Vec<u8>> = (0..(head[1] % 8) + 1).map(|k| vec![k + 1]).collect();
-    let keyed: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
-    let (table, map) = carry(5, b"fuzz", None, &keyed).expect("a first revision");
-    let mut other = map.clone();
-    for (i, b) in script.iter().take(8).enumerate() {
-        let at = (usize::from(*b) + i * 7) % other.len();
-        other[at] ^= 1 << (i % 8);
-    }
-    let previous = Previous { header: &table.header, artifact_digest: [1; 32], map: &other };
-    match carry(5, b"fuzz", Some(previous), &keyed) {
-        Ok(_) => {
-            assert_eq!(other, map, "a previous map that is not the parent's was accepted");
-            "ok".to_string()
-        }
-        Err(e) => {
-            assert!(other != map || e.rule() == "IDENT-06", "the parent's own map was refused");
-            e.rule().to_string()
-        }
-    }
 }
 
 pub fn identity_blocks_inputs() -> Vec<Vec<u8>> {
