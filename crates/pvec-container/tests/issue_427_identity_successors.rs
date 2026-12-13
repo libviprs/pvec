@@ -8,7 +8,7 @@ use pvec_container::negotiate::ReaderCapabilities;
 use pvec_container::reader::{ContainerReader, ReadError, ReaderConfig};
 use pvec_container::source::MemorySource;
 use pvec_entity::StableId;
-use support::art::{Art, SEALED, rebuild};
+use support::art::{Art, rebuild};
 use support::fixtures::mixed;
 
 fn id(i: u64) -> StableId {
