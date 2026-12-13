@@ -31,7 +31,12 @@ unstable.rs: PvecReader::rasters(&self) -> Vec<u32>
 unstable.rs: PvecReader::raster_load(&self, raster: u32) -> Result<(), PvecError>
 unstable.rs: PvecReader::raster_plan(&self, raster: u32, placement: &Placement, query: &ViewportQuery, max_decoded: Option<u64>) -> Result<RasterPlan, PvecError>
 unstable.rs: PvecReader::raster_tile_slot(&self, raster: u32, level: u32, col: u32, row: u32) -> Result<Option<TileSlot>, PvecError>
-unstable.rs: impl<W: std::io::Write> ByteSink for IoSink<'_, W>
+unstable.rs: pub struct PreviousStream
+unstable.rs: PreviousStream.header: IdentityHeader
+unstable.rs: PreviousStream.artifact_digest: [u8; 32]
+unstable.rs: PreviousStream.map: Box<dyn std::io::Read + Send>
+unstable.rs: impl MapRead for IoRead
+unstable.rs: impl<W: std::io::Write + ?Sized> ByteSink for IoSink<'_, W>
 unstable.rs: PvecWriter::with_spill(mut self, root: &std::path::Path, budget: u64) -> Result<PvecWriter, PvecError>
 unstable.rs: PvecWriter::finish_to(self, out: &mut impl std::io::Write) -> Result<u64, PvecError>
 unstable.rs: #[derive(Clone, Copy, Debug, PartialEq)] #[non_exhaustive] pub enum EffectiveScale
@@ -44,6 +49,10 @@ unstable.rs: PvecReader::georeference(&self) -> Result<Option<Georeference>, Pve
 unstable.rs: PvecReader::effective_scale(&self) -> Result<EffectiveScale, PvecError>
 unstable.rs: pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, PvecError>
 unstable.rs: pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration>) -> Result<(), PvecError>
+unstable.rs: impl std::fmt::Debug for Keys
 unstable.rs: PvecWriter::identity(&mut self, scheme: u16, seed: &[u8], previous: Option<Previous<'_>>) -> Result<(), PvecError>
+unstable.rs: PvecWriter::identity_streamed(&mut self, scheme: u16, seed: &[u8], previous: Option<PreviousStream>) -> Result<(), PvecError>
+unstable.rs: PvecWriter::identity_embed_map(&mut self)
 unstable.rs: PvecWriter::push_keyed(&mut self, id: EntityId, key: &[u8], curve: &Curve) -> Result<(), PvecError>
 unstable.rs: PvecWriter::finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError>
+unstable.rs: PvecWriter::finish_to_with_id_map(mut self, out: &mut impl std::io::Write, map_out: &mut dyn std::io::Write) -> Result<u64, PvecError>

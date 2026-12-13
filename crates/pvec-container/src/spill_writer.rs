@@ -6,7 +6,11 @@ use crate::blocks::raster::{TileIn, TileMeta};
 use crate::compress::CodecPolicy;
 use crate::directory::BlockKind;
 use crate::header::Header;
-use crate::identity::{CARRY_BYTES_PER_ENTITY, IDENTITY_CAPABILITY, IdentityError, IdentityTable};
+use crate::identity::{
+    CARRY_BYTES_PER_ENTITY, IDENTITY_CAPABILITY, IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_MAP_KIND,
+    IdentityError, IdentityTable, encode_header, packed_block, raw_block,
+};
+use crate::identity_spill::SpilledIdentity;
 use crate::integrity::{DigestStream, Integrity, block_checksum};
 use crate::manifest::{Bounds, Manifest};
 use crate::spec::m::ARTIFACT_DIGEST;
@@ -75,6 +79,13 @@ impl From<SpillError> for FinishError {
 pub trait ByteSink {
     /// Writes the bytes.
     fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError>;
+}
+
+impl ByteSink for Vec<u8> {
+    fn put(&mut self, bytes: &[u8]) -> Result<(), SpillError> {
+        self.extend_from_slice(bytes);
+        Ok(())
+    }
 }
 
 fn corrupt(what: &'static str) -> SpillError {
@@ -540,6 +551,7 @@ pub struct SpillWriter {
     calibration: Option<RawBlock>,
     source_revision: Option<RawBlock>,
     identity: Option<IdentityTable>,
+    identity_spilled: Option<SpilledIdentity>,
 }
 
 impl SpillWriter {
@@ -584,6 +596,7 @@ impl SpillWriter {
             calibration: None,
             source_revision: None,
             identity: None,
+            identity_spilled: None,
             store,
             budget,
         })
@@ -611,6 +624,11 @@ impl SpillWriter {
         }
         self.identity = Some(table);
         Ok(())
+    }
+
+    /// Sets the identity of the artifact from a spilled carry (`crate::identity_spill::SpillCarry`): the header, the id pages and, when the carry kept the map, its kind 17 pages are read back from the store at `finish_to`. A carry over another number of entities than were pushed is refused there as `WRT-20`.
+    pub fn identity_spilled(&mut self, identity: SpilledIdentity) {
+        self.identity_spilled = Some(identity);
     }
 
     /// The store, for a sorter of the caller's that should share its files.
@@ -928,7 +946,9 @@ impl SpillWriter {
             .map(|s| s.capability)
             .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
             .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY))
-            .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY));
+            .chain(
+                (self.identity.is_some() || self.identity_spilled.is_some()).then_some(IDENTITY_CAPABILITY),
+            );
         let (capabilities, min_reader) = declare(&self.config.capabilities, declared, true, &Registry::v1())?;
         let source_bounds = match self.config.bounds {
             Some(b) => checked_bounds(b).ok_or(WriteError::BadBounds { id: None })?,
@@ -964,6 +984,31 @@ impl SpillWriter {
             }
             for block in t.blocks() {
                 self.spool.push(block)?;
+            }
+        }
+        if let Some(mut s) = self.identity_spilled.take() {
+            if summary.count != s.entities
+                || summary.max.is_some_and(|m| u64::from(m) + 1 != s.entities)
+                || self.identity.is_some()
+            {
+                return Err(WriteError::Identity { rule: IdentityError::Pages.rule() }.into());
+            }
+            self.spool.push(raw_block(IDENTITY_HEADER_KIND, 0, 1, encode_header(&s.header)))?;
+            for (cell, page) in s.pages.records()?.enumerate() {
+                let page = page?;
+                let count = (page.len() / 12) as u32;
+                self.spool.push(packed_block(raw_block(IDENTITY_IDS_KIND, cell as u32, count, page)))?;
+            }
+            if let Some(map) = &mut s.map_pages {
+                for (cell, page) in map.records()?.enumerate() {
+                    let page = page?;
+                    let (mut at, mut count) = (0, 0u32);
+                    while at < page.len() {
+                        at += 2 + usize::from(u16::from_le_bytes([page[at], page[at + 1]])) + 20;
+                        count += 1;
+                    }
+                    self.spool.push(packed_block(raw_block(IDENTITY_MAP_KIND, cell as u32, count, page)))?;
+                }
             }
         }
         let manifest = Manifest {

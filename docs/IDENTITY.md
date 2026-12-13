@@ -20,8 +20,9 @@ The fork hazard in full. Compile revision 4 twice from the same revision 3, once
 | 14 | identity_ids | one page of `stable_id` (u64 each, little-endian) for up to 32,768 entities in `EntityId` order, then the same number of `changed_at` (u32 each), `cell` = the page index, count = entities in the page, codec 2 (deflate) when that is smaller than the page and codec 0 when it is not | from the second revision on |
 | 15 | identity_lookup | rows of (stable id, entity) in id order, `cell` = the page index, section 8 | from the second revision on, when header flag bit 0 is set |
 | 16 | identity_index | the first id of each lookup page, then the successor and weak counts, `cell` 0, section 8 | with the lookup pages |
+| 17 | identity_map | one page of the id map, up to 32,768 records in key order, `cell` = the page index, section 10 | when header flag bit 3 is set |
 
-All four name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12), as the last blocks, because the directory ascends by kind (LAYOUT-04). The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
+All of them name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12), as the last blocks, because the directory ascends by kind (LAYOUT-04). The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
 
 The header is 128 bytes, little-endian, and is held to LIMIT-20 (`max_identity_header_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched.
 
@@ -36,7 +37,7 @@ The header is 128 bytes, little-endian, and is held to LIMIT-20 (`max_identity_h
 | 64 | 32 | `id_map`: SHA-256 of the id map this compile wrote |
 | 96 | 2 | `page_encoding`: 0 rows (the layout of kind 14 above), 1 delta (the id pages of kind 14, section 2). Any other value is IDENT-09 |
 | 98 | 2 | reserved, written as zero, not read |
-| 100 | 4 | `flags`: bit 0 lookup pages (kind 15) and the index (kind 16) are present, bit 1 successor records are in the index, bit 2 a weak list is in the index. Bits above 2 are not read |
+| 100 | 4 | `flags`: bit 0 lookup pages (kind 15) and the index (kind 16) are present, bit 1 successor records are in the index, bit 2 a weak list is in the index, bit 3 the id map is kept in the artifact (kind 17). Bits above 3 are not read |
 | 104 | 24 | reserved, written as zero, not read |
 
 The version stays 1: a reader still refuses another version and a length other than 128, but a flag or a use of the reserved bytes added later is not a version change, because a reader that does not know it reads nothing from it. Nothing has been released with capability 30 in the 96 byte layout, so the wider header is the layout of version 1.
@@ -87,22 +88,23 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-05 | a successor record whose retired id is live, at or above `next_id` or repeated, whose successor is not held by a live entity, or that is out of order in a table |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
-| IDENT-08 | (writer) some entities pushed with a key and some without, a key with no `identity` call, entity ids that do not run from 0 to n-1, or identity on a writer that keeps its pushes in files |
+| IDENT-08 | (writer) some entities pushed with a key and some without, a key with no `identity` call, entity ids that do not run from 0 to n-1, |
 | IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, or bytes after the end |
 | IDENT-10 | a second kind 13 block, or a kind 13 to 16 entry with a `subtype` or flag set, or a kind 13 or 16 entry with a `cell` |
 | IDENT-10 (index) | a header that sets flag bit 1 with no kind 16 entry |
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
+| IDENT-12 | map pages that disagree with the header: bit 3 clear with a kind 17 entry, a cell that is not its page's index, a page that is empty, over 32,768 records or short and not last, counts that do not add up to the entities, or bytes that are not the map whose SHA-256 the header names |
 | LIMIT-20 | the header block is stored as, or decodes to, more than `max_identity_header_bytes` |
 
-The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDENT-NN` rule (the table is checked when it is built, and against the number of entities when the artifact is sealed). A writer with a memory budget (the spill writer) also refuses identity over more entities than `budget / CARRY_BYTES_PER_ENTITY` (350 bytes an entity, the estimate of what `carry` holds with 22-byte keys) as `WRT-21`, until the spill-backed merge exists: it is a guard, not a fix. The in-memory writer has no budget and takes the table by value.
+The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDENT-NN` rule (the table is checked when it is built, and against the number of entities when the artifact is sealed). A writer with a memory budget (the spill writer) refuses a table handed to it whole (`SpillWriter::identity`) over more entities than `budget / CARRY_BYTES_PER_ENTITY` (350 bytes an entity, the estimate of what `carry` holds with 22-byte keys) as `WRT-21`. Identity at any number of entities goes through the spilled carry of section 11 instead, which holds no table. The in-memory writer has no budget and takes the table by value.
 
 A reader answers a first revision arithmetically and holds no row for it. From the second revision on the table is 16 bytes an entity (id 8, `changed_at` 4, a u32 permutation of the entities in id order), reserved with the accountant for as long as the table is alive, and the pages are read and dropped one at a time.
 
 The facade writer calls are behind `unstable-stream`: `PvecWriter::identity(scheme, seed, previous)` names the lineage, `push_keyed(id, key, curve)` adds an entity under its key (the content digest is the first 8 bytes of the SHA-256 of the curve's canonical encoding), and `finish_with_id_map` seals the file and returns the id map the next revision passes back as `Previous`.
 
-## 7. What this step does not do
+## 7. What is left
 
-This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case, the fuzz runs and the timed cost rows (issues 405 and 406), and the 1e8 write on MERCURY (issue 404).
 
 ## 8. Kinds 15 and 16, the lookup
 
@@ -146,3 +148,32 @@ These are counts, not timings, so any host gives the same numbers. The rows are 
 | spline-heavy-1e6 | 31 | hilbert_order | 50.6% | 21.5% | 10.2% | 4.9% | 21.6% |
 
 Read this loudly: a typical box select touches well over 25% of the id pages in the layout of today. At 1e5 entities (4 pages) every size class of box is above 25%, and at 1e6 entities (31 pages) the mean over the 199 boxes is 31.6% and 27.6% in entity order, and a quarter-side box touches 32.5% and 30.5%. Hilbert order brings the 1e6 means to 25.0% and 21.6%, which is not a margin. The generator's order is not a converter's order, and a real drawing converted in layer or handle order may be better or worse, so this is the count the 25% rule asked for and not a measurement of any real DWG. By the rule it decides: capability 30 is provisional, not final, in 0.2.0 until the page order is chosen.
+
+## 10. The id map kept in the artifact
+
+A compile can keep the map it writes inside the artifact it makes (`PvecWriter::identity_embed_map`, `ContainerWriter::identity_map`), so the next revision can be compiled from the artifact alone and a lost map costs nothing. Header flag bit 3 says so, and the map is then in kind 17 blocks, written after the lookup and index blocks.
+
+**Kind 17, identity_map.** One page of up to 32,768 map records (section 3: key length u16, key, digest u64, id u64, `changed_at` u32, little-endian), in strictly ascending key order across the pages. `cell` is the page index, `count` the records in the page, and only the last page may be short. The 40 byte map header of section 3 is not stored: a reader rebuilds it from the identity header (scheme, ordinal, `next_id`, lineage) and the sum of the counts, which must equal the number of entities. A page is stored deflated when that is smaller and raw when it is not, like an id page.
+
+**Reading.** `ContainerReader::identity_map_to(out)` writes the map to `out` one page at a time, so a map of any size is never held whole, and returns its length, or `None` when the header's bit 3 is clear. The directory is checked before a page is fetched, and the bytes written are the map whose SHA-256 the header names (`id_map`): anything else is IDENT-12, and so is a kind 17 entry with bit 3 clear. A reader that does not know kind 17 skips it as a kind naming capability 30 and reads everything else.
+
+**Writing.** A writer that is given the map checks that its SHA-256 is the header's (IDENT-07 as `WRT-20` if not). The file is the one it would be without the option, plus the kind 17 blocks and bit 3 of the header. The artifact digest changes with them, as it does for any added block.
+
+## 11. Carrying identity from files
+
+`identity_spill::SpillCarry` is `carry` for a writer with a budget. The keys are pushed as the entities arrive, in any order, and nothing is held beyond what its sorters are allowed:
+
+1. The keys are sorted by key bytes in a `KeySorter` (sorted runs in the spill store, merged in passes of 64).
+2. They are merged against the previous map read as a stream, front to back once. The stream's SHA-256 is checked against the parent's header when it ends, and a record out of order, over the limits or past `next_id` is IDENT-07 on the way.
+3. The joined rows are sorted by entity. Walking them in `EntityId` order gives the new ids (`next_id` onward, ascending by entity, as in section 4), checks that the entities run from 0 to n-1 (IDENT-08) and streams the id pages. The ids go through a sorter once more to find one held twice (IDENT-02).
+4. The rows are sorted back by key and the new map is written to the caller's sink, hashed on the way, and kept as kind 17 pages when asked.
+
+The pages, the header and the map are byte for byte what `carry` gives for the same keys, at every budget. `SpillWriter::identity_spilled` takes the result and reads the pages back from the store while the file is laid out. `PvecWriter::with_spill` uses it for `identity` and `push_keyed`, and `finish_to_with_id_map` writes the file and the map without holding either. What is held is the sorter budgets, one id page and one map page, whatever the number of entities; what grows is the store.
+
+## 12. The timing harness
+
+The cost rows of section 9 are counts. The timed rows come from two examples of `pvec-facade` (feature `unstable-stream`) that print one line of `key=value` words each, run on MERCURY through the bench queue and never in a gate.
+
+`writer_memory <memory|spill> <plain|indexed|streaming> <entities> [budget MiB] [root] [identity=off|first|second]` is the writer measurement of issue 235 with a last argument for identity. `off` is what it always was. `first` gives every entity a key (its index as 8 big-endian bytes) and writes the first revision of a lineage, and `second` writes a revision made from it with a twentieth of the keys dropped, a twentieth of the curves edited and a twentieth of new keys added, so the join, the allocation and the retirement all run. Both write `identity-<entities>-<revision>.pvec` and `.map` into the spill root, and `second` reads the first's header, digest and map from there as a stream, running `first` in a process of its own when they are missing, so the peak it prints belongs to the second revision. The line gains `identity` and `id_map_bytes`.
+
+`identity_read <artifact.pvec>` opens an artifact over positioned reads of its file, builds the identity table, resolves the id of the middle entity and prints `identity_table_s`, `resolve_ns`, `resolution` and the peak resident set before and after.

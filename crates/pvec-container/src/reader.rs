@@ -11,14 +11,15 @@ use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDS_PER_PAGE,
-    IdentityError, IdentityHeader, IdentityTable, decode_header, decode_index, decode_lookup_page,
-    entity_count,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
+    IDS_PER_PAGE, IdentityError, IdentityHeader, IdentityTable, Resolution, assemble_map, decode_header,
+    decode_ids_page, decode_index, decode_lookup_page, entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
+use crate::spill_writer::ByteSink;
 use crate::{ContainerError, Header, Manifest};
 use pvec_capabilities::{Reader, Registry};
 use pvec_components::{
@@ -1281,6 +1282,103 @@ impl<S: BlockSource> ContainerReader<S> {
             }
         }
         Ok(Some(out))
+    }
+
+    /// Writes the id map kept in the artifact (kind 17, bit 3 of the identity header) to `out` one page at a time and returns its length in bytes, or `None` when the artifact keeps none. The bytes are the map the header names by its SHA-256 (IDENT-12 when they are not), and `out` gets nothing from a page before that page's cell, count and length are checked. A failure of `out` is returned as an I/O source error with its message.
+    pub fn identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        let bad = |e: IdentityError| ReadError::Identity(e);
+        let pages: Vec<(usize, &BlockEntry)> =
+            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_MAP_KIND).collect();
+        if header.flags & 8 == 0 {
+            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
+        }
+        if pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0) {
+            return Err(bad(IdentityError::Directory));
+        }
+        let entities = entity_count(entries);
+        let mut written = 0u64;
+        let mut failed = None;
+        let rows = pages.iter().map(|(i, e)| -> Result<(u32, u32, Vec<u8>), IdentityError> {
+            let block = self.read_block(BlockId(*i as u32)).map_err(|_| IdentityError::EmbeddedMap)?;
+            Ok((e.cell, e.count, block.as_bytes().to_vec()))
+        });
+        assemble_map(&header, entities, rows, |bytes| match out.put(bytes) {
+            Ok(()) => {
+                written += bytes.len() as u64;
+                Ok(())
+            }
+            Err(e) => {
+                failed = Some(e.to_string());
+                Err(IdentityError::EmbeddedMap)
+            }
+        })
+        .map_err(|e| failed.take().map_or_else(|| bad(e), |io| ReadError::Source(SourceError::Io(io))))?;
+        Ok(Some(written))
+    }
+
+    /// What became of `id` read at revision `seen` of `lineage`, from the header, the index, one lookup page and one id page; `None` when there are no lookup pages.
+    pub fn identity_resolution(
+        &self,
+        lineage: &[u8; 16],
+        seen: u32,
+        id: StableId,
+    ) -> Result<Option<Resolution>, ReadError> {
+        let bad = ReadError::Identity;
+        let Some(header) = self.identity()? else {
+            return Ok(Some(Resolution::Unknown));
+        };
+        if !header.admits(lineage, seen, id) {
+            return Ok(Some(Resolution::Unknown));
+        }
+        if header.ordinal == 0 || header.flags & 1 == 0 {
+            return Ok(None);
+        }
+        let Some(found) = self.identity_entities(&[id])? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        if let Some(entity) = found[0] {
+            let cell = entity.index() / IDS_PER_PAGE;
+            let (block, e) = entries
+                .iter()
+                .enumerate()
+                .find(|(_, e)| e.kind == IDENTITY_IDS_KIND && e.cell == cell)
+                .ok_or(bad(IdentityError::Pages))?;
+            let bytes = self.read_block(BlockId(block as u32))?;
+            let (ids, changed) =
+                decode_ids_page(header.page_encoding, bytes.as_bytes(), e.count as usize).map_err(bad)?;
+            let row = (entity.index() % IDS_PER_PAGE) as usize;
+            if ids.get(row) != Some(&id.get()) {
+                return Err(bad(IdentityError::Pages));
+            }
+            return Ok(Some(if changed[row] <= seen {
+                Resolution::Exact(entity)
+            } else {
+                Resolution::Changed(entity)
+            }));
+        }
+        if header.flags & 2 == 0 {
+            return Ok(Some(Resolution::Gone));
+        }
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(bad(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(bad)?
+            .successors;
+        let Ok(at) = records.binary_search_by_key(&id.get(), |r| r.0) else {
+            return Ok(Some(Resolution::Gone));
+        };
+        let live = StableId::new(records[at].1);
+        match self.identity_entities(&[live])? {
+            Some(held) if held[0].is_some() => Ok(Some(Resolution::Successor(live))),
+            _ => Err(bad(IdentityError::Successor)),
+        }
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
