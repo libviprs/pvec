@@ -590,6 +590,7 @@ identity.rs: IdMap::decode(b: &[u8]) -> Result<IdMap, IdentityError>
 identity.rs: IdMap::to_bytes(&self) -> Vec<u8>
 identity.rs: IdMap::len(&self) -> usize
 identity.rs: IdMap::is_empty(&self) -> bool
+identity.rs: IdMap::iter(&self) -> impl Iterator<Item = (&[u8], IdMapRecord)>
 identity.rs: IdMap::get(&self, key: &[u8]) -> Option<IdMapRecord>
 identity.rs: pub fn id_map(header: &IdentityHeader, entities: &[Keyed<'_>], table: &IdentityTable) -> Result<Vec<u8>, IdentityError>
 identity.rs: #[derive(Clone, Copy, Debug)] pub struct Previous<'a>
