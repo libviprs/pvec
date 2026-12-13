@@ -614,7 +614,7 @@ identity_spill.rs: PreviousStream.artifact_digest: [u8; 32]
 identity_spill.rs: PreviousStream.map: Box<dyn Read + Send>
 identity_spill.rs: #[derive(Debug)] pub struct SpilledIdentity
 identity_spill.rs: SpilledIdentity.header: IdentityHeader
-identity_spill.rs: SpilledIdentity::entities(&self) -> u64
+identity_spill.rs: SpilledIdentity.entities: u64
 identity_spill.rs: pub struct SpillCarry
 identity_spill.rs: SpillCarry::new(store: Store, budget: usize, scheme: u16, seed: &[u8], previous: Option<PreviousStream>, embed: bool) -> SpillCarry
 identity_spill.rs: SpillCarry::push(&mut self, entity: EntityId, key: &[u8], digest: u64) -> Result<(), CarryError>

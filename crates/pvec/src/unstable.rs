@@ -1084,7 +1084,7 @@ impl PvecWriter {
         match self.keys.spilled.take() {
             Some(carry) => {
                 let identity = carry.finish(map_out).map_err(carry_error)?;
-                if identity.entities() != u64::from(self.keys.pushed) {
+                if identity.entities != u64::from(self.keys.pushed) {
                     return Err(write_error("IDENT-08"));
                 }
                 spill.writer.identity_spilled(identity);

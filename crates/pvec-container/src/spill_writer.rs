@@ -980,8 +980,8 @@ impl SpillWriter {
             }
         }
         if let Some(mut s) = self.identity_spilled.take() {
-            if summary.count != s.entities()
-                || summary.max.is_some_and(|m| u64::from(m) + 1 != s.entities())
+            if summary.count != s.entities
+                || summary.max.is_some_and(|m| u64::from(m) + 1 != s.entities)
                 || self.identity.is_some()
             {
                 return Err(WriteError::Identity { rule: IdentityError::Pages.rule() }.into());
@@ -995,7 +995,11 @@ impl SpillWriter {
             if let Some(map) = &mut s.map_pages {
                 for (cell, page) in map.records()?.enumerate() {
                     let page = page?;
-                    let count = row_count(&page);
+                    let (mut at, mut count) = (0, 0u32);
+                    while at < page.len() {
+                        at += 2 + usize::from(u16::from_le_bytes([page[at], page[at + 1]])) + 20;
+                        count += 1;
+                    }
                     self.spool.push(packed_block(raw_block(IDENTITY_MAP_KIND, cell as u32, count, page)))?;
                 }
             }
@@ -1170,13 +1174,4 @@ impl SpillWriter {
             RasterFail::Source(e) => e,
         })
     }
-}
-
-fn row_count(page: &[u8]) -> u32 {
-    let (mut at, mut rows) = (0, 0u32);
-    while at < page.len() {
-        at += 2 + usize::from(u16::from_le_bytes([page[at], page[at + 1]])) + 20;
-        rows += 1;
-    }
-    rows
 }

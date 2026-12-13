@@ -151,16 +151,10 @@ impl MapStream {
 pub struct SpilledIdentity {
     /// The header of the artifact.
     pub header: IdentityHeader,
-    entities: u64,
+    /// The entities the pages cover.
+    pub entities: u64,
     pub(crate) pages: Log,
     pub(crate) map_pages: Option<Log>,
-}
-
-impl SpilledIdentity {
-    /// The entities the pages cover.
-    pub fn entities(&self) -> u64 {
-        self.entities
-    }
 }
 
 /// The carry of identity over a spill store: keys go in as they arrive, and the join with the previous map, the ids, the
