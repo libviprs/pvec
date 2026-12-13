@@ -43,12 +43,9 @@ pub const IDS_PER_PAGE: u32 = 32_768;
 pub const MAX_KEY_BYTES: usize = 1_024;
 
 const VERSION: u16 = 1;
-/// version, scheme, ordinal, next_id, lineage, parent, id_map, page encoding, reserved, flags, reserved.
 const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32 + 2 + 2 + 4 + 24;
-/// A row of an id page: the id and the revision it last changed at.
 const ROW: usize = 8 + 4;
 const MAP_MAGIC: [u8; 4] = *b"PVIM";
-/// magic, version, scheme, ordinal, next_id, lineage, count.
 const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
 
 /// Why identity was refused. The section is, and the file is not.
@@ -311,7 +308,6 @@ impl IdentityTable {
         }
     }
 
-    /// The kind 13 block and, from the second revision, the kind 14 pages, in the order the writers place them.
     pub(crate) fn blocks(&self) -> Vec<RawBlock> {
         let raw = |kind: u16, cell: u32, count: u32, stored: Vec<u8>| RawBlock {
             kind,
@@ -325,6 +321,14 @@ impl IdentityTable {
             uncompressed_length: stored.len() as u32,
             stored,
         };
+        let packed = |mut block: RawBlock| {
+            let deflated = compress(Codec::Deflate, &block.stored);
+            if deflated.len() < block.stored.len() {
+                block.codec = Codec::Deflate.id();
+                block.stored = deflated;
+            }
+            block
+        };
         let mut out = vec![raw(IDENTITY_HEADER_KIND, 0, 1, encode_header(&self.header))];
         if self.header.ordinal > 0 {
             for (page, (ids, changed)) in self
@@ -335,20 +339,25 @@ impl IdentityTable {
             {
                 let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
                 b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
-                let deflated = compress(Codec::Deflate, &b);
-                let mut block = raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b);
-                if deflated.len() < block.stored.len() {
-                    block.codec = Codec::Deflate.id();
-                    block.stored = deflated;
+                out.push(packed(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
+            }
+            if self.header.flags & 1 != 0 {
+                let mut firsts = Vec::new();
+                for (page, rows) in self.by_id.chunks(IDS_PER_PAGE as usize).enumerate() {
+                    firsts.extend_from_slice(&rows[0].0.to_le_bytes());
+                    let b: Vec<u8> = rows
+                        .iter()
+                        .flat_map(|(i, e)| i.to_le_bytes().into_iter().chain(e.to_le_bytes()))
+                        .collect();
+                    out.push(packed(raw(IDENTITY_LOOKUP_KIND, page as u32, rows.len() as u32, b)));
                 }
-                out.push(block);
+                firsts.extend_from_slice(&[0; 8]);
+                out.push(packed(raw(IDENTITY_INDEX_KIND, 0, 1, firsts)));
             }
         }
         out
     }
 
-    /// A table from its header and the page blocks as the reader found them: `pages` is `(cell, count, bytes)` of every kind 14
-    /// entry in directory order, and `entities` is how many entities the file holds. The page structure is IDENT-03.
     pub(crate) fn from_pages(
         header: IdentityHeader,
         entities: u64,
@@ -649,7 +658,47 @@ pub fn carry(
     Ok((IdentityTable::new(header, ids, changed)?, map))
 }
 
-/// The entities a file holds, from its directory: the hot blocks outside the straddler cells and the advanced records.
+pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Vec<u64>, IdentityError> {
+    let at = pages.checked_mul(8).ok_or(IdentityError::Malformed)?;
+    if b.len() != at + 8 || b[at..] != [0; 8] {
+        return Err(IdentityError::Malformed);
+    }
+    let firsts: Vec<u64> =
+        b[..at].chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().expect("eight bytes"))).collect();
+    if firsts.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(IdentityError::Malformed);
+    }
+    Ok(firsts)
+}
+
+pub(crate) fn decode_lookup_page(
+    bytes: &[u8],
+    count: u32,
+    first: u64,
+    entities: u64,
+) -> Result<Vec<(u64, u32)>, IdentityError> {
+    const LOOKUP_ROW: usize = 8 + 4;
+    if bytes.len() != count as usize * LOOKUP_ROW {
+        return Err(IdentityError::Pages);
+    }
+    let rows: Vec<(u64, u32)> = bytes
+        .chunks_exact(LOOKUP_ROW)
+        .map(|c| {
+            (
+                u64::from_le_bytes(c[..8].try_into().expect("eight bytes")),
+                u32::from_le_bytes(c[8..].try_into().expect("four bytes")),
+            )
+        })
+        .collect();
+    if rows.first().is_none_or(|r| r.0 != first)
+        || rows.windows(2).any(|w| w[0].0 >= w[1].0)
+        || rows.iter().any(|r| u64::from(r.1) >= entities)
+    {
+        return Err(IdentityError::Pages);
+    }
+    Ok(rows)
+}
+
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
     entries
         .iter()
