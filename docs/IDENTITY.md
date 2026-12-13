@@ -17,7 +17,7 @@ The lineage is linear. Two compiles from the same parent allocate the same new i
 | 13 | identity_header | the header below, `cell` 0, `subtype` 0, count 1, codec 0 | always |
 | 14 | identity_ids | one page of `stable_id` (u64 each, little-endian) for up to 32,768 entities in `EntityId` order, then the same number of `changed_at` (u32 each), `cell` = the page index, count = entities in the page, codec 0 | from the second revision on |
 
-Both name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12) and before the calibration (kind 11), so the calibration stays the last block. The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
+Both name capability 30 and carry no bounds and no flag. The writer places them after the source revision (kind 12), as the last blocks, because the directory ascends by kind (LAYOUT-04). The first revision of a lineage writes the header and nothing else: its ids are allocated in `EntityId` order from zero, so the stable id of an entity is its `EntityId` and both would say what the hot blocks already say.
 
 The header is 96 bytes, little-endian, and is held to LIMIT-20 (`max_identity_header_bytes`, 1,024 in both presets) from its directory entry before a byte is fetched.
 

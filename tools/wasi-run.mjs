@@ -10,7 +10,8 @@ const root = process.env.PVEC_ROOT ?? "/work";
 const wasi = new WASI({
   version: "preview1",
   args: [file, ...args],
-  env: {},
+  // PVEC_* variables reach the test binary (PVEC_PRINT_GOLDEN, PVEC_E44_*), nothing else does.
+  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("PVEC_"))),
   preopens: { [root]: root },
 });
 const { instance } = await WebAssembly.instantiate(await readFile(file), wasi.getImportObject());

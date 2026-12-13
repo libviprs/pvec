@@ -4,6 +4,17 @@ bounds.rs: Bounds2.max: [f64; 2]
 bounds.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct CurveRef
 bounds.rs: CurveRef.entity: EntityId
 components.rs: pub use pvec_components::{ BackgroundFillStream, ClipRecord, ClipRun, ClipStream, ElementClass, ElementEntry, EntityGeometry, EntityLink, EntityLinkStream, Fill, FillAssignment, FillPaintStream, FillRule, FillSource, Gradient, GradientCoords, HatchStream, ItemKind, LAYER_FROZEN, LAYER_LOCKED, LAYER_OFF, LayerStream, LineStyleDef, LineStyleStream, Origin, PaintOrderStream, PaintRun, ProvenanceRecord, ProvenanceStream, RegionError, RegionKind, RegionRecord, SemanticClassStream, SkipReason, Skipped, SourceTag, Stop, Stream, StrokePaintStream, StrokeWidth, TextStream, Tiling, TilingPrimitive, }
+descriptor.rs: pub use pvec_components::SourceRevision
+descriptor.rs: #[derive(Clone, Debug, PartialEq)] #[non_exhaustive] pub struct ArtifactDescriptor
+descriptor.rs: ArtifactDescriptor.artifact_digest: Option<[u8; 32]>
+descriptor.rs: ArtifactDescriptor.source: Option<SourceRevision>
+descriptor.rs: ArtifactDescriptor.format: (u16, u16, u16)
+descriptor.rs: ArtifactDescriptor.capabilities: Vec<CapabilityId>
+descriptor.rs: ArtifactDescriptor.skipped: Vec<CapabilityId>
+descriptor.rs: ArtifactDescriptor.metres_per_unit: f64
+descriptor.rs: ArtifactDescriptor.calibrated: bool
+descriptor.rs: PvecReader::descriptor(&self) -> Result<ArtifactDescriptor, PvecError>
+descriptor.rs: PvecReader::block_checksum(&self, block: u32) -> Option<u64>
 error.rs: #[derive(Clone, Debug)] pub struct IoFailure(Arc<std::io::Error>)
 error.rs: IoFailure::error(&self) -> &std::io::Error
 error.rs: IoFailure::kind(&self) -> std::io::ErrorKind
@@ -34,6 +45,7 @@ hit.rs: pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> b
 lib.rs: pub mod components
 lib.rs: pub mod unstable
 lib.rs: pub use bounds::{Bounds2, CurveRef}
+lib.rs: pub use descriptor::{ArtifactDescriptor, SourceRevision}
 lib.rs: pub use error::{IoFailure, PvecError}
 lib.rs: pub use eval::CurveEval
 lib.rs: pub use hit::{curve_distance, curve_meets_box}

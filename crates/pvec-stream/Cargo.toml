@@ -15,6 +15,10 @@ pvec-entity = { path = "../pvec-entity", version = "=0.1.0" }
 pvec-geometry = { path = "../pvec-geometry", version = "=0.1.0" }
 pvec-numeric = { path = "../pvec-numeric", version = "=0.1.0" }
 
+[features]
+# Counts the calls of `tier0_outcome` on the calling thread (`classifications`), for tests that pin how often a writer classifies.
+count-classifications = []
+
 # The load-shed harness serves its throttled range source from a hermetic container (issue pvec#158).
 [dev-dependencies]
 pvec-hermetic = { path = "../pvec-hermetic" }

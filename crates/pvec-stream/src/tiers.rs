@@ -524,6 +524,8 @@ pub enum Tier0Outcome {
 /// It depends on the curve and the parameters and on nothing else, so a writer can ask it when the curve is
 /// pushed and keep the answer. A preview whose measured bound is over the parameters' is `BadBound`.
 pub fn tier0_outcome(id: EntityId, curve: &Curve, params: &Tier0Params) -> Result<Tier0Outcome, Tier0Error> {
+    #[cfg(feature = "count-classifications")]
+    CLASSIFICATIONS.with(|c| c.set(c.get() + 1));
     params.check()?;
     if is_cheap_exact(curve) {
         return Ok(match curve.bounds() {
@@ -536,6 +538,22 @@ pub fn tier0_outcome(id: EntityId, curve: &Curve, params: &Tier0Params) -> Resul
         Ok(preview) => Ok(Tier0Outcome::Preview(preview)),
         Err(reason) => Ok(Tier0Outcome::Infeasible(reason)),
     }
+}
+
+#[cfg(feature = "count-classifications")]
+thread_local! {
+    static CLASSIFICATIONS: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+}
+
+/// How many times [`tier0_outcome`] has run on this thread.
+///
+/// This is a named test seam (contract): it exists only so integration tests in another crate
+/// (`issue_376_accepts_classifies_once`) can pin how often a writer classifies, which a
+/// `#[cfg(test)]` item in this crate cannot reach. It sits behind `count-classifications`,
+/// which only that crate's dev setup turns on, so production builds carry no counter.
+#[cfg(feature = "count-classifications")]
+pub fn classifications() -> u64 {
+    CLASSIFICATIONS.with(core::cell::Cell::get)
 }
 
 impl Tier0Outcome {

@@ -47,13 +47,14 @@ pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
     crate::hit::curve_meets_box(curve, min, max)
 }
 pub use crate::reader::LoadedEntity;
+pub use crate::{ArtifactDescriptor, SourceRevision};
 pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use pvec_components::{
     Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance,
-    ScaleClaim, SourceRevision,
+    ScaleClaim,
 };
 pub use pvec_container::blocks::raster::TileIn;
-pub use pvec_container::limits::Limits;
+pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
 pub use pvec_container::negotiate::{Effect, ReaderCapabilities};
 pub use pvec_container::reader::ReaderConfig;
 pub use pvec_stream::{
@@ -241,10 +242,21 @@ impl PvecWriter {
         let mut lone =
             ContainerWriter::with_options(WriterConfig { bounds: None, ..self.config.clone() }, options);
         lone.push_curve(first, 0, 0, curve).map_err(refused)?;
-        if let Some(max_error) = self.index.as_ref().and_then(|i| i.tier0_max_error) {
-            tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?;
+        let outcome = match self.index.as_ref().and_then(|i| i.tier0_max_error) {
+            Some(max_error) => {
+                Some(tier0_outcome(first, curve, &Tier0Params { max_error }).map_err(tier0_error)?)
+            }
+            None => None,
+        };
+        lone.finish().map(drop).map_err(refused)?;
+        // A writer that classifies as it takes a push keeps the answer for the push that follows (#376), so the
+        // curve is classified once. The outcome bytes carry no id, so the id the push gives does not matter.
+        if let (Some(outcome), Some(spill)) = (outcome, &self.spill)
+            && let Ok(mut held) = spill.accepted.lock()
+        {
+            *held = Some((curve.clone(), outcome.to_bytes()));
         }
-        lone.finish().map(drop).map_err(refused)
+        Ok(())
     }
 }
 
@@ -509,12 +521,18 @@ pub(crate) struct Spill {
     /// The first error that classifying a pushed curve for Tier 0 gave, which `finish_to` reports where the
     /// in-memory writer reports it.
     classify: Option<Tier0Error>,
+    /// The curve `accepts` last passed with the outcome it classified (as `Tier0Outcome::to_bytes`), for the next push.
+    accepted: std::sync::Mutex<Option<(Curve, Vec<u8>)>>,
 }
 
 impl Spill {
     pub(crate) fn push(&mut self, id: EntityId, curve: &Curve) -> Result<(), PvecError> {
-        let Spill { writer, tier0, classify } = self;
+        let Spill { writer, tier0, classify, accepted } = self;
+        // the answer `accepts` kept serves the one push of that curve and no other
+        let held = accepted.get_mut().ok().and_then(|h| h.take()).filter(|(c, _)| c == curve);
+        let mut held = held.map(|(_, bytes)| bytes);
         let mut tag = || match tier0 {
+            Some(_) if held.is_some() => held.take().unwrap_or_default(),
             Some(params) => match tier0_outcome(id, curve, params) {
                 Ok(outcome) => outcome.to_bytes(),
                 Err(e) => {
@@ -578,7 +596,8 @@ impl PvecWriter {
             .map_err(|e| spill_error("spill", e))?;
         let tier0 =
             self.index.as_ref().and_then(|i| i.tier0_max_error).map(|max_error| Tier0Params { max_error });
-        self.spill = Some(Box::new(Spill { writer, tier0, classify: None }));
+        self.spill =
+            Some(Box::new(Spill { writer, tier0, classify: None, accepted: std::sync::Mutex::new(None) }));
         Ok(self)
     }
 
@@ -597,7 +616,7 @@ impl PvecWriter {
             return Ok(bytes.len() as u64);
         }
         let Some(spill) = self.spill else { unreachable!("checked above") };
-        let Spill { writer, tier0, classify } = *spill;
+        let Spill { writer, tier0, classify, .. } = *spill;
         let mut sink = IoSink(out);
         let written = match self.index {
             None => writer.finish_to(&mut sink).map_err(finish_error),
@@ -768,7 +787,7 @@ pub enum EffectiveScale {
 
 impl PvecWriter {
     /// Sets the source revision of the file (capability 29, issue 346): what it was compiled from, written as one
-    /// small block before the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
+    /// small block after the calibration. A record the rules refuse is an error here with its `SRC-NN` rule, and
     /// not at `finish`.
     pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError> {
         pvec_components::encode_source_revision(revision).map_err(|e| write_error(e.rule()))?;
@@ -782,8 +801,8 @@ impl PvecWriter {
         self.inner.source_revision(revision).map_err(refused)
     }
 
-    /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written as the
-    /// last block. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
+    /// Sets the calibration of the file (capability 22, ADR 0019): a scale, a georeference or both, written after
+    /// the rasters. A calibration the rules refuse is an error here with its `CAL-NN` rule, and not at `finish`.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError> {
         pvec_components::encode_calibration(calibration).map_err(|e| write_error(e.rule()))?;
         self.touched = true;
@@ -797,54 +816,7 @@ impl PvecWriter {
     }
 }
 
-/// What a host keys a document by, read together at open (grouping: these seven are asked for at once, and
-/// `block_checksum` is the key of a block a host caches by content). Everything in it was in the file already, none of
-/// it is computed from the geometry.
-///
-/// XXH3 is not a security hash: `block_checksum` is for catching rot in a cache, and trust comes from
-/// `artifact_digest`, which covers the checksum table.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct ArtifactDescriptor {
-    /// The SHA-256 over the header, the directory and the block checksums, when the file is sealed.
-    pub artifact_digest: Option<[u8; 32]>,
-    /// What the artifact was compiled from, when the file carries a record and this reader reads capability 29.
-    pub source: Option<SourceRevision>,
-    /// The container version of the file's header, major, minor and 0.
-    pub format: (u16, u16, u16),
-    /// The capabilities the file declares, in id order.
-    pub capabilities: Vec<CapabilityId>,
-    /// The declared capabilities this reader stepped over, in id order.
-    pub skipped: Vec<CapabilityId>,
-    /// Metres in one source unit (the manifest's unit, never the calibration's).
-    pub metres_per_unit: f64,
-    /// Whether the file carries a calibration this reader read.
-    pub calibrated: bool,
-}
-
 impl PvecReader {
-    /// The descriptor of the file. A source revision record the rules refuse (`SRC-NN` or `LIMIT-19`) is an error
-    /// with its rule, as a refused calibration is for `calibration`; the geometry does not depend on it.
-    pub fn descriptor(&self) -> Result<ArtifactDescriptor, PvecError> {
-        let header = self.inner.header();
-        Ok(ArtifactDescriptor {
-            artifact_digest: self.inner.manifest().artifact_digest,
-            source: self.inner.source_revision().map_err(|e| PvecError::Read { rule: e.rule() })?,
-            format: (header.major, header.minor, 0),
-            capabilities: self.manifest().capabilities.clone(),
-            skipped: self.skipped_effects().into_iter().map(|(id, _)| id).collect(),
-            metres_per_unit: self.manifest().metres_per_unit,
-            calibrated: matches!(self.inner.calibration(), Ok(Some(_))),
-        })
-    }
-
-    /// The stored checksum (XXH3-64) of block `block`, for a host that caches blocks by content. `None` when the file
-    /// has no checksum table or no such block. Each call is one eight byte range request, counted in the reader's
-    /// request statistics.
-    pub fn block_checksum(&self, block: u32) -> Option<u64> {
-        self.inner.block_checksum(block)
-    }
-
     /// The calibration of the file: `None` when it has none, or when this reader was configured without
     /// capability 22 (the open reports `Effect::Uncalibrated` then). A refused calibration is an error with its
     /// `CAL-NN` or `LIMIT-17` rule; the geometry does not depend on it.

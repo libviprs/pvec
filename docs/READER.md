@@ -60,6 +60,10 @@ The reference reader in `pvec-testkit` also has `LAYOUT-05`, a range that lies o
 
 The extent a reader reports for fit-to-view is the box of the entities grown by the footprint of each raster's `visible_box` in source space (`pvec_stream::reported_extent`, ADR 0018). The spatial directory's root box stays a union of entities: a raster is in no leaf, and its tiles are found through its own index block (`docs/STREAMING.md`, chapter 6), not through the directory.
 
+## Float rule FR-LIBM
+
+Tessellating a circle, an ellipse or a trimmed conic places points with the target's `sin_cos`. The last bit of a libm sine or cosine belongs to that libm, so the vertices of these four kinds can differ in the last bit between native (glibc) and wasm32-wasip1, and the digests in `crates/pvec-facade/tests/issue_e23_golden.rs` differ with them. That is the one allowed difference between targets, it is the list `EXPLAINED` in `crates/pvec-wasm/tests/issue_e44_parity.rs`, and every other kind (lines, polylines, splines, composites, the picking and decoding results) must match bit for bit. The writer is not affected: it calls no libm function (CONTAINER.md, WRT-08), so stored files are the same bytes on every target. Removing the rule would take a deterministic sine and cosine written with `+ - * /`, like `detmath::atan2`; that is a separate decision, because it moves every golden digest of the four kinds.
+
 ## Not here
 
 There is no memory-mapped source: a file cannot be mapped from safe Rust, and the only exception the workspace allows is the confined casts in `blocks/aligned.rs`. A caller that maps a file passes the slice to `MemorySource` and gets the same checks. The file sources are in the `pvec-sources` crate, because `pvec-container` is an API crate and opens no file. Compression, the block checksums and the artifact digest are in chapter 4.7 of CONTAINER.md, and skipping what the reader does not support is chapter 5.
