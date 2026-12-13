@@ -1,19 +1,3 @@
-//! The checks of the reader, sans IO (issue P4.5).
-//!
-//! Nothing here reads a file or awaits anything. Each piece says which range it needs next and is fed the
-//! bytes that came back, so the blocking reader and the async reader are the same loop around this code
-//! and the checks exist exactly once:
-//!
-//! * [`Opening`] fetches the first 4 KiB (header, and the manifest when it fits), the manifest when it
-//!   did not, the block checksum table and the block directory (one request, since the table is right
-//!   before the directory), and checks each against the artifact length and the limits before the next
-//!   range is asked for. It then negotiates the manifest against what the reader supports (P4.7);
-//! * [`Core`] is what opening produces: the checked layout, with the range of a block, the read plan and
-//!   the decoding of one block;
-//! * [`Validation`] is the whole-file check: the bytes between blocks and every block against the parsers,
-//!   the directory and each other;
-//! * [`DigestCheck`] hashes the whole file in bounded chunks and compares it with the manifest's digest.
-
 use crate::blocks::AlignedBytes;
 use crate::blocks::advanced::{AdvancedView, BlockSlices, CurveView};
 use crate::blocks::arena::ArenaError;
@@ -31,38 +15,30 @@ use pvec_capabilities::{Reader, Registry, Version};
 use pvec_components::read_streams;
 use std::sync::Arc;
 
-/// The first fetch: the most a header may be, which also holds the manifest of any ordinary file.
 const PREFIX_LEN: u64 = Header::MAX_LEN as u64;
-/// The most bytes of padding one fetch reads during a full validation.
 const GAP_CHUNK: u64 = 1 << 20;
-/// The most bytes one fetch reads while the artifact digest is verified.
 pub(crate) const DIGEST_CHUNK: u64 = 1 << 20;
 
 fn layout<T>(rule: &'static str, detail: impl Into<String>) -> Result<T, ReadError> {
     Err(ReadError::Layout { rule, detail: detail.into() })
 }
 
-/// What opening has fetched so far.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Prefix,
     Manifest,
-    /// The checksum table and the directory, in one request: the table is right before the directory.
     Tail,
-    /// The checksum table alone, when it is somewhere else.
     Table,
     Directory,
     Done,
 }
 
-/// What opening is told: the ceilings, what the reader supports, and whether to require integrity.
 pub(crate) struct OpenOptions<'a> {
     pub limits: &'a Limits,
     pub capabilities: &'a ReaderCapabilities,
     pub require_integrity: bool,
 }
 
-/// The opening sequence: header prefix, manifest, directory. See the module documentation.
 pub(crate) struct Opening {
     limits: Limits,
     capabilities: ReaderCapabilities,
@@ -82,8 +58,6 @@ pub(crate) struct Opening {
 }
 
 impl Opening {
-    /// Starts an opening of an artifact of `artifact_len` bytes. An artifact over the ceiling is refused
-    /// before anything is asked of the source.
     pub fn new(
         artifact_len: u64,
         options: &OpenOptions<'_>,
@@ -109,7 +83,6 @@ impl Opening {
         })
     }
 
-    /// The next range to fetch, or `None` when the opening is complete.
     pub fn request(&self) -> Option<(u64, u32)> {
         match self.stage {
             Stage::Prefix => Some((0, self.artifact_len.min(PREFIX_LEN) as u32)),
@@ -133,7 +106,6 @@ impl Opening {
         }
     }
 
-    /// Takes the bytes of the range [`Opening::request`] named.
     pub fn feed(&mut self, bytes: &[u8]) -> Result<(), ReadError> {
         self.acct.charge_work(bytes.len() as u64)?;
         match self.stage {
@@ -206,11 +178,9 @@ impl Opening {
                 ),
             );
         }
-        // the directory is fetched whole, so its size is bounded before it is asked for
         let entries = ptr.length / ENTRY_LEN as u64;
         self.limits.check(LimitKind::Blocks, entries)?;
         if ptr.length > u64::from(u32::MAX) {
-            // a range request is 32 bits long, whatever the configured ceiling on blocks says
             return Err(ReadError::Limit(LimitExceeded {
                 limit: LimitKind::Blocks,
                 declared: entries,
@@ -228,7 +198,6 @@ impl Opening {
             if t.length % 8 != 0 {
                 return bad("is not a whole number of 8 byte sums");
             }
-            // the table is fetched whole, so it is bounded like the directory
             self.limits.check(LimitKind::Blocks, t.length / 8)?;
             if t.length.saturating_add(ptr.length) > u64::from(u32::MAX) {
                 return Err(ReadError::Limit(LimitExceeded {
@@ -256,7 +225,6 @@ impl Opening {
         let header = self.header.as_ref().ok_or_else(internal)?;
         let ptr = self.directory.ok_or_else(internal)?;
         let n = table.len() / ENTRY_LEN;
-        // the table, the entries parsed from it and the checksums are held for the life of the reader
         let held = self.acct.reserve(
             (table.len() + n * core::mem::size_of::<BlockEntry>() + self.table_bytes.len() * 2) as u64,
         )?;
@@ -301,8 +269,6 @@ impl Opening {
             self.table_bytes = Vec::new();
             self.checksums = Some(sums);
         }
-        // negotiation: what the manifest declares against what this reader supports, from the manifest and
-        // the descriptors alone
         match negotiate(manifest, &entries, &self.capabilities) {
             Outcome::Open => {}
             Outcome::OpenDegraded(p) => self.partial = Some(p),
@@ -314,7 +280,6 @@ impl Opening {
         Ok(())
     }
 
-    /// The checked layout.
     pub fn finish(self) -> Result<Core, ReadError> {
         match (self.stage, self.header, self.manifest, self.directory, self.held) {
             (Stage::Done, Some(header), Some(manifest), Some(directory), Some(held)) => {
@@ -350,18 +315,13 @@ fn internal() -> ReadError {
     ReadError::Layout { rule: "INTERNAL", detail: "the opening was driven out of order".into() }
 }
 
-/// A little-endian integer out of an entry. A field that is not there reads as the largest value, so a
-/// limit check that cannot see its field refuses and never passes.
 fn le(bytes: &[u8], at: usize, size: usize) -> u64 {
     bytes.get(at..at + size).map_or(u64::MAX, |b| b.iter().rev().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
 }
 
-/// The limits, applied to the raw entries before anything is parsed or sized from them. A refusal here
-/// is a refusal of what the file *declares*: nothing has been fetched or reserved for it.
 fn check_table(table: &[u8], artifact_len: u64, limits: &Limits) -> Result<(), ReadError> {
     let at = |name: &str| {
         let f = BLOCK_ENTRY_FIELDS.iter().find(|f| f.name == name);
-        // a field that is missing from the table puts its reads out of range, where they refuse
         f.map_or((usize::MAX / 2, 8), |f| (f.offset, f.size))
     };
     let (offset, stored, decoded) = (at("offset"), at("stored_length"), at("uncompressed_length"));
@@ -370,7 +330,6 @@ fn check_table(table: &[u8], artifact_len: u64, limits: &Limits) -> Result<(), R
     for entry in table.chunks_exact(ENTRY_LEN) {
         let (o, s, d) =
             (le(entry, offset.0, offset.1), le(entry, stored.0, stored.1), le(entry, decoded.0, decoded.1));
-        // a declared expansion is judged before anything else, so a bomb is refused for its ratio
         let ceiling = s.saturating_mul(u64::from(limits.max_expansion_ratio));
         if d > ceiling {
             return Err(ReadError::Limit(LimitExceeded {
@@ -402,7 +361,6 @@ fn check_table(table: &[u8], artifact_len: u64, limits: &Limits) -> Result<(), R
     Ok(())
 }
 
-/// The checked layout of an artifact.
 pub(crate) struct Core {
     pub header: Header,
     pub manifest: Manifest,
@@ -411,29 +369,22 @@ pub(crate) struct Core {
     pub directory: ByteRange,
     pub manifest_range: ByteRange,
     pub limits: Limits,
-    /// One XXH3-64 per block, when the file has a checksum table.
     pub checksums: Option<Vec<u64>>,
-    /// What negotiation left out, when it left anything out.
     pub partial: Option<PartialOpen>,
     skipped: Vec<bool>,
-    /// The advanced chunks, worked out by the first call that asks (a pass over the directory).
     chunks: std::sync::OnceLock<Vec<[BlockId; 6]>>,
     _held: Reservation,
 }
 
 impl Core {
-    /// The directory entry of a block.
     pub fn entry(&self, id: BlockId) -> Result<&BlockEntry, ReadError> {
         self.entries.get(id.0 as usize).ok_or(ReadError::NoSuchBlock { id: id.0, blocks: self.entries.len() })
     }
 
-    /// Whether negotiation skipped the block: it is never fetched, checksummed, decoded or parsed.
     pub fn is_skipped(&self, id: BlockId) -> bool {
         self.skipped.get(id.0 as usize).copied().unwrap_or(false)
     }
 
-    /// The entry of a block that may be read: a block that was skipped is an error, before anything is
-    /// charged or requested for it.
     pub fn check_readable(&self, id: BlockId) -> Result<&BlockEntry, ReadError> {
         let entry = self.entry(id)?;
         if self.is_skipped(id) {
@@ -442,12 +393,10 @@ impl Core {
         Ok(entry)
     }
 
-    /// Where a block is stored.
     pub fn range_of(&self, id: BlockId) -> Result<(u64, u32), ReadError> {
         self.entry(id).map(|e| (e.offset, e.stored_length))
     }
 
-    /// The stored bytes of block `id` out of the bytes of a request that started at `request_offset`.
     pub fn slice_of<'a>(
         &self,
         id: BlockId,
@@ -467,16 +416,12 @@ impl Core {
         }
     }
 
-    /// The requests that fetch `ids`. Blocks whose gap is at most `gap` bytes share a request while the
-    /// request stays within `max` bytes; one block longer than `max` is a request of its own.
     pub fn plan(&self, ids: &[BlockId], gap: u32, max: u32) -> Result<Vec<RangeRequest>, ReadError> {
         let mut wanted: Vec<BlockId> = ids.to_vec();
         for id in &wanted {
             self.entry(*id)?;
         }
-        // a skipped block is never fetched, so it is not in the plan
         wanted.retain(|id| !self.is_skipped(*id));
-        // the directory is in file order, so the id order is the offset order
         wanted.sort_unstable();
         wanted.dedup();
         let mut out: Vec<RangeRequest> = Vec::new();
@@ -504,35 +449,17 @@ impl Core {
         Ok(out)
     }
 
-    /// Whether a skipped block lies between two blocks of a plan, which a coalesced request would read.
     fn skipped_between(&self, previous: Option<BlockId>, next: BlockId) -> bool {
         let from = previous.map_or(next.0, |p| p.0 + 1) as usize;
         (from..next.0 as usize).any(|i| self.skipped.get(i).copied().unwrap_or(false))
     }
 
-    /// The room a block needs while it is fetched and decoded, beyond the decoded block itself: its
-    /// stored bytes, and for a compressed block the buffer the decoder writes into before the bytes are
-    /// copied into aligned memory.
     pub fn in_flight(&self, entry: &BlockEntry) -> u64 {
-        // the deflate decoder grows its buffer by doubling, so it can hold half again the declared length
         let declared = u64::from(entry.uncompressed_length);
         let packed = if entry.codec == Codec::None.id() { 0 } else { declared + declared / 2 };
         u64::from(entry.stored_length) + packed
     }
 
-    /// Decodes the stored bytes of block `id` into aligned memory held against `reservation`.
-    ///
-    /// The order is the point: the bytes are checked against their checksum first, so a corrupt block
-    /// never reaches the decompressor, and the decompressor is given the declared length and stops there,
-    /// so what comes out is never parsed before it is known to be the length the directory said.
-    ///
-    /// A compressed block is decompressed into `scratch`, which the caller keeps between decodes, and then
-    /// copied into aligned storage. `recycled` is storage the reader offers for that copy; it is taken when
-    /// used and left in place when the decode fails, so the caller can pool it again.
-    ///
-    /// Next to the block it returns what it did to get it: the bytes it copied into aligned storage after
-    /// the codec ran, and the buffers it allocated (`scratch`, when it had to grow, and the aligned
-    /// storage, when `recycled` was not big enough). They are read off the buffers themselves, for `ReadStats`.
     pub fn decode(
         &self,
         id: BlockId,
@@ -580,8 +507,6 @@ impl Core {
         Ok((DecodedBlock::new(id, entry, bytes, reservation), decoded.len() as u64, buffers))
     }
 
-    /// The block of kind `kind` in cell `cell` with subtype `subtype`, by the canonical order of the directory
-    /// (LAYOUT-04 makes the key unique, so a search finds the one or none).
     fn find_block(&self, kind: u16, cell: u32, subtype: u16) -> Option<BlockId> {
         let key = (BlockKind::group(kind), cell, kind, subtype);
         let at =
@@ -591,17 +516,14 @@ impl Core {
         hit.map(|_| BlockId(at as u32))
     }
 
-    /// The raster index block (kind 9) of `raster`, when the directory has one.
     pub fn raster_index_block(&self, raster: u32) -> Option<BlockId> {
         self.find_block(raster::KIND_INDEX, raster, 0)
     }
 
-    /// The tile block (kind 10) of chunk `chunk` of level `level` of `raster`, when the directory has one.
     pub fn raster_chunk_block(&self, raster: u32, level: u32, chunk: u32) -> Option<BlockId> {
         self.find_block(raster::KIND_TILES, raster, raster::subtype(level, chunk)?)
     }
 
-    /// The rasters the directory names, by any kind 9 or kind 10 block, ascending.
     pub fn raster_ids(&self) -> Vec<u32> {
         let mut ids: Vec<u32> = self
             .entries
@@ -614,10 +536,6 @@ impl Core {
         ids
     }
 
-    /// `RASTER-06` and the lengths of `RASTER-02` for one raster, from the directory and its parsed index: the
-    /// index block's count is the tiles stored, every kind 10 block of the raster is a chunk of a level the
-    /// index has, stored as it is and holding the tiles the index says, and every chunk the index names has
-    /// its block with exactly the bytes of its tiles. A raster that fails is refused and the file is not.
     pub fn check_raster_blocks(
         &self,
         raster: u32,
@@ -625,12 +543,10 @@ impl Core {
     ) -> Result<(), raster::IndexError> {
         use raster::IndexError;
         let bad = |subtype| IndexError::Block { raster, subtype };
-        // the index block: its count is the tiles stored, and it is stored as it is
         let index_entry = self.raster_index_block(raster).and_then(|id| self.entries.get(id.0 as usize));
         if index_entry.is_none_or(|e| e.count != index.stored() || e.codec != crate::directory::CODEC_NONE) {
             return Err(bad(0));
         }
-        // what each chunk of each level holds, in one pass over the tile table
         let stats: Vec<Vec<(u32, u64)>> =
             (0..index.levels().len() as u32).map(|l| index.chunk_stats(l)).collect();
         let key = (BlockKind::group(raster::KIND_TILES), raster);
@@ -654,9 +570,6 @@ impl Core {
         })
     }
 
-    /// The chunks of the advanced curves, in ascending cell order: each is the record block and the five
-    /// arenas that share its cell, in subtype order. Empty when the file has none. A chunk with a block
-    /// missing, two record blocks in one cell, or an arena in a cell with no record block is refused.
     pub fn advanced_chunks(&self) -> Result<&[[BlockId; 6]], ReadError> {
         if let Some(done) = self.chunks.get() {
             return Ok(done);
@@ -706,9 +619,6 @@ fn request((start, end, blocks): (u64, u64, Vec<BlockId>)) -> RangeRequest {
     RangeRequest { offset: start, len: (end - start) as u32, blocks }
 }
 
-/// Holds the entity count a block declares in its own header to the ceiling before the block is parsed,
-/// so a count of 2^32 - 1 is refused as a limit whatever the parser would have said. The directory's
-/// own count was held to it when the file was opened.
 fn precheck_counts(entry: &BlockEntry, bytes: &[u8], limits: &Limits) -> Result<(), ReadError> {
     let magic: Option<&[u8; 4]> = match entry.block_kind() {
         Some(BlockKind::Hot) => Some(b"PVH1"),
@@ -724,8 +634,6 @@ fn precheck_counts(entry: &BlockEntry, bytes: &[u8], limits: &Limits) -> Result<
     Ok(())
 }
 
-/// Holds the nesting of the composites to `max_depth` before any segment is resolved. A chain over the
-/// ceiling is a limit; a composite that leads back to itself has no depth and stays a cycle.
 pub(crate) fn check_nesting(view: &AdvancedView<'_>, max_depth: usize) -> Result<(), ReadError> {
     match view.check_nesting_within(max_depth) {
         Ok(()) => Ok(()),
@@ -738,7 +646,6 @@ pub(crate) fn check_nesting(view: &AdvancedView<'_>, max_depth: usize) -> Result
     }
 }
 
-/// The curve at `index`, after the counts its offset-table entries declare were held to the limits.
 pub(crate) fn checked_curve<'a>(
     view: &AdvancedView<'a>,
     limits: &Limits,
@@ -751,16 +658,12 @@ pub(crate) fn checked_curve<'a>(
     view.curve(index).map_err(ReadError::Arena)
 }
 
-/// What a full validation needs next.
 #[derive(Clone, Copy)]
 pub(crate) enum Need {
-    /// Padding between blocks: `len` bytes at `offset`, which must be zero.
     Gap { offset: u64, len: u32 },
-    /// A block, to be read and decoded.
     Block(BlockId),
 }
 
-/// The whole-file check, driven by what it asks for. Padding comes first, then every block in file order.
 pub(crate) struct Validation<'a> {
     core: &'a Core,
     limits: Limits,
@@ -777,7 +680,6 @@ pub(crate) struct Validation<'a> {
 
 impl<'a> Validation<'a> {
     pub fn new(core: &'a Core, limits: &Limits, acct: &Accountant) -> Result<Validation<'a>, ReadError> {
-        // every byte between the manifest, the blocks and the directory
         let mut needs: Vec<Need> = Vec::new();
         let mut at = core.manifest_range.offset + core.manifest_range.length;
         for e in &core.entries {
@@ -790,8 +692,6 @@ impl<'a> Validation<'a> {
             push_gap(&mut needs, at, e.offset);
             at = e.offset + u64::from(e.stored_length);
         }
-        // the checksum table is the one thing between the last block and the directory, and it is checked
-        // by what it is (the integrity rules), not by being zero
         if let Some(t) = core.manifest.block_checksums {
             if t.offset < at || t.offset + t.length > core.directory.offset {
                 return layout("LAYOUT-07", "the checksum table is not between the blocks and the directory");
@@ -803,7 +703,6 @@ impl<'a> Validation<'a> {
             return layout("LAYOUT-07", "the blocks run into the directory");
         }
         push_gap(&mut needs, at, core.directory.offset);
-        // a block that was skipped is never read, so it is not asked for and its entities are not expected
         let live = |i: usize| !core.is_skipped(BlockId(i as u32));
         needs.extend((0..core.entries.len()).filter(|i| live(*i)).map(|i| Need::Block(BlockId(i as u32))));
         let expected_entities: u64 = core
@@ -814,7 +713,6 @@ impl<'a> Validation<'a> {
             .map(|(_, e)| u64::from(e.count))
             .sum();
         limits.check(LimitKind::EntitiesPerArtifact, expected_entities)?;
-        // one id per entity, held until the identities have been compared
         let reservation = acct.reserve(4 * expected_entities)?;
         let needs_reservation = acct.reserve((needs.len() * core::mem::size_of::<Need>()) as u64)?;
         Ok(Validation {
@@ -866,14 +764,8 @@ impl<'a> Validation<'a> {
                 self.streams = opened.skipped.iter().map(|s| s.capability.get()).collect();
                 self.streams.sort_unstable();
             }
-            // the layout of the spatial directory is `pvec-stream`'s; here it has been fetched, verified
-            // against its checksum and decoded, which is all the container knows how to check
             Some(BlockKind::SpatialDirectory | BlockKind::CellRefs | BlockKind::Tier0) => {}
-            // likewise the straddler lists: `pvec-stream` checks them against this directory when they are opened
             Some(BlockKind::Straddlers) => {}
-            // a block of a kind nobody knows is skipped when the file is opened and never fed here; one of a
-            // kind a capability owns that this reader implements was handed over, and its payload is the
-            // capability's to parse
             None if crate::negotiate::CAPABILITY_OWNED_KINDS.iter().any(|(k, _, _)| *k == entry.kind) => {}
             None => return Err(internal()),
         }
@@ -934,7 +826,6 @@ impl<'a> Validation<'a> {
     }
 }
 
-/// The artifact digest being verified: the whole file in chunks, with the digest's own bytes read as zero.
 pub(crate) struct DigestCheck {
     stream: DigestStream,
     at: u64,
@@ -953,7 +844,6 @@ impl DigestCheck {
         }
     }
 
-    /// The next chunk to fetch, or `None` when the whole file has been read or there is no digest.
     pub fn request(&self) -> Option<(u64, u32)> {
         if self.expected.is_none() || self.at >= self.total {
             return None;
@@ -990,7 +880,6 @@ fn push_gap(needs: &mut Vec<Need>, from: u64, to: u64) {
     }
 }
 
-/// The refusals that are the reader's own and not a parser's, for the document.
 pub(crate) const READER_RULES: &[(&str, &str)] = &[
     ("LAYOUT-01", "the manifest does not start straight after the header"),
     ("LAYOUT-02", "the capabilities are not strictly ascending by id"),
@@ -1027,7 +916,6 @@ pub(crate) const READER_RULES: &[(&str, &str)] = &[
     ("LIMITS", "the configured limits ask for more than the format allows"),
 ];
 
-/// `docs/READER.md`.
 pub(crate) fn render_reader_doc() -> String {
     let mut s = String::new();
     s.push_str(
