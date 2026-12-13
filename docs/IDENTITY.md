@@ -169,3 +169,11 @@ A compile can keep the map it writes inside the artifact it makes (`PvecWriter::
 4. The rows are sorted back by key and the new map is written to the caller's sink, hashed on the way, and kept as kind 17 pages when asked.
 
 The pages, the header and the map are byte for byte what `carry` gives for the same keys, at every budget. `SpillWriter::identity_spilled` takes the result and reads the pages back from the store while the file is laid out. `PvecWriter::with_spill` uses it for `identity` and `push_keyed`, and `finish_to_with_id_map` writes the file and the map without holding either. What is held is the sorter budgets, one id page and one map page, whatever the number of entities; what grows is the store.
+
+## 12. The timing harness
+
+The cost rows of section 9 are counts. The timed rows come from two examples of `pvec-facade` (feature `unstable-stream`) that print one line of `key=value` words each, run on MERCURY through the bench queue and never in a gate.
+
+`writer_memory <memory|spill> <plain|indexed|streaming> <entities> [budget MiB] [root] [identity=off|first|second]` is the writer measurement of issue 235 with a last argument for identity. `off` is what it always was. `first` gives every entity a key (its index as 8 big-endian bytes) and writes the first revision of a lineage, and `second` writes a revision made from it with a twentieth of the keys dropped, a twentieth of the curves edited and a twentieth of new keys added, so the join, the allocation and the retirement all run. Both write `identity-<entities>-<revision>.pvec` and `.map` into the spill root, and `second` reads the first's header, digest and map from there as a stream, running `first` in a process of its own when they are missing, so the peak it prints belongs to the second revision. The line gains `identity` and `id_map_bytes`.
+
+`identity_read <artifact.pvec>` opens an artifact over positioned reads of its file, builds the identity table, resolves the id of the middle entity and prints `identity_table_s`, `resolve_ns`, `resolution` and the peak resident set before and after.
