@@ -1,10 +1,9 @@
-
 use crate::hit::{nearest, nearest_on_polyline};
+use crate::{Bounds2, CapabilityId, Curve, EntityId, Point2, PvecError, PvecReader, Transform2};
 use pvec_container::directory::{BlockKind, STRADDLER_CELL_FIRST};
+use pvec_geometry::Curve2d;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use crate::{Bounds2, CapabilityId, Curve, EntityId, Point2, PvecError, PvecReader, Transform2};
-use pvec_geometry::Curve2d;
 
 fn refused(rule: &str) -> PvecError {
     PvecError::Query { rule: rule.to_string() }
@@ -336,8 +335,11 @@ impl PickIndex {
     }
 
     fn candidates(&self, area: Option<([f64; 2], [f64; 2])>) -> Vec<usize> {
-        let _ = area;
-        let found: Vec<usize> = (0..self.entries.len()).collect();
+        let grid = self.grid.get_or_init(|| Grid::build(&self.entries));
+        let found = match area {
+            Some((lo, hi)) => grid.candidates(lo, hi, self.entries.len()),
+            None => (0..self.entries.len()).collect(),
+        };
         self.examined.store(found.len(), Ordering::Relaxed);
         found
     }
@@ -405,7 +407,7 @@ impl PickIndex {
         }
         let mut best: Option<(usize, f64, Option<f64>)> = None;
         let reach = radius + 2.0 * self.max_slack;
-        let area = reach.is_finite().then(|| ([p.x - reach, p.y - reach], [p.x + reach, p.y + reach]));
+        let area = reach.is_finite().then_some(([p.x - reach, p.y - reach], [p.x + reach, p.y + reach]));
         for i in self.candidates(area) {
             let e = &self.entries[i];
             let slack = match &e.held {

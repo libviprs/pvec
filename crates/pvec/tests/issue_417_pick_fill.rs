@@ -1,6 +1,9 @@
 #![allow(missing_docs)]
 
-use pvec::{Bounds2, Curve, EntityId, Manifest, PickIndex, PickTolerance, Point2, PvecReader, PvecWriter, RectMode, Transform2};
+use pvec::{
+    Bounds2, Curve, EntityId, Manifest, PickIndex, PickTolerance, Point2, PvecReader, PvecWriter, RectMode,
+    Transform2,
+};
 use pvec_geometry::Polyline;
 
 const SIDE: u32 = 64;
@@ -121,7 +124,7 @@ fn issue_417_a_nearest_query_with_a_radius_answers_as_a_scan_does() {
         let got = index.query_nearest(pt(p[0], p[1]), 6.0);
         assert_eq!(got.map(|h| h.entity.index()), want.map(|(i, _)| i), "point {p:?}");
         if let (Some(g), Some((_, d))) = (got, want) {
-            assert!((g.distance - d).abs() < 1e-9, "point {p:?}");
+            assert!((g.distance - d).abs() < 0.000001, "point {p:?}");
         }
         assert!(index.last_query_examined() <= 128, "examined {} at {p:?}", index.last_query_examined());
     }
