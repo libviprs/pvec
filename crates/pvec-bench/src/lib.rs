@@ -19,6 +19,7 @@ pub mod progressive_bench;
 pub mod raster_bench;
 pub mod shape;
 pub mod step_bench;
+pub mod tier0_cost;
 
 use e12::{Blocks, PROTOTYPE_SHAPES, Revision, revision_chain, two_revisions};
 use models::Model;
