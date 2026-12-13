@@ -189,7 +189,7 @@ None. Neither the 187 million libFuzzer executions of the smoke runs, the 3.17 b
 
 ## Capability matrix
 
-`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (twenty-seven, with the outcome written in the fixture), builds the five readers (`S_old`, `S_new`, `S_raster`, the tagged 0.1.0 reader, this build), and checks that each declared pair keeps its outcome, that every one of the 5 x 29 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
+`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (thirty-two, with the outcome written in the fixture), builds the six readers (`S_old`, `S_new`, `S_raster`, `S_150`, the tagged 0.1.0 reader, this build), and checks that each declared pair keeps its outcome, that every one of the 6 x 34 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
 
 ## Running it
 
