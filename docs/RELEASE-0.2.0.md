@@ -38,7 +38,7 @@ surface only grows (`public-api.txt` and `public-api-unstable.txt` show addition
 | pvec-components | `SourceRevision` is `#[non_exhaustive]` (#407) and gains `SourceRevision::new`; it is at the stable root of `pvec`, and capability 30 stays provisional | build it with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`; to change one field of a record, clone it and assign |
 | pvec-container, pvec | `Accountant`, `Reservation`, `AdvancedSet`, `DecodedBlock`, `ContainerReader`, `AsyncContainerReader`, `ContainerWriter` and `pvec::PvecWriter` no longer implement `UnwindSafe` and `RefUnwindSafe`, because the accountant now holds the host budget as an `Arc<dyn HostBudget>` | only a consumer that passes one of them across `catch_unwind` or a `&` into it: wrap it in `AssertUnwindSafe` |
 | pvec-container | `engine::Core::decode` takes the recycled buffer and a scratch vector and returns the two copy counts with the block | only a consumer that calls the engine directly; semver-checks does not reach it, the `api.txt` snapshot shows it |
-| pvec-container | `CAPABILITY_OWNED_KINDS` has 6 rows, not 3 | only a consumer that indexes it |
+| pvec-container | `CAPABILITY_OWNED_KINDS` has 9 rows, not 3 | only a consumer that indexes it |
 | pvec-stream | `PlannedRequest` and `ClassMetrics` gain `decoded_bytes: u64`, `ViewportQuery` gains `decoded_budget: Option<u64>` | `decoded_budget: None` keeps the plan as it was; `ViewportQuery::new` is unaffected |
 | pvec-capabilities | registry entries 29 and 30; `FORMAT_VERSION` is 1.5.0 | a registry snapshot taken at 1.4.0 needs a new snapshot |
 
@@ -50,7 +50,7 @@ I am not claiming more than the records say.
 * The index, layout and progressive-tier gates that were red at 0.1.0 are not shown green by anything on main. The leaf sweep says which option would move them; whether it is adopted is still open (#344).
 * The four hour fuzz run is done for two targets (4.0 h each, x86_64 only); the other targets ran 1.94 h or less and neither architecture ran every target for 4 hours (`FUZZING.md`, "What is not claimed").
 * The second gate of the architecture spec for the 2D side (fidelity, memory and streaming across native, WebGPU and WebGL2) is shared with a viewer. The share here is native and wasm32, with no GPU, and these notes do not claim the whole gate.
-* Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15 and 16 and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
+* Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15, 16 and 17 (the id map kept in the artifact, IDENT-12, bit 3 of the identity header) and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
 * What a PDF's stable ids can and cannot promise is in `ENTITY_ID.md`; a PDF has no source handle, so its ids depend on content keys.
 * The crate packages carry no README and no license text of their own (see "What blocks publishing").
 
