@@ -78,6 +78,27 @@ curve may be emitted) and `translation-001` (off the drawing plane). A consumer 
 those two named, and the three quarantined probes outside the 30. If the profile ever gains a third coordinate, or the
 fixture is re-authored in plane, this reopens; Rom can overrule it now by saying which of the two to change.
 
+## Amendment 2026-12-13: the instanced form, priced
+
+The reversal threshold below asked for a measurement, and E-D11 (#415) parked the instance stream until libviprs priced it. libviprs did that in E3.3b (libviprs#1843, its PRs #1866 and #1880): a byte model over the flattener's counters, and a count-only viewport model. I am recording what it says, including the part that goes the other way.
+
+The model: a flattened artifact is a fixed header plus about 1.7 bytes a leaf. An instanced artifact stores each top-level leaf and each prototype leaf at that rate, plus 48 bytes a placement and 16 bytes for the reference table, same codec. The 48 bytes is the figure #415 started from, not a measured one, because there is no instanced writer. The flattened side was checked against one hand-built case (2.69% and 1.70% off, inside the 5% asked for).
+
+The first pass priced a placement for every instance the flattener opened. That overcounts: a nested INSERT lives once in its block definition, not once per instance of the outer block. So there are two pricings, and the table has both. Flattened over instanced, so a figure under 1 means the instanced form is bigger:
+
+| input | flattened bytes | instanced, every instance | instanced, nested stored once |
+|---|---|---|---|
+| `block_heavy` (synthetic, 22,440 leaves, 8 blocks, depth 8) | 38,056 | 539,267 (0.07, about 14x bigger) | 3,491 (10.90, about 10.9x smaller) |
+| `g13_many_inserts` (real, 30,000 entities, 10,000 INSERTs) | 46,704 | 480,685 (0.10) | 480,685 (0.10) |
+| `sample_AC1018` (real, 318 entities, 27 INSERTs) | 4,288 | 5,440 (0.79) | 5,440 (0.79) |
+| `simple`, `paper_space`, `spline_heavy` (synthetic, no INSERTs) | 33,520 to 1,872,248 | 1.00 | 1.00 |
+
+Is the 3x line met? On the letter of it, yes, once: the synthetic `block_heavy` cell is 10.9 times smaller instanced under the favourable pricing, and the unfavourable pricing says the opposite by about 14 times, so the merged byte model alone could not call it. On the spirit of it, no. No real drawing gets near 3x: the two with block reuse come out larger instanced under both pricings, because a 48 byte placement costs more than the 1.5 to 1.7 bytes a flattened leaf costs and those drawings have about as many placements as leaves to save. `block_heavy` is deep regular nesting generated to stress the flattener, and its flattened form is 38,056 bytes, so the saving is 34,565 bytes, which matters to no streaming budget. The threshold below has two parts (a measured drawing over 3x, and size that matters to the streaming budget) and nothing measured meets both. The viewport model agrees: every window of `block_heavy` reads all 16 prototype leaves and about half as many placements as the flattened form reads leaves, at 48 bytes against 1.7, plus a transform for every leaf the flattened form reads for free. On bytes read the instanced form wins no window. The time column is not priced, it waits for the per-transform cost of libviprs/pvec#334.
+
+Decision: the Decision section stands. PVec stays curve-only and I am not reopening it. The reasons are the real drawings (larger instanced under both pricings) and the viewport counts (no win on bytes read), not the synthetic cell, which I am recording as the one case that goes the other way.
+
+#415 stays open with a design note, because the line is crossed on one input and the time column is still missing. What would reopen this ADR: a measured real drawing over 3x under the nested-stored-once pricing with the size mattering to a budget, or a time column from #334 that shows the instanced form winning a window. If that happens, the stream starts from these rules and nothing else: it keeps the identity keys of #347, the 48 bytes gets replaced by the size of a prototype writer's actual placements (a compressed matrix would be smaller), and the depth limit and the cycle rule are written first, as the threshold already says.
+
 ## Reversal threshold
 
 Reopen this if a measured drawing is much larger flattened than as blocks (say more than 3x on the same
