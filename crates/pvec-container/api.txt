@@ -958,7 +958,8 @@ reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRev
 reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
 reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
 reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
-reader.rs: ContainerReader<S>::identity_map_to(&self, out: &mut dyn std::io::Write) -> Result<Option<u64>, ReadError>
+reader.rs: ContainerReader<S>::identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError>
+reader.rs: ContainerReader<S>::identity_resolution(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Option<Resolution>, ReadError>
 reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
