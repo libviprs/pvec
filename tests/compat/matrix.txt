@@ -1,24 +1,3 @@
-# The compatibility matrix (issue P7.6): old reader x new file and new reader x old file.
-#
-# Each case declares the outcome the compatibility rules of docs/COMPATIBILITY.md give. The outcome is
-# written here by hand and never computed by the harness, so a change in behaviour turns a case red.
-#
-# reader      s_old = geometry 1..13 at 1.0, no component stream, reader version 1.0.0
-#             s_new = s_old plus every component stream plus capability 99 up to 3.1, reader version 1.1.0
-#             v1    = this build, every capability of the v1 registry
-# base        the file the case starts from: "mixed" (geometry and the five component streams)
-# caps        capabilities added to, or replaced in, the base manifest: id:requirement:major.minor
-# min_reader  the minimum reader version the manifest declares (default 1.0.0)
-# garbage     a block of random bytes with a valid length: kind:capability:length
-# outcome     open | open_degraded | refuse
-# rule        for refuse, the NEGOTIATE rule of docs/CONTAINER.md
-# named       for refuse, the capability id the refusal names
-# skipped     for open_degraded, the skipped capability ids
-# reasons     for open_degraded, the skip reason of each skipped capability, in the same order
-# blocks      for open_degraded, the skipped blocks as kind:reason, in directory order (default none)
-# gaps        capabilities read at a newer minor than the reader implements: id:file-version
-# geometry    same = the geometry decoded is identical to the base file's
-
 case old-reader-new-file-unknown-optional-block
 reader = s_old
 base = mixed
@@ -30,8 +9,6 @@ reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_im
 blocks = 99:unknown_block_kind
 geometry = same
 
-# Kinds 9 and 10 are owned by capability 21 (ADR 0018), so the "unknown kind" case above uses a kind no
-# capability owns. An optional 21 leaves min_reader at 1.0.0, so a 1.0.0 reader gets as far as the skip path.
 case old-reader-raster-file-open-degraded
 reader = s_old
 base = mixed
@@ -120,8 +97,6 @@ min_reader = 2.0.0
 outcome = refuse
 rule = NEGOTIATE-03
 
-# Kind 11 is owned by capability 22 (ADR 0019). An optional 22 leaves min_reader at 1.0.0, so a 1.0.0 reader
-# skips the calibration block from its entry and reports Effect::Uncalibrated.
 case old-reader-calibrated-file-open-degraded
 reader = s_old
 base = mixed
@@ -133,7 +108,6 @@ reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_im
 blocks = 11:unknown_block_kind
 geometry = same
 
-# A 1.1.0 reader that knows rasters and not calibrations, on a file that has both.
 case raster-reader-calibrated-raster-file-open-degraded
 reader = s_raster
 base = mixed
@@ -145,8 +119,6 @@ reasons = not_implemented
 blocks = 11:unknown_block_kind
 geometry = same
 
-# Kind 12 is owned by capability 29 (issue 346, EPIC E). An optional 29 leaves min_reader at 1.0.0, so a 1.0.0 reader
-# skips the source revision block from its entry. The geometry is bit-identical.
 case old-reader-source-revision-file-open-degraded
 reader = s_old
 base = mixed
@@ -166,8 +138,6 @@ outcome = refuse
 rule = NEGOTIATE-04
 named = 22
 
-# The paint model (ADR 0021). 23 and 24 are optional components at min_reader 1.0.0, so every older reader opens the
-# file degraded and a reader that implements them opens it whole.
 case old-reader-paint-file-open-degraded
 reader = s_old
 base = mixed
@@ -227,4 +197,36 @@ caps = 28:optional:1.0
 outcome = open_degraded
 skipped = 14,15,16,18,20,28
 reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
+geometry = same
+
+case reader-0-1-0-source-revision-file-open-degraded
+reader = r010
+base = mixed
+caps = 29:optional:1.0
+garbage = 12:29:64
+outcome = open_degraded
+skipped = 29
+reasons = not_implemented
+blocks = 12:unknown_block_kind
+geometry = same
+
+case reader-0-1-0-unknown-required-capability-refused-by-name
+reader = r010
+base = mixed
+caps = 99:required:1.0
+outcome = refuse
+rule = NEGOTIATE-01
+named = 99
+
+case reader-0-1-0-file-without-source-revision-open
+reader = r010
+base = mixed
+outcome = open
+geometry = same
+
+case current-reader-source-revision-file-open
+reader = v1
+base = mixed
+caps = 29:optional:1.0
+outcome = open
 geometry = same

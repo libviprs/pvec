@@ -16,13 +16,20 @@ fn eid(i: u32) -> EntityId {
 }
 
 fn preview(id: u32) -> Preview {
-    Preview::new(eid(id), PreviewForm::ChordPolyline, 0.01, [10.0, 20.0], vec![[0.0, 0.0], [1.0, 2.0]]).unwrap()
+    Preview::new(eid(id), PreviewForm::ChordPolyline, 0.01, [10.0, 20.0], vec![[0.0, 0.0], [1.0, 2.0]])
+        .unwrap()
 }
 
 fn lines() -> LineStyleStream {
     LineStyleStream {
         styles: vec![
-            LineStyleDef { name: "fill only".into(), dashes: vec![], width: None, phase: 0.0, visible: false },
+            LineStyleDef {
+                name: "fill only".into(),
+                dashes: vec![],
+                width: None,
+                phase: 0.0,
+                visible: false,
+            },
             LineStyleDef {
                 name: "hidden dashed".into(),
                 dashes: vec![2.0, 1.0],
@@ -36,7 +43,11 @@ fn lines() -> LineStyleStream {
 }
 
 fn layers() -> LayerStream {
-    LayerStream { names: vec!["A-WALL".into(), "A-OFF".into()], flags: vec![0, LAYER_OFF], assignments: vec![(eid(5), 1), (eid(7), 0)] }
+    LayerStream {
+        names: vec!["A-WALL".into(), "A-OFF".into()],
+        flags: vec![0, LAYER_OFF],
+        assignments: vec![(eid(5), 1), (eid(7), 0)],
+    }
 }
 
 fn paint() -> StrokePaintStream {

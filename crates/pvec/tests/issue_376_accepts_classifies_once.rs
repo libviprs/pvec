@@ -1,6 +1,4 @@
-//! Issue #376: a curve that `accepts` classified for Tier 0 is not classified again by the `push` that follows. The
-//! count is of calls of `tier0_outcome` on this thread (counted, not timed), and the artifact is the one a writer that
-//! was never asked gives.
+#![allow(missing_docs)]
 #![cfg(feature = "unstable-stream")]
 
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecWriter};
@@ -35,23 +33,24 @@ fn scratch() -> PathBuf {
     dir
 }
 
-fn writer(dir: &std::path::Path) -> PvecWriter {
-    let manifest = Manifest {
+fn manifest() -> Manifest {
+    Manifest {
         metres_per_unit: 1.0,
         bounds: Bounds2 { min: [0.0; 2], max: [1.0; 2] },
         capabilities: Vec::new(),
         producer_id: "issue-376".into(),
         producer_version: "1".into(),
-    };
-    PvecWriter::new_streaming(manifest, 16, Some(0.05), dir, 4096).unwrap()
+    }
 }
 
-/// Pushes `curves` with ids 0.., asking `accepts` first when `ask` is set, and gives the artifact and the number of
-/// classifications the whole run made.
+fn writer(dir: &std::path::Path, bound: Option<f64>) -> PvecWriter {
+    PvecWriter::new_streaming(manifest(), 16, bound, dir, 4096).unwrap()
+}
+
 fn run(curves: &[Curve], ask: bool) -> (Vec<u8>, u64) {
     let dir = scratch();
     let before = classifications();
-    let mut w = writer(&dir);
+    let mut w = writer(&dir, Some(0.05));
     for (i, c) in curves.iter().enumerate() {
         if ask {
             w.accepts(c).unwrap();
@@ -86,17 +85,16 @@ fn issue_376_the_artifact_is_the_same_with_and_without_accepts() {
 
 #[test]
 fn issue_376_an_accepted_curve_is_not_reused_for_a_different_push() {
-    // accepts is asked about one curve and the producer pushes another: the push is classified on its own
     let dir = scratch();
     let (a, b) = (spline(0.0), spline(500.0));
-    let mut w = writer(&dir);
+    let mut w = writer(&dir, Some(0.05));
     let before = classifications();
     w.accepts(&a).unwrap();
     w.push(EntityId::new(0).unwrap(), &b).unwrap();
     assert_eq!(classifications() - before, 2);
     let with_ask = w.finish().unwrap();
     let dir2 = scratch();
-    let mut w2 = writer(&dir2);
+    let mut w2 = writer(&dir2, Some(0.05));
     w2.push(EntityId::new(0).unwrap(), &b).unwrap();
     assert_eq!(with_ask, w2.finish().unwrap());
     let _ = std::fs::remove_dir_all(&dir);
@@ -105,14 +103,52 @@ fn issue_376_an_accepted_curve_is_not_reused_for_a_different_push() {
 
 #[test]
 fn issue_376_one_accepts_serves_one_push() {
-    // the second push of the same curve is a new curve to the writer and is classified
     let dir = scratch();
     let a = spline(0.0);
-    let mut w = writer(&dir);
+    let mut w = writer(&dir, Some(0.05));
     let before = classifications();
     w.accepts(&a).unwrap();
     w.push(EntityId::new(0).unwrap(), &a).unwrap();
     w.push(EntityId::new(1).unwrap(), &a).unwrap();
     assert_eq!(classifications() - before, 2);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn issue_376_accepts_alone_classifies_each_curve_once() {
+    let dir = scratch();
+    let w = writer(&dir, Some(0.05));
+    let before = classifications();
+    for i in 0..20 {
+        w.accepts(&spline(f64::from(i) * 100.0)).unwrap();
+    }
+    assert_eq!(classifications() - before, 20);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn issue_376_accepts_with_no_tier0_bound_classifies_nothing() {
+    let dir = scratch();
+    let mut w = writer(&dir, None);
+    let before = classifications();
+    for i in 0..20 {
+        let c = spline(f64::from(i) * 100.0);
+        w.accepts(&c).unwrap();
+        w.push(EntityId::new(i as u32).unwrap(), &c).unwrap();
+    }
+    assert_eq!(classifications() - before, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn issue_376_the_in_memory_writer_classifies_again_at_the_seal() {
+    let mut w = PvecWriter::new_indexed(manifest(), 16, Some(0.05)).unwrap();
+    let before = classifications();
+    for i in 0..20 {
+        let c = spline(f64::from(i) * 100.0);
+        w.accepts(&c).unwrap();
+        w.push(EntityId::new(i as u32).unwrap(), &c).unwrap();
+    }
+    w.finish().unwrap();
+    assert_eq!(classifications() - before, 40);
 }
