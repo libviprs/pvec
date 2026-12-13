@@ -120,9 +120,18 @@ const UNSTABLE_CONTAINER_REEXPORTS: [&str; 4] = [
     "pvec_container::blocks::raster::TileIn",
 ];
 
+/// What the stable root may re-export from the container, on purpose (issue 348): the identity header and the answer
+/// to "what became of this id", both `#[non_exhaustive]`, which the reader's identity calls return.
+const STABLE_CONTAINER_REEXPORTS: [&str; 1] = ["pvec_container::identity::{IdentityHeader, Resolution}"];
+
 #[test]
 fn issue_52_no_container_or_serialization_name_is_reachable_through_the_facade() {
     let (stable, unstable) = snapshots();
+    let stable: String = stable
+        .lines()
+        .filter(|l| !(l.contains("pub use") && STABLE_CONTAINER_REEXPORTS.iter().any(|a| l.contains(a))))
+        .map(|l| format!("{l}\n"))
+        .collect();
     let unstable: String = unstable
         .lines()
         .filter(|l| !(l.contains("pub use") && UNSTABLE_CONTAINER_REEXPORTS.iter().any(|a| l.contains(a))))
@@ -130,8 +139,10 @@ fn issue_52_no_container_or_serialization_name_is_reachable_through_the_facade()
         .collect();
     for snap in [&stable, &unstable] {
         assert!(banned_wire_names(snap).is_empty(), "wire type in the facade:\n{snap}");
+        // `IdentityHeader` (issue 348) is the facade's own name for the identity header, not the container's `Header`.
+        let scrubbed = snap.replace("IdentityHeader", "");
         for name in NEVER {
-            assert!(!snap.contains(name), "{name} is reachable through the facade:\n{snap}");
+            assert!(!scrubbed.contains(name), "{name} is reachable through the facade:\n{snap}");
         }
     }
 }

@@ -33,6 +33,7 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 ## Promotions in issue 348 (additive)
 
 * `ArtifactDescriptor` and `SourceRevision` move from `pvec::unstable` to the root of `pvec`. `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` stay as re-exports, so nothing needs to change, and `descriptor()` and `block_checksum()` no longer need the `unstable-stream` feature.
+* The read side of stable ids reaches the root of `pvec`: `StableId`, `IdentityHeader` and `Resolution`, and the `PvecReader` calls `identity`, `stable_ids`, `resolve` and `identity_ranges`. Nothing moves and nothing breaks. A file without an identity section answers `None`, an empty list and `Resolution::Unknown`.
 * `pvec::unstable` re-exports `HostBudget`, `ByteClass` and `Accountant`, so a host that implements the budget no longer has to name `pvec-container` for them. They stay unstable.
 
 ## WASM exports that need a version 2 module
