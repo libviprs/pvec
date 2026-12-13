@@ -499,8 +499,6 @@ impl Registry {
         if let Some(c) = entries.iter().find(|c| retired.iter().any(|r| r.id == c.id)) {
             return Err(RegistryError::ReusedRetiredId(c.id));
         }
-        // Every id from 1 to the highest must be live or retired. Merge the two sorted lists and look
-        // for the first number that is missing; the work is proportional to the number of entries.
         let mut all: Vec<u32> =
             entries.iter().map(|c| c.id.get()).chain(retired.iter().map(|r| r.id.get())).collect();
         all.sort_unstable();
@@ -701,7 +699,6 @@ impl Registry {
             restriction,
             adr: None,
         };
-        // A component stream: optional by construction, no ISO construct, no STEP or GIS behaviour.
         let c = |id: CapabilityId, name: &'static str, restriction: &'static str| Capability {
             id,
             name,
@@ -846,7 +843,6 @@ impl Registry {
                 "semantic_class",
                 "element classes (wall, column) by EntityId and room and corridor regions bounded by EntityId rings; embeds no curve",
             ),
-            // the first entry of the Raster class (ADR 0018): placements in a stream, pixels in block kinds 9 and 10
             Capability {
                 id: CapabilityId::new(21),
                 name: "raster",
@@ -861,7 +857,6 @@ impl Registry {
                 restriction: "image placements in source space and the encoded tiles of block kinds 9 and 10, stored untouched, never required; see ADR 0018",
                 adr: None,
             },
-            // the first entry of the Calibration class (ADR 0019): one block of kind 11, last in the file
             Capability {
                 id: CapabilityId::new(22),
                 name: "calibration",
@@ -876,7 +871,6 @@ impl Registry {
                 restriction: "a scale claim and a georeference for the whole artifact in one block of kind 11, never applied to coordinates, never required; see ADR 0019",
                 adr: None,
             },
-            // the paint model (ADR 0021): optional component streams, min reader 1.0.0 so every old reader opens the file
             c(
                 ids::PAINT_ORDER,
                 "paint_order",
@@ -915,15 +909,13 @@ impl Registry {
             c(
                 ids::IDENTITY,
                 "identity",
-                "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14; embeds no curve; see issue 347",
+                "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 reserved for the lookup pages and the index; embeds no curve; see issues 347 and 400",
             ),
         ];
         let mut entries = entries;
-        // line_style is at 2.0.0: width, dash phase and visibility are inline in each style (pvec#125)
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LINE_STYLE) {
             c.version = Version::new(2, 0, 0);
         }
-        // the layer stream carries a flags byte per layer (issue #119, ADR 0014 amendment)
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LAYER) {
             c.version = Version::new(2, 0, 0);
         }

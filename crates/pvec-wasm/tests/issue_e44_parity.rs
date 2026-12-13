@@ -1,4 +1,4 @@
-//! Issue #351 (E4.4), wasm32 against native.
+//! Issue 351: native and wasm32 reads agree, and wasm32 linear memory stops growing.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -52,7 +52,7 @@ fn issue_351_native_and_wasm32_tessellate_to_the_same_bits() {
 }
 
 #[test]
-#[ignore = "page-count probe deferred (a measurement, panel 2 on #351); pages.txt does not exist yet"]
+#[ignore = "needs PVEC_E44_DIR from tools/e44-parity.sh"]
 fn issue_351_wasm_linear_memory_does_not_grow_over_ten_more_passes() {
     let text = std::fs::read_to_string(dir().join("pages.txt")).expect("pages.txt");
     let pages: Vec<u64> = text.split_whitespace().map(|w| w.parse().expect("page count")).collect();

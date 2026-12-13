@@ -64,33 +64,6 @@ The extent a reader reports for fit-to-view is the box of the entities grown by 
 
 Tessellating a circle, an ellipse or a trimmed conic places points with the target's `sin_cos`. The last bit of a libm sine or cosine belongs to that libm, so the vertices of these four kinds can differ in the last bit between native (glibc) and wasm32-wasip1, and the digests in `crates/pvec-facade/tests/issue_e23_golden.rs` differ with them. That is the one allowed difference between targets, it is the list `EXPLAINED` in `crates/pvec-wasm/tests/issue_e44_parity.rs`, and every other kind (lines, polylines, splines, composites, the picking and decoding results) must match bit for bit. The writer is not affected: it calls no libm function (CONTAINER.md, WRT-08), so stored files are the same bytes on every target. Removing the rule would take a deterministic sine and cosine written with `+ - * /`, like `detmath::atan2`; that is a separate decision, because it moves every golden digest of the four kinds.
 
-## Corpus digests across targets
-
-`crates/pvec-bench/tests/issue_e23_golden_corpus.rs` digests the tessellation of every entity of three corpus entries, the 1e5 spline-heavy one included, in two contexts. `tools/e44-corpus.sh` ran it as a release build natively on arm64 (aarch64, glibc, MacBook container) and amd64 (x86_64, glibc, NAS container), and as a release build for wasm32-wasip1 under node 22 WASI (run in the arm64 container). The rows split each entry in two: the curves that call no libm function (`exact`) and the circles, ellipses and conics built on them (`FR-LIBM`).
-
-| row | ctx | arm64 | amd64 | wasm32 |
-| --- | --- | --- | --- | --- |
-| architectural-1e3 | 0 | 0x3b3416a75ce0a173 | 0x3b3416a75ce0a173 | 0x0244b562cf686f40 |
-| architectural-1e3 | 1 | 0xf54a9e80532419b9 | 0xf54a9e80532419b9 | 0x3efdf704b52e1df3 |
-| pathological-1e3 | 0 | 0x104ca8e93e3510e3 | 0x104ca8e93e3510e3 | 0x104ca8e93e3510e3 |
-| pathological-1e3 | 1 | 0xb019d0d7c0a3c5ad | 0xb019d0d7c0a3c5ad | 0xb019d0d7c0a3c5ad |
-| spline-heavy-1e5 | 0 | 0x82d7b3df954bee4e | 0x82d7b3df954bee4e | 0x83b06aaee24923b4 |
-| spline-heavy-1e5 | 1 | 0x3ac9bbf7c3493250 | 0x3ac9bbf7c3493250 | 0x42593d002621ec43 |
-| architectural-1e3 exact | 0 | 0xb7f02087ad48f127 | 0xb7f02087ad48f127 | 0xb7f02087ad48f127 |
-| architectural-1e3 exact | 1 | 0xcc6c4f1e52684270 | 0xcc6c4f1e52684270 | 0xcc6c4f1e52684270 |
-| pathological-1e3 exact | 0 | 0x6f31368bd22bf6ba | 0x6f31368bd22bf6ba | 0x6f31368bd22bf6ba |
-| pathological-1e3 exact | 1 | 0x934267215fd1bd4c | 0x934267215fd1bd4c | 0x934267215fd1bd4c |
-| spline-heavy-1e5 exact | 0 | 0x42cbeb85197935f1 | 0x42cbeb85197935f1 | 0x42cbeb85197935f1 |
-| spline-heavy-1e5 exact | 1 | 0x0d0b7e613b4bfef7 | 0x0d0b7e613b4bfef7 | 0x0d0b7e613b4bfef7 |
-| architectural-1e3 FR-LIBM | 0 | 0x455f35b8f3c9b691 | 0x455f35b8f3c9b691 | 0x204b06db07d5421a |
-| architectural-1e3 FR-LIBM | 1 | 0xe7058f38fdcee1e4 | 0xe7058f38fdcee1e4 | 0x38d7e24012eaaafe |
-| pathological-1e3 FR-LIBM | 0 | 0x236c064e9e281748 | 0x236c064e9e281748 | 0x236c064e9e281748 |
-| pathological-1e3 FR-LIBM | 1 | 0x7b1f5b0eba23fe2c | 0x7b1f5b0eba23fe2c | 0x7b1f5b0eba23fe2c |
-| spline-heavy-1e5 FR-LIBM | 0 | 0x2c1cd8c9e19bb80e | 0x2c1cd8c9e19bb80e | 0x5e5f3f2969dcda30 |
-| spline-heavy-1e5 FR-LIBM | 1 | 0xb2f105a168d6fcfa | 0xb2f105a168d6fcfa | 0xf9c00fb5d5b7760d |
-
-arm64 and amd64 agree on every row. wasm32 agrees on every `exact` row and differs only in the `FR-LIBM` rows of the two entries that hold circles or ellipses (and in the whole-entry rows that contain them). `issue_351_the_corpus_digests_agree_across_arm64_amd64_and_wasm32_except_fr_libm` (ignored without `PVEC_E44_DIR`) fails on any other difference, and `issue_351_the_curves_without_a_libm_function_have_the_same_digest_on_every_target` checks the `exact` rows against a table on whichever target runs it. The wasm32 build run on the amd64 host segfaulted under node 22 on the NAS, so there is no wasm32 column from amd64; the module is the same bytes, so the arm64 run stands for it.
-
 ## Not here
 
 There is no memory-mapped source: a file cannot be mapped from safe Rust, and the only exception the workspace allows is the confined casts in `blocks/aligned.rs`. A caller that maps a file passes the slice to `MemorySource` and gets the same checks. The file sources are in the `pvec-sources` crate, because `pvec-container` is an API crate and opens no file. Compression, the block checksums and the artifact digest are in chapter 4.7 of CONTAINER.md, and skipping what the reader does not support is chapter 5.

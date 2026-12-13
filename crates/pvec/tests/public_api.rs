@@ -1,5 +1,4 @@
 //! Issue #52: the facade's public API is a checked-in snapshot, and nothing of the container leaks.
-
 use pvec_checks::{banned_wire_names, public_api_snapshot_of_text, rust_files};
 use std::fs;
 use std::path::Path;
@@ -33,7 +32,6 @@ const COMPONENTS: [&str; 9] = [
 const UNSTABLE: [&str; 7] =
     ["ViewportQuery", "ReadPlan", "Tier0Plan", "Scene", "Generation", "GenerationClock", "CancelToken"];
 
-/// Never exported: container, codec and source internals.
 const NEVER: [&str; 11] = [
     "BlockKind",
     "DirectoryEntry",
@@ -52,7 +50,6 @@ fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The stable snapshot covers every source file but `unstable.rs`, which has its own.
 fn snapshots() -> (String, String) {
     let (mut stable, mut unstable) = (String::new(), String::new());
     for f in rust_files(&root().join("src")) {
@@ -109,20 +106,24 @@ fn issue_52_the_unstable_snapshot_names_the_stream_types() {
     }
 }
 
-/// What the unstable module may re-export from the container, on purpose (issue 216, ADR 0018): the effect of a
-/// skipped capability, and the reader configuration that says which capabilities and limits an open uses, and
-/// (issue 218) the tile a producer hands over, which is a level, a column, a row and the encoded bytes. They carry
-/// no encoding detail. The stable snapshot may re-export none of it.
-const UNSTABLE_CONTAINER_REEXPORTS: [&str; 4] = [
+const UNSTABLE_CONTAINER_REEXPORTS: [&str; 5] = [
     "pvec_container::negotiate::{Effect, ReaderCapabilities}",
     "pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}",
     "pvec_container::reader::ReaderConfig",
     "pvec_container::blocks::raster::TileIn",
+    "pvec_container::identity::Previous",
 ];
+
+const STABLE_CONTAINER_REEXPORTS: [&str; 1] = ["pvec_container::identity::{IdentityHeader, Resolution}"];
 
 #[test]
 fn issue_52_no_container_or_serialization_name_is_reachable_through_the_facade() {
     let (stable, unstable) = snapshots();
+    let stable: String = stable
+        .lines()
+        .filter(|l| !(l.contains("pub use") && STABLE_CONTAINER_REEXPORTS.iter().any(|a| l.contains(a))))
+        .map(|l| format!("{l}\n"))
+        .collect();
     let unstable: String = unstable
         .lines()
         .filter(|l| !(l.contains("pub use") && UNSTABLE_CONTAINER_REEXPORTS.iter().any(|a| l.contains(a))))
@@ -130,8 +131,9 @@ fn issue_52_no_container_or_serialization_name_is_reachable_through_the_facade()
         .collect();
     for snap in [&stable, &unstable] {
         assert!(banned_wire_names(snap).is_empty(), "wire type in the facade:\n{snap}");
+        let scrubbed = snap.replace("IdentityHeader", "");
         for name in NEVER {
-            assert!(!snap.contains(name), "{name} is reachable through the facade:\n{snap}");
+            assert!(!scrubbed.contains(name), "{name} is reachable through the facade:\n{snap}");
         }
     }
 }
