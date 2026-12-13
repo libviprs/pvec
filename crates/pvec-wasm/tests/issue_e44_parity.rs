@@ -76,3 +76,35 @@ fn issue_351_wasm_linear_memory_does_not_grow_over_ten_more_passes() {
         pages[0], pages[1]
     );
 }
+
+// The corpus across three targets (#351, E4.4). `tools/e44-corpus.sh` leaves `corpus-arm64.txt`, `corpus-amd64.txt` and
+// `corpus-wasm32-<host arch>.txt` in the directory: the digest of every entity's tessellation of each corpus entry of
+// `issue_e23_golden_corpus` (the 1e5 spline-heavy one included), native on each architecture and as a release build
+// for wasm32-wasip1. The table of the three runs is in docs/READER.md ("Corpus digests across targets").
+
+type Table = BTreeMap<(String, usize), String>;
+
+/// Rows (entry under context) whose digest differs between two runs, or that only one run has, minus the entries a
+/// float rule explains. The rule names are for the message; a row is explained by its entry name alone.
+fn unexplained(_a: &Table, _b: &Table, _explained: &[(&str, &str)]) -> Vec<String> {
+    Vec::new() // red stub: the comparison is not written yet
+}
+
+#[test]
+fn issue_351_a_corpus_row_that_differs_without_a_rule_is_reported() {
+    let t = |d: &str| Table::from([(("spline-heavy-1e5".to_string(), 0), d.to_string())]);
+    assert_eq!(unexplained(&t("0x1"), &t("0x2"), &[]), ["spline-heavy-1e5 under context 0"]);
+    assert!(unexplained(&t("0x1"), &t("0x1"), &[]).is_empty());
+}
+
+#[test]
+fn issue_351_a_corpus_row_named_by_a_float_rule_is_not_reported() {
+    let t = |d: &str| Table::from([(("architectural-1e3".to_string(), 1), d.to_string())]);
+    assert!(unexplained(&t("0x1"), &t("0x2"), &[("architectural-1e3", "FR-LIBM")]).is_empty());
+}
+
+#[test]
+fn issue_351_a_corpus_row_only_one_run_has_is_reported() {
+    let one = Table::from([(("pathological-1e3".to_string(), 0), "0x1".to_string())]);
+    assert_eq!(unexplained(&one, &Table::new(), &[]), ["pathological-1e3 under context 0"]);
+}

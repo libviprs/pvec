@@ -2,7 +2,7 @@
 //! rewrite, and `tessellate_into` gives the same bits as `tessellate` for each of them. The table was taken from the
 //! old algorithm (main at 0ccc6a1). Set `PVEC_PRINT_GOLDEN` to print it instead of checking it.
 
-use pvec::{PvecError, PvecReader, TessScratch, Tessellate, Tessellation, TessellationContext, Transform2};
+use pvec::{Curve, EntityId, PvecError, PvecReader, TessScratch, Tessellate, Tessellation, TessellationContext, Transform2};
 use pvec_bench::Spec;
 
 const ENTRIES: [&str; 3] = ["architectural-1e3", "pathological-1e3", "spline-heavy-1e5"];
@@ -17,7 +17,7 @@ const GOLDEN: &[(&str, usize, u64)] = &[
     ("spline-heavy-1e5", 1, 0x3ac9bbf7c3493250),
 ];
 
-fn digest(rs: &[Result<Tessellation, PvecError>]) -> u64 {
+fn digest(rs: impl IntoIterator<Item = impl std::borrow::Borrow<Result<Tessellation, PvecError>>>) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut eat = |bytes: &[u8]| {
         for b in bytes {
@@ -25,7 +25,7 @@ fn digest(rs: &[Result<Tessellation, PvecError>]) -> u64 {
         }
     };
     for r in rs {
-        match r {
+        match r.borrow() {
             Ok(t) => {
                 eat(&(t.vertices.len() as u64).to_le_bytes());
                 for v in &t.vertices {
@@ -114,5 +114,51 @@ fn issue_338_tessellate_into_gives_the_bits_of_tessellate_on_the_corpus() {
                 }
             }
         }
+    }
+}
+
+/// Whether tessellating the curve calls the target's `sin_cos` (FR-LIBM, docs/READER.md): a circle, an ellipse, or a
+/// trimmed or composite curve made of them. Every other kind uses `+ - * /`, `sqrt` and `detmath::hypot` only.
+fn uses_libm(c: &Curve) -> bool {
+    match c {
+        Curve::Circle(_) | Curve::Ellipse(_) => true,
+        Curve::Trimmed(t) => uses_libm(t.basis()),
+        Curve::Composite(c) => c.segments().iter().any(uses_libm),
+        _ => false,
+    }
+}
+
+/// (entry, context, digest of the results of the curves that use no libm function): the same on every target.
+const GOLDEN_EXACT: &[(&str, usize, u64)] = &[];
+
+/// Issue #351 (E4.4): the corpus digest of each entry split by float rule. The rows without a libm function are the
+/// same on arm64, amd64 and wasm32 (this test runs on all three); the rows of the curves that call `sin_cos` are the
+/// ones FR-LIBM allows to differ in the last bit. Set `PVEC_PRINT_GOLDEN` to print both sets instead of checking.
+#[test]
+fn issue_351_the_curves_without_a_libm_function_have_the_same_digest_on_every_target() {
+    let (mut exact, mut libm) = (Vec::new(), Vec::new());
+    for name in ENTRIES {
+        let bytes = Spec::named(name).unwrap().artifact().unwrap();
+        let curves = PvecReader::open(bytes).unwrap().entities().unwrap();
+        for (i, ctx) in contexts().iter().enumerate() {
+            let (with, without): (Vec<_>, Vec<_>) = curves.iter().partition(|(_, c)| uses_libm(c));
+            // streamed into the digest, so the 1e5 entry never holds all its results at once (wasm32 memory never shrinks)
+            let run = |set: &[&(EntityId, Curve)]| digest(set.iter().map(|(_, c)| c.tessellate(ctx)));
+            exact.push((name, i, run(&without)));
+            libm.push((name, i, run(&with), with.len()));
+        }
+    }
+    if std::env::var_os("PVEC_PRINT_GOLDEN").is_some() {
+        for (name, i, d) in &exact {
+            println!("    ({:?}, {i}, {d:#018x}),", format!("{name} exact"));
+        }
+        for (name, i, d, n) in &libm {
+            println!("    ({:?}, {i}, {d:#018x}), // {n} curves", format!("{name} FR-LIBM"));
+        }
+        return;
+    }
+    assert_eq!(exact.len(), GOLDEN_EXACT.len(), "the entries and the table disagree");
+    for (g, w) in exact.iter().zip(GOLDEN_EXACT) {
+        assert_eq!(g, w, "{} under context {}", w.0, w.1);
     }
 }
