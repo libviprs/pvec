@@ -62,10 +62,10 @@ d volume create "$OUT_VOL" >/dev/null
 d volume create "$CORPUS_VOL" >/dev/null
 d volume create "$TOOL_VOL" >/dev/null
 tar -C "$ROOT" --exclude=target --exclude=.git --exclude=.fuzz-out --exclude=fuzz/target --exclude=fuzz/corpus --exclude=fuzz/artifacts -cf - . |
-  d run --rm -i --platform "$PLATFORM" -v "$SRC_VOL":/src "$IMAGE" tar -xf - -C /src
+  d run --rm --pull never -i --platform "$PLATFORM" -v "$SRC_VOL":/src "$IMAGE" tar -xf - -C /src
 
 echo "[$HOST] toolchain in volume $TOOL_VOL ($IMAGE, $PLATFORM)"
-d run --rm --platform "$PLATFORM" -v "$TOOL_VOL":/tool "$IMAGE" sh -c '
+d run --rm --pull never --platform "$PLATFORM" -v "$TOOL_VOL":/tool "$IMAGE" sh -c '
   set -e
   export RUSTUP_HOME=/tool/rustup CARGO_HOME=/tool/cargo-home
   [ -d /tool/rustup/toolchains ] || cp -a /usr/local/rustup/. /tool/rustup/
@@ -76,7 +76,7 @@ d run --rm --platform "$PLATFORM" -v "$TOOL_VOL":/tool "$IMAGE" sh -c '
 
 for T in "${TARGETS[@]}"; do
   echo "[$HOST] $T for ${SECONDS_PER_TARGET}s ($PLATFORM${FEATURES:+, no-checksum-gate})"
-  d run --rm --platform "$PLATFORM" --memory "$MEM" ${FUZZ_CPUS:+--cpus "$FUZZ_CPUS"} \
+  d run --rm --pull never --platform "$PLATFORM" --memory "$MEM" ${FUZZ_CPUS:+--cpus "$FUZZ_CPUS"} \
     -v "$SRC_VOL":/src -v "$OUT_VOL":/out -v "$CORPUS_VOL":/corpus -v "$TOOL_VOL":/tool "$IMAGE" sh -c "
       set -e
       export RUSTUP_HOME=/tool/rustup PATH=/tool/bin:\$PATH CARGO_TARGET_DIR=/out/target CARGO_HOME=/tool/cargo-home
@@ -93,5 +93,5 @@ for T in "${TARGETS[@]}"; do
     " 2>&1 | tee "$OUT/$T.log" | grep -E "^\[|corpus-|stat::|ERROR|crash|oom|timeout|SUMMARY" || true
 done
 
-d run --rm --platform "$PLATFORM" -v "$OUT_VOL":/out "$IMAGE" sh -c 'cd /out && cat seed.txt; tar -cf - artifacts' | tar -C "$OUT" -xf - 2>/dev/null || true
+d run --rm --pull never --platform "$PLATFORM" -v "$OUT_VOL":/out "$IMAGE" sh -c 'cd /out && cat seed.txt; tar -cf - artifacts' | tar -C "$OUT" -xf - 2>/dev/null || true
 echo "[$HOST] logs and artifacts in $OUT"
