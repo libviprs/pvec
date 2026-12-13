@@ -43,7 +43,6 @@ fn requirement(r: Requirement) -> Json {
     })
 }
 
-/// The report every subcommand wraps its result in.
 fn envelope(
     command: &str,
     path: &str,
@@ -92,7 +91,6 @@ fn refused(
     envelope(command, path, size, exit, Some((code, message)), result, String::new())
 }
 
-/// A required capability the reader lacks, as opposed to a file that is simply invalid.
 fn exit_of(e: &ReadError) -> u8 {
     match e {
         ReadError::Negotiation(
@@ -110,8 +108,6 @@ fn read_refusal(command: &str, path: &str, size: usize, e: &ReadError, result: J
 
 type Parts = (Header, Manifest, Vec<BlockEntry>);
 
-/// The header, manifest and directory, parsed without negotiating, so a file that needs a capability
-/// this build lacks can still be inspected.
 fn parts(bytes: &[u8]) -> Result<Parts, (String, String)> {
     let len = bytes.len() as u64;
     let bad = |rule: &str, e: &dyn std::fmt::Display| (rule.to_string(), e.to_string());
@@ -171,16 +167,12 @@ fn declared(registry: &Registry, d: &Declared) -> Json {
     ])
 }
 
-/// What `inspect` and `validate` say about the calibration (ADR 0019, `docs/CALIBRATION.md`): the JSON and the
-/// human lines. `residual` runs the CAL-11 check, which only `validate` does. A refused calibration is reported with
-/// its rule and never fails the file.
 fn calibration_report(bytes: &[u8], residual: bool) -> (Json, String) {
     let refused = |e: &ReadError| {
         let json =
             Json::object([("status", s("refused")), ("rule", s(e.rule())), ("message", s(e.to_string()))]);
         (json, format!("calibration refused ({}): {e}\n", e.rule()))
     };
-    // a file the reader does not open is not a refused calibration: the calibration was never read
     let reader = match open(bytes) {
         Ok(r) => r,
         Err(e) => {
@@ -354,7 +346,6 @@ pub fn inspect(bytes: &[u8], path: &str) -> Outcome {
         manifest.metadata.producer_id,
         manifest.metadata.producer_version
     );
-    // the manifest says what a unit is, the calibration what it stands for: both lines, neither replaces the other
     human.push_str(&format!("unit: {} m per source unit (manifest)\n", manifest.unit.metres_per_unit()));
     human.push_str(&calibration_lines);
     envelope("inspect", path, size, exit::CONFORMS, None, result, human)
@@ -390,12 +381,9 @@ pub fn validate(bytes: &[u8], path: &str) -> Outcome {
     };
     let l = Limits::DEFAULT;
     let written = |b: bool| s(if b { "verified" } else { "not_written" });
-    // a raster that is refused is a raster skipped, with its rule: the geometry and the other rasters are not
-    // affected, so the file still conforms
     let rasters: Vec<(u32, Option<ReadError>)> =
         reader.rasters().into_iter().map(|id| (id, reader.validate_raster(id).err())).collect();
     let skipped_rasters = rasters.iter().filter(|(_, e)| e.is_some()).count();
-    // a refused calibration, CAL-11 included, is reported with its rule and leaves the file conforming
     let (calibration, calibration_lines) = calibration_report(bytes, true);
     let result = Json::object([
         ("format_valid", Json::Bool(true)),
@@ -589,7 +577,6 @@ fn disagreements(items: &[Disagreement]) -> Json {
     }))
 }
 
-/// One class of the verdict: `pass`, the failing word, or `not_assessed`, never a merged boolean.
 fn class(failing: &str, checked: usize, found: &[Disagreement]) -> Json {
     let status = if !found.is_empty() {
         failing
@@ -823,6 +810,59 @@ pub fn bench_open(bytes: &[u8], path: &str, iterations: u32) -> Outcome {
     envelope("bench-open", path, size, exit::CONFORMS, None, result, human)
 }
 
+/// `migrate` (issue 349): the file rewritten into payload layout `layout` through the reader and the writer. There is one
+/// layout today, so `old` is the canonical rewrite (every block as stored, the checksum table and the digest sealed
+/// again after the input was checked) and `new` is refused as MIGRATE-01 until the layout of #344 exists. The report
+/// carries both artifact digests, since a change of layout is a new artifact whose digest moves.
+pub fn migrate(bytes: &[u8], path: &str, layout: &str) -> (Outcome, Option<Vec<u8>>) {
+    use pvec_container::writer::{RecalibrateError, rewrite};
+    let size = bytes.len();
+    if layout != "old" {
+        let message =
+            "the new payload layout does not exist yet (issue 344), so there is nothing to migrate to"
+                .to_string();
+        return (
+            refused("migrate", path, size, exit::REFUSED, "MIGRATE-01".into(), message, Json::object([])),
+            None,
+        );
+    }
+    let digest = |b: &[u8]| {
+        open(b)
+            .ok()
+            .and_then(|r| r.manifest().artifact_digest)
+            .map(|d| d.iter().map(|b| format!("{b:02x}")).collect::<String>())
+    };
+    let new = match rewrite(bytes, None) {
+        Ok(n) => n,
+        Err(RecalibrateError::Read(e)) => {
+            return (read_refusal("migrate", path, size, &e, Json::object([])), None);
+        }
+        Err(e) => {
+            return (
+                refused("migrate", path, size, exit::REFUSED, e.rule(), e.to_string(), Json::object([])),
+                None,
+            );
+        }
+    };
+    let (digest_in, digest_out) = (digest(bytes), digest(&new));
+    let changed = digest_in != digest_out;
+    let result = Json::object([
+        ("layout", s(layout)),
+        ("bytes", u(new.len() as u64)),
+        ("digest_in", digest_in.clone().map_or(Json::Null, s)),
+        ("digest_out", digest_out.clone().map_or(Json::Null, s)),
+        ("digest_changed", Json::Bool(changed)),
+    ]);
+    let human = format!(
+        "{path}: migrated to the {layout} layout, {} bytes\ndigest in:  {}\ndigest out: {} ({})\n",
+        new.len(),
+        digest_in.as_deref().unwrap_or("none"),
+        digest_out.as_deref().unwrap_or("none"),
+        if changed { "changed" } else { "unchanged" },
+    );
+    (envelope("migrate", path, size, exit::CONFORMS, None, result, human), Some(new))
+}
+
 /// `calibrate`: the file with its calibration set, replaced or removed (ADR 0019), through `recalibrate`, which
 /// copies every other block as it is stored. `block` is an encoded kind 11 payload that replaces the whole
 /// calibration; `scale` replaces the scale record and keeps the file's georeference and external id. The new bytes
@@ -848,7 +888,6 @@ pub fn calibrate(
             Err(e) => return refusal(e.rule().to_string(), e.to_string()),
         }
     } else {
-        // the georeference and external id the file carries are kept; one that is refused is not dropped quietly
         let kept = match open(bytes).map(|r| r.calibration()) {
             Ok(Ok(kept)) => kept,
             Ok(Err(e)) => {

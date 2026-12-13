@@ -5,6 +5,8 @@
 
 pub mod commands;
 pub mod decode;
+/// `pvec identity rebuild`.
+pub mod identity_rebuild;
 pub mod json;
 
 use json::Json;
@@ -51,6 +53,8 @@ const USAGE: &str = "usage: pvec <subcommand> [--format json|human] <args>
   compare-step <file.pvec> <file.step> --evaluator-report <report.txt> [--requests]
   tessellate <file.pvec> --error-px <n> [--units-per-pixel <n>]
   bench-open <file.pvec> [--iterations <n>]
+  migrate <in.pvec> <out.pvec> --layout old|new
+  identity rebuild <file.pvec> <keys.txt> <id-map.bin>
   calibrate <file.pvec> (--remove | --block <calibration.bin> | --scale <m> [--provenance manual|declared_unit|georeference]
             | --plan-scale <n>:<d> --paper-unit <m> | --measured <x0,y0,x1,y1> --distance <m>) [--note <text>]
 exit codes: 0 conforms, 1 non-conformance found, 2 refused or invalid, 3 unsupported required capability, 64 usage, 65 io, 70 internal";
@@ -75,7 +79,6 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
     let mut positional: Vec<&str> = Vec::new();
     let (mut report, mut error_px, mut units_per_px, mut iterations, mut want_requests) =
         (None, None, 1.0f64, 10u32, false);
-    // the flags of `calibrate`, read once the subcommand is known
     let mut calibrate: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
     let mut it = rest.iter();
     while let Some(a) = it.next() {
@@ -119,7 +122,7 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                 calibrate.insert("--remove", String::new());
                 Ok(())
             }
-            flag @ ("--block" | "--scale" | "--provenance" | "--plan-scale" | "--paper-unit"
+            flag @ ("--layout" | "--block" | "--scale" | "--provenance" | "--plan-scale" | "--paper-unit"
             | "--measured" | "--distance" | "--note") => value(flag).map(|v| {
                 calibrate.insert(flag, v.to_string());
             }),
@@ -133,8 +136,11 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
             return usage(&e);
         }
     }
+    if command == "identity" {
+        return identity_rebuild::dispatch(&positional, json);
+    }
     let wanted = match command.as_str() {
-        "compare-step" => 2,
+        "compare-step" | "migrate" => 2,
         "inspect" | "validate" | "dump-manifest" | "capabilities" | "tessellate" | "bench-open"
         | "calibrate" => 1,
         other => return usage(&format!("unknown subcommand {other}")),
@@ -156,8 +162,6 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
         "capabilities" => commands::capabilities(&bytes, path),
         "bench-open" => commands::bench_open(&bytes, path, iterations),
         "calibrate" => {
-            // the scale the flags state, checked as a command line and not yet as a calibration: the CAL rules are
-            // the writer's, and a calibration they refuse is a refused file (exit 2), not a usage error
             let number = |name: &str| -> Result<Option<f64>, String> {
                 calibrate.get(name).map_or(Ok(None), |v| match v.parse::<f64>() {
                     Ok(x) if x.is_finite() && x > 0.0 => Ok(Some(x)),
@@ -179,7 +183,6 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                         ratio.split_once(':').and_then(|(n, d)| Some((n.parse().ok()?, d.parse().ok()?)));
                     let (numerator, denominator): (u32, u32) =
                         parsed.ok_or(format!("--plan-scale is <n>:<d>, not {ratio}"))?;
-                    // a zero in the ratio leaves the factor at the paper unit, so CAL-10 is what refuses it
                     let metres = if numerator == 0 || denominator == 0 {
                         paper
                     } else {
@@ -200,7 +203,6 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                         return Err(format!("--measured is <x0,y0,x1,y1>, not {points}"));
                     };
                     let length = ((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)).sqrt();
-                    // coincident points leave the factor at the distance, so CAL-06 is what refuses them
                     let metres = if length > 0.0 { distance / length } else { distance };
                     let provenance =
                         Provenance::Measured { p0: [x0, y0], p1: [x1, y1], distance_metres: distance };
@@ -241,8 +243,6 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
             }
             let (outcome, written) = commands::calibrate(&bytes, path, remove, block.as_deref(), scale);
             if let Some(new) = written {
-                // the new file goes next to the old one, made new so no other writer's temporary file is truncated,
-                // synced, given the old file's permissions and renamed over it, so a reader sees one or the other
                 use std::io::Write as _;
                 let nanos = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -261,6 +261,33 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                 if let Err(e) = done {
                     let _ = std::fs::remove_file(&temp);
                     return io(format!("pvec: cannot write {path}: {e}\n"));
+                }
+            }
+            outcome
+        }
+        "migrate" => {
+            let layout = match calibrate.get("--layout").map(String::as_str) {
+                Some(l @ ("old" | "new")) => l,
+                Some(other) => return usage(&format!("--layout is old or new, not {other}")),
+                None => return usage("migrate needs --layout old|new"),
+            };
+            let out = positional[1];
+            if out == path {
+                return usage("migrate writes a new file: the output is not the input");
+            }
+            let (outcome, written) = commands::migrate(&bytes, path, layout);
+            if let Some(new) = written {
+                use std::io::Write as _;
+                let temp = format!("{out}.migrate-{}.tmp", std::process::id());
+                let done = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&temp)
+                    .and_then(|mut f| f.write_all(&new).and_then(|()| f.sync_all()))
+                    .and_then(|()| std::fs::rename(&temp, out));
+                if let Err(e) = done {
+                    let _ = std::fs::remove_file(&temp);
+                    return io(format!("pvec: cannot write {out}: {e}\n"));
                 }
             }
             outcome

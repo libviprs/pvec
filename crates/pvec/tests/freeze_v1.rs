@@ -1,6 +1,3 @@
-//! Issue P8.7 (pvec#66): the v1 freeze record. `docs/FREEZE-v1.md` says what is frozen and what is not yet, and
-//! these tests turn red when a frozen constant or the registry snapshot moves, or when a row claims a freeze
-//! its gate does not support.
 #![allow(missing_docs)]
 
 use pvec_capabilities::{FORMAT_VERSION, Version};
@@ -20,7 +17,6 @@ fn freeze() -> String {
     read("docs/FREEZE-v1.md")
 }
 
-/// The rows of the artefact table: artefact, ADR, gate, result file, status.
 fn rows() -> Vec<[String; 5]> {
     freeze()
         .lines()
@@ -46,6 +42,7 @@ fn the_table_has_one_row_per_frozen_artefact_and_each_names_an_adr_and_a_result(
         "security and resource limits",
         "fixture corpus revision",
         "C/FFI answer",
+        "stable identity",
     ];
     let rows = rows();
     for want in artefacts {
@@ -72,7 +69,6 @@ fn a_row_is_frozen_only_when_its_result_file_exists_and_records_no_failure() {
         if row[4] == "FROZEN" {
             assert!(!files.is_empty(), "{}: frozen with no checkable result file", row[0]);
             for f in files {
-                // a benchmark report records its verdicts as text; a test file is a gate by passing
                 assert!(repo().join(f).exists(), "{}: {f} does not exist", row[0]);
                 if f.starts_with("docs/bench/") {
                     assert!(!read(f).contains(": FAIL"), "{}: frozen, but {f} records a failed gate", row[0]);
@@ -155,4 +151,12 @@ fn the_extension_rules_row_carries_the_dated_line_that_a_capability_may_own_bloc
     let row = freeze().lines().find(|l| l.starts_with("| extension rules")).expect("the row").to_string();
     assert!(row.contains("a capability may own block kinds"), "{row}");
     assert!(row.contains("ADR 0018") && row.contains("2026-"), "{row}");
+}
+
+#[test]
+fn issue_408_the_stable_identity_row_is_there_and_stays_not_frozen() {
+    let row = rows().into_iter().find(|r| r[0] == "stable identity").expect("a stable identity row");
+    assert_eq!(row[4], "NOT FROZEN", "{row:?}");
+    assert!(row[2].contains("not run"), "the row says its gate has not run: {row:?}");
+    assert!(row[3].contains("capability 29") && row[3].contains("capability 30"), "{row:?}");
 }

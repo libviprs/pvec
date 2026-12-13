@@ -54,6 +54,9 @@ pub use pvec_components::{
     ScaleClaim,
 };
 pub use pvec_container::blocks::raster::TileIn;
+pub use pvec_container::identity::Previous;
+use pvec_container::identity::{IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry};
+use pvec_container::integrity::sha256;
 pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
 pub use pvec_container::negotiate::{Effect, ReaderCapabilities};
 pub use pvec_container::reader::ReaderConfig;
@@ -64,7 +67,6 @@ pub use pvec_stream::{
     ViewportQuery, footprint, reported_extent,
 };
 
-/// One push, kept so that `finish` can lay the file out again with cells.
 #[derive(Debug)]
 pub(crate) enum Op {
     Curve(EntityId, Curve),
@@ -75,7 +77,6 @@ pub(crate) enum Op {
     SourceRevision(SourceRevision),
 }
 
-/// What an indexed writer remembers.
 #[derive(Debug)]
 pub(crate) struct Indexing {
     config: WriterConfig,
@@ -93,9 +94,6 @@ fn read_error(rule: &'static str) -> PvecError {
 }
 
 impl Indexing {
-    /// The Tier 0 plan of every curve pushed, which refuses a bound that is not finite and above zero, a curve whose
-    /// preview cannot meet it, and ids that are repeated or leave a gap. Two callers: the layout of a drawing with
-    /// leaves, and the early return of one with none, which needs the same refusals and no blocks.
     fn tier0_plan(&self, max_error: f64) -> Result<Tier0Plan, PvecError> {
         let count = self
             .log
@@ -111,8 +109,6 @@ impl Indexing {
         for op in &self.log {
             match op {
                 Op::Curve(id, curve) => plan.add_curve(*id, curve),
-                // A composite is in no leaf, so no leaf block ever carries its entry: the plan only
-                // needs one for every id to be complete, and `tier0_blocks` cuts the leaves' ids.
                 Op::Composite { id, .. } => plan.add_exact(*id),
                 Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => Ok(()),
             }
@@ -121,14 +117,13 @@ impl Indexing {
         plan.finish().map_err(|e| write_error(e.rule()))
     }
 
-    /// Builds the directory over the boxes `first` derived, then writes the same pushes again with each hot
-    /// entity in its leaf, the directory, and the Tier 0 block of every leaf when a bound was asked for.
-    /// A file with no hot entity has nothing to index and is written as it is.
-    pub(crate) fn lay_out(self, first: ContainerWriter) -> Result<Vec<u8>, PvecError> {
+    pub(crate) fn lay_out(
+        self,
+        first: ContainerWriter,
+        identity: Option<IdentityTable>,
+    ) -> Result<Vec<u8>, PvecError> {
         let boxes = first.hot_boxes();
         if boxes.is_empty() {
-            // nothing to place and no Tier 0 block to write, but the bound and the ids are held to the same rules
-            // as in a drawing that has leaves (#369)
             if let Some(max_error) = self.tier0_max_error {
                 self.tier0_plan(max_error)?;
             }
@@ -152,6 +147,9 @@ impl Indexing {
             entities.iter().zip(&built.cells).map(|(e, c)| (e.id.index(), c.get())).collect();
         let to_bounds = |a: Aabb| Bounds { min: a.min(), max: a.max() };
         let mut w = ContainerWriter::new(self.config);
+        if let Some(t) = identity {
+            w.identity(t).map_err(refused)?;
+        }
         for op in self.log {
             match op {
                 Op::Curve(id, curve) => {
@@ -249,8 +247,6 @@ impl PvecWriter {
             None => None,
         };
         lone.finish().map(drop).map_err(refused)?;
-        // A writer that classifies as it takes a push keeps the answer for the push that follows (#376), so the
-        // curve is classified once. The outcome bytes carry no id, so the id the push gives does not matter.
         if let (Some(outcome), Some(spill)) = (outcome, &self.spill)
             && let Ok(mut held) = spill.accepted.lock()
         {
@@ -467,14 +463,10 @@ impl PvecReader {
     }
 }
 
-// ------------------------------------------------------------------------------------ bounded memory
-
 fn io_error(stage: &'static str, e: std::io::Error) -> PvecError {
     PvecError::Io { stage, error: e.into() }
 }
 
-/// A failure of the store or the sink: the `std::io::Error` the file system raised, or, for a file that does not hold
-/// what the writer put there, one of kind `InvalidData`.
 fn spill_error(stage: &'static str, e: SpillError) -> PvecError {
     let source = e.into_source();
     io_error(
@@ -495,7 +487,6 @@ fn finish_error(e: FinishError) -> PvecError {
     }
 }
 
-/// An `io::Write` as the sink the container writes the artifact to.
 struct IoSink<'a, W: std::io::Write>(&'a mut W);
 
 impl<W: std::io::Write> ByteSink for IoSink<'_, W> {
@@ -512,23 +503,17 @@ fn directory_error(e: DirectoryError) -> PvecError {
     write_error(e.rule())
 }
 
-/// What a writer that keeps its pushes in files holds besides the files.
 #[derive(Debug)]
 pub(crate) struct Spill {
     writer: SpillWriter,
-    /// The bound the previews of Tier 0 are held to, when the writer is indexed and was asked for Tier 0.
     tier0: Option<Tier0Params>,
-    /// The first error that classifying a pushed curve for Tier 0 gave, which `finish_to` reports where the
-    /// in-memory writer reports it.
     classify: Option<Tier0Error>,
-    /// The curve `accepts` last passed with the outcome it classified (as `Tier0Outcome::to_bytes`), for the next push.
     accepted: std::sync::Mutex<Option<(Curve, Vec<u8>)>>,
 }
 
 impl Spill {
     pub(crate) fn push(&mut self, id: EntityId, curve: &Curve) -> Result<(), PvecError> {
         let Spill { writer, tier0, classify, accepted } = self;
-        // the answer `accepts` kept serves the one push of that curve and no other
         let held = accepted.get_mut().ok().and_then(|h| h.take()).filter(|(c, _)| c == curve);
         let mut held = held.map(|(_, bytes)| bytes);
         let mut tag = || match tier0 {
@@ -628,8 +613,6 @@ impl PvecWriter {
 }
 
 impl Indexing {
-    /// [`Indexing::lay_out`] over a writer whose pushes are in files: the same directory, the same cells, the
-    /// same Tier 0 blocks, built from an external sort of the hot entities by the key the directory orders by.
     fn lay_out_spilled(
         self,
         mut w: SpillWriter,
@@ -638,7 +621,6 @@ impl Indexing {
         out: &mut dyn ByteSink,
     ) -> Result<u64, PvecError> {
         if w.hot_count() == 0 {
-            // no leaf and no Tier 0 block, but the bound and the ids are held to the rules a drawing with leaves has
             if let Some(params) = tier0 {
                 let summary = w.id_summary().map_err(finish_error)?;
                 tier0_refusals(params, classify, summary.max.map_or(0, |m| m + 1), &summary)?;
@@ -651,7 +633,6 @@ impl Indexing {
             return Err(build("a leaf holds no entity"));
         }
         let (store, budget) = (w.store(), w.budget());
-        // the first pass: the box of the drawing, and whether a hot id is used twice
         let mut world: Option<Aabb> = None;
         let mut ids = ExternalSorter::new(&store, budget / 4);
         let mut hot = 0usize;
@@ -675,13 +656,11 @@ impl Indexing {
             previous = Some(id);
         }
         let Some(world) = world else { return w.finish_to(out).map_err(finish_error) };
-        // Tier 0 covers every id, so the ids must be dense; its refusals come before anything is built
         let summary = w.id_summary().map_err(finish_error)?;
         let count = summary.max.map_or(0, |m| m + 1);
         if let Some(params) = tier0 {
             tier0_refusals(params, classify, count, &summary)?;
         }
-        // the second pass: the hot entities in the order the directory cuts them into cells
         let mut sorter = ExternalSorter::new(&store, budget);
         for rec in w.hot_records().map_err(spill)? {
             let rec = rec.map_err(spill)?;
@@ -720,8 +699,6 @@ impl Indexing {
     }
 }
 
-/// What a Tier 0 bound refuses before anything is built, in the order the in-memory writer reports it: the bound itself,
-/// the first curve that classified badly, then an id used twice and the first gap in the ids.
 fn tier0_refusals(
     params: Tier0Params,
     classify: Option<Tier0Error>,
@@ -742,7 +719,6 @@ fn tier0_refusals(
     Ok(())
 }
 
-/// Puts the entities of one cell in their blocks and, when Tier 0 was asked for, writes the cell's Tier 0 block.
 fn place_cell(
     w: &mut SpillWriter,
     cell: u32,
@@ -879,7 +855,6 @@ pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration
     });
     match written.and_then(|()| std::fs::rename(&temp, &path)) {
         Ok(()) => {
-            // the rename is durable once the directory is; a platform that cannot open a directory skips this
             if let Some(dir) = path.parent().and_then(|d| std::fs::File::open(d).ok()) {
                 let _ = dir.sync_all();
             }
@@ -889,5 +864,102 @@ pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration
             let _ = std::fs::remove_file(&temp);
             Err(io(e))
         }
+    }
+}
+
+#[derive(Debug)]
+struct Lineage {
+    scheme: u16,
+    seed: Vec<u8>,
+    previous: Option<(IdentityHeader, [u8; 32], Vec<u8>)>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Keys {
+    lineage: Option<Lineage>,
+    rows: Vec<(u32, Vec<u8>, u64)>,
+    pub(crate) pushed: u32,
+}
+
+impl Keys {
+    fn table(&self) -> Result<Option<(IdentityTable, Vec<u8>)>, PvecError> {
+        let Some(lineage) = &self.lineage else {
+            return if self.rows.is_empty() { Ok(None) } else { Err(write_error("IDENT-08")) };
+        };
+        let mut rows: Vec<&(u32, Vec<u8>, u64)> = self.rows.iter().collect();
+        rows.sort_by_key(|r| r.0);
+        if rows.len() != self.pushed as usize || rows.iter().enumerate().any(|(i, r)| r.0 as usize != i) {
+            return Err(write_error("IDENT-08"));
+        }
+        let keyed: Vec<Keyed<'_>> = rows.iter().map(|r| Keyed { key: &r.1, digest: r.2 }).collect();
+        let previous = lineage.previous.as_ref().map(|(header, artifact_digest, map)| Previous {
+            header,
+            artifact_digest: *artifact_digest,
+            map,
+        });
+        carry(lineage.scheme, &lineage.seed, previous, &keyed).map(Some).map_err(|e| write_error(e.rule()))
+    }
+}
+
+impl PvecWriter {
+    /// Names the lineage this file belongs to: `scheme` is the producer's key scheme, `seed` starts a new lineage, and
+    /// `previous` is the revision this one is compiled from (its header, its artifact digest and its id map). Every
+    /// entity then comes in through [`PvecWriter::push_keyed`], and [`PvecWriter::finish_with_id_map`] seals the file
+    /// and hands back the map the next revision needs. A previous map that is not the parent's is refused at the seal as
+    /// `IDENT-07`. A writer that keeps its pushes in files (`with_spill`) carries no identity yet and refuses it as
+    /// `IDENT-08`.
+    pub fn identity(
+        &mut self,
+        scheme: u16,
+        seed: &[u8],
+        previous: Option<Previous<'_>>,
+    ) -> Result<(), PvecError> {
+        self.keys.lineage = Some(Lineage {
+            scheme,
+            seed: seed.to_vec(),
+            previous: previous.map(|p| (p.header.clone(), p.artifact_digest, p.map.to_vec())),
+        });
+        Ok(())
+    }
+
+    /// Adds an entity under a key that names it across revisions (1 to 1,024 bytes, never repeated in one file, else
+    /// `IDENT-06`). The content digest that tells an edit from no change is taken from the curve's canonical encoding.
+    /// With an identity, every entity of the file must come in this way and the ids must run from 0 to n-1, or the
+    /// seal refuses with `IDENT-08`.
+    pub fn push_keyed(&mut self, id: EntityId, key: &[u8], curve: &Curve) -> Result<(), PvecError> {
+        if key.is_empty() || key.len() > MAX_KEY_BYTES {
+            return Err(write_error(IdentityError::Key.rule()));
+        }
+        let zero = EntityId::new(0).expect("zero is an entity id");
+        let encoded = pvec_codec::encode(&[(zero, curve.clone())])
+            .map_err(|e| PvecError::Write { rule: e.to_string() })?;
+        let digest = u64::from_le_bytes(sha256(&encoded.bytes)[..8].try_into().expect("eight bytes"));
+        self.push(id, curve)?;
+        self.keys.rows.push((id.index(), key.to_vec(), digest));
+        Ok(())
+    }
+
+    /// Seals the file and returns its bytes with the id map of this revision, which the next revision's
+    /// [`Previous`] carries. The map is empty when the file has no identity.
+    pub fn finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError> {
+        let (table, map) = match self.keys.table()? {
+            Some((table, map)) if self.spill.is_none() => (Some(table), map),
+            Some(_) => return Err(write_error("IDENT-08")),
+            None => (None, Vec::new()),
+        };
+        let kept = if self.index.is_some() { table.clone() } else { None };
+        if let Some(t) = table {
+            self.inner.identity(t).map_err(refused)?;
+        }
+        if self.spill.is_some() {
+            let mut out = Vec::new();
+            self.finish_to(&mut out)?;
+            return Ok((out, map));
+        }
+        let bytes = match self.index {
+            Some(index) => index.lay_out(self.inner, kept)?,
+            None => self.inner.finish().map_err(refused)?,
+        };
+        Ok((bytes, map))
     }
 }

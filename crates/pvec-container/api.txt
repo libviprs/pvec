@@ -521,6 +521,8 @@ header.rs: Header::encode(&self) -> [u8; Header::LEN]
 identity.rs: pub const IDENTITY_CAPABILITY: CapabilityId
 identity.rs: pub const IDENTITY_HEADER_KIND: u16
 identity.rs: pub const IDENTITY_IDS_KIND: u16
+identity.rs: pub const IDENTITY_LOOKUP_KIND: u16
+identity.rs: pub const IDENTITY_INDEX_KIND: u16
 identity.rs: pub const MAX_IDENTITY_HEADER_BYTES: u32
 identity.rs: pub const IDS_PER_PAGE: u32
 identity.rs: pub const MAX_KEY_BYTES: usize
@@ -535,6 +537,7 @@ identity.rs: IdentityError::WrongMap
 identity.rs: IdentityError::Malformed
 identity.rs: IdentityError::Directory
 identity.rs: IdentityError::Overflow
+identity.rs: IdentityError::Successor
 identity.rs: IdentityError::rule(&self) -> &'static str
 identity.rs: impl fmt::Display for IdentityError
 identity.rs: impl std::error::Error for IdentityError {}
@@ -545,6 +548,8 @@ identity.rs: IdentityHeader.parent: [u8; 32]
 identity.rs: IdentityHeader.next_id: u64
 identity.rs: IdentityHeader.scheme: u16
 identity.rs: IdentityHeader.id_map: [u8; 32]
+identity.rs: IdentityHeader.page_encoding: u16
+identity.rs: IdentityHeader.flags: u32
 identity.rs: pub fn encode_header(h: &IdentityHeader) -> Vec<u8>
 identity.rs: pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError>
 identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum Resolution
@@ -561,6 +566,7 @@ identity.rs: IdentityTable::len(&self) -> usize
 identity.rs: IdentityTable::is_empty(&self) -> bool
 identity.rs: IdentityTable::stable_id(&self, entity: EntityId) -> Option<StableId>
 identity.rs: IdentityTable::changed_at(&self, entity: EntityId) -> Option<u32>
+identity.rs: IdentityTable::with_successors(mut self, records: Vec<(StableId, StableId)>) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Resolution
 identity.rs: #[derive(Clone, Copy, Debug)] pub struct Keyed<'a>
 identity.rs: Keyed.key: &'a [u8]
@@ -584,6 +590,7 @@ identity.rs: #[derive(Clone, Copy, Debug)] pub struct Previous<'a>
 identity.rs: Previous.header: &'a IdentityHeader
 identity.rs: Previous.artifact_digest: [u8; 32]
 identity.rs: Previous.map: &'a [u8]
+identity.rs: pub fn prove_successors(previous: &[u8], current: &[u8], links: &[(&[u8], &[u8])]) -> Result<Vec<(StableId, StableId)>, IdentityError>
 identity.rs: pub fn carry(scheme: u16, seed: &[u8], previous: Option<Previous<'_>>, entities: &[Keyed<'_>]) -> Result<(IdentityTable, Vec<u8>), IdentityError>
 integrity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Integrity
 integrity.rs: Integrity::None
@@ -784,7 +791,7 @@ negotiate.rs: Refusal::UndeclaredBlockCapability { block: BlockId, capability: u
 negotiate.rs: Refusal::OwnedKindMismatch { block: BlockId, kind: u16, capability: u16 }
 negotiate.rs: Refusal::rule(&self) -> &'static str
 negotiate.rs: pub const NEGOTIATE_RULES: &[(&str, &str)]
-negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 6]
+negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 8]
 negotiate.rs: impl fmt::Display for Refusal
 negotiate.rs: impl std::error::Error for Refusal {}
 negotiate.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SkipReason
@@ -919,6 +926,7 @@ reader.rs: ContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>, ReadError>
 reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
 reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
+reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
 reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
 reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
@@ -1261,3 +1269,4 @@ writer.rs: RecalibrateError::rule(&self) -> String
 writer.rs: impl fmt::Display for RecalibrateError
 writer.rs: impl std::error::Error for RecalibrateError {}
 writer.rs: pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, RecalibrateError>
+writer.rs: pub fn rewrite(bytes: &[u8], calibration: Option<Option<&Calibration>>) -> Result<Vec<u8>, RecalibrateError>

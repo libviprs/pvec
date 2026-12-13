@@ -5,6 +5,8 @@ description = "Independent component streams: layer, line style, text, hatch, pr
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+license-file = "LICENSE"
+readme = "README.md"
 repository.workspace = true
 publish = true
 
