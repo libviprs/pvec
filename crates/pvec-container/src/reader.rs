@@ -21,8 +21,8 @@ use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
 use crate::spill_writer::ByteSink;
 use crate::subblocks::{
-    LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES,
-    declared_count, decode_part, parse_table, table_len,
+    LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES, declared_count, decode_part,
+    parse_table, table_len,
 };
 use crate::{ContainerError, Header, Manifest};
 use pvec_capabilities::{Reader, Registry};

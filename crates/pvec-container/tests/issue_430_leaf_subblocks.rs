@@ -214,6 +214,7 @@ fn an_embedded_id_map_and_leaf_sub_blocks_share_one_artifact_and_both_read_back(
     let mut kept = Vec::new();
     assert_eq!(reader.identity_map_to(&mut kept).unwrap(), Some(map.len() as u64));
     assert_eq!(kept, map);
-    let held: u32 = reader.leaf_subblock_blocks().iter().map(|id| reader.entries()[id.0 as usize].count).sum();
+    let held: u32 =
+        reader.leaf_subblock_blocks().iter().map(|id| reader.entries()[id.0 as usize].count).sum();
     assert_eq!(held, 300);
 }

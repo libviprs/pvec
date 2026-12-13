@@ -822,7 +822,7 @@ negotiate.rs: Refusal::UndeclaredBlockCapability { block: BlockId, capability: u
 negotiate.rs: Refusal::OwnedKindMismatch { block: BlockId, kind: u16, capability: u16 }
 negotiate.rs: Refusal::rule(&self) -> &'static str
 negotiate.rs: pub const NEGOTIATE_RULES: &[(&str, &str)]
-negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 9]
+negotiate.rs: pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 10]
 negotiate.rs: impl fmt::Display for Refusal
 negotiate.rs: impl std::error::Error for Refusal {}
 negotiate.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SkipReason
@@ -1208,7 +1208,6 @@ spill_writer.rs: SpillWriter::hot_records(&mut self) -> SpillResult<impl Iterato
 spill_writer.rs: SpillWriter::emit_hot_cell(&mut self, cell: u32, records: Vec<HotRecord>) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::id_summary(&mut self) -> Result<IdSummary, FinishError>
 spill_writer.rs: SpillWriter::finish_to(mut self, sink: &mut dyn ByteSink) -> Result<u64, FinishError>
-subblocks.rs: pub const LEAF_SUBBLOCKS_CAPABILITY: CapabilityId
 subblocks.rs: pub const LEAF_SUBBLOCKS_KIND: u16
 subblocks.rs: pub const TABLE_HEADER_LEN: usize
 subblocks.rs: pub const TABLE_ENTRY_LEN: usize
