@@ -228,3 +228,38 @@ outcome = open_degraded
 skipped = 14,15,16,18,20,28
 reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
 geometry = same
+
+# Issue 349 (E4.2, EPIC E). r010 is the tagged 0.1.0 reader: the capability set checked in as
+# tests/compat/reader-0.1.0.caps (1 to 28, format 1.4.0). A 0.1.0 reader skips capability 29 (the source revision) by
+# name and refuses an unknown required capability by name.
+case reader-0-1-0-source-revision-file-open-degraded
+reader = r010
+base = mixed
+caps = 29:optional:1.0
+garbage = 12:29:64
+outcome = open_degraded
+skipped = 29
+reasons = not_implemented
+blocks = 12:unknown_block_kind
+geometry = same
+
+case reader-0-1-0-unknown-required-capability-refused-by-name
+reader = r010
+base = mixed
+caps = 30:required:1.0
+outcome = refuse
+rule = NEGOTIATE-01
+named = 30
+
+case reader-0-1-0-file-without-source-revision-open
+reader = r010
+base = mixed
+outcome = open
+geometry = same
+
+case current-reader-source-revision-file-open
+reader = v1
+base = mixed
+caps = 29:optional:1.0
+outcome = open
+geometry = same
