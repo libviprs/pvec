@@ -1,10 +1,6 @@
 //! Issue #348 (E4.1, EPIC E): the read side of stable ids is stable. The types and the four reader methods resolve from
-//! the facade root with the default features, every enum and struct is `#[non_exhaustive]`, and the writer side
-//! (`push_keyed`, `PvecWriter::identity`, the id map reader) stays under `unstable`.
-
-//! Deferred to the identity step of #348: the facade does not carry identity yet, so this file is switched off with
-//! `cfg(any())` and that step switches it on.
-#![cfg(any())]
+//! the facade root with the default features, every enum and struct is `#[non_exhaustive]`, and the id map reader
+//! stays out of the root. The writer side (`push_keyed`, `PvecWriter::identity`) is the facade step of #347.
 
 use pvec::{
     Bounds2, Curve, EntityId, IdentityHeader, Manifest, Point2, PvecReader, PvecWriter, Resolution, StableId,
@@ -50,7 +46,12 @@ fn issue_348_resolution_is_non_exhaustive() {
 #[test]
 fn issue_348_the_writer_side_is_not_at_the_root() {
     let root = include_str!("../src/lib.rs");
-    assert!(!root.contains("IdMapReader"), "the id map reader belongs to unstable");
-    let unstable = include_str!("../src/unstable.rs");
-    assert!(unstable.contains("pub fn push_keyed"));
+    assert!(!root.contains("IdMapReader"), "the id map reader is not at the root");
+    assert!(!root.contains("push_keyed"), "the writer side is not at the root");
+}
+
+#[test]
+fn issue_348_stable_ids_of_an_artifact_without_identity_are_empty() {
+    let r = PvecReader::open(artifact()).unwrap();
+    assert_eq!(r.stable_ids().unwrap(), Vec::<(EntityId, StableId)>::new());
 }
