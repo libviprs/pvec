@@ -1,5 +1,4 @@
 //! Issue #350 (E4.3): the targets this EPIC adds to the fuzz set build, are wired to libFuzzer, and their seeds pass.
-//! Red until each target exists. The identity targets wait for #347 and are listed in docs/FUZZING.md as owed.
 #![allow(unsafe_code)]
 
 mod support;
@@ -40,7 +39,6 @@ fn the_budget_walk_seeds_survive_and_reach_every_outcome() {
     }
 }
 
-// the script is [local budget][host cap][host refuses every nth call], then pairs of [op][size or index]
 #[test]
 fn a_refusal_by_the_host_leaves_both_books_where_they_were() {
     assert_eq!(fuzz_budget_walk(&[3, 255, 1, 0, 10, 0, 20]), "host");
