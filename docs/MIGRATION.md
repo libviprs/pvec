@@ -32,6 +32,7 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 
 ## Non-exhaustive configuration and record types (issue 407)
 
+* `Accountant`, `Reservation`, `AdvancedSet`, `DecodedBlock`, `ContainerReader`, `AsyncContainerReader`, `ContainerWriter` and `pvec::PvecWriter` no longer implement `UnwindSafe` and `RefUnwindSafe` (the host budget is an `Arc<dyn HostBudget>`). `cargo semver-checks` reports it as `auto_trait_impl_removed`. Code that moves one of them into `catch_unwind` wraps it in `AssertUnwindSafe`.
 * `pvec_container::reader::ReaderConfig` is `#[non_exhaustive]`. A struct literal, including `ReaderConfig { cache_bytes: 0, ..ReaderConfig::default() }`, stops compiling in another crate: write `let mut config = ReaderConfig::default(); config.cache_bytes = 0;`.
 * `pvec_components::SourceRevision` (also `pvec::SourceRevision`) is `#[non_exhaustive]`. Build one with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`, and change a field of an existing record by cloning it and assigning. A field added later is no longer a break. The identity items that rely on capability 30 stay provisional, as the section on promotions below says.
 
