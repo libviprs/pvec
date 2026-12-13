@@ -13,8 +13,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 /// Where a seed came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
+    /// A case of the hostile corpus (P2.7).
     Hostile,
+    /// A `KNOWN_TRUTH_EXACT` fixture of the vendored bundle, written by the container writer.
     KnownTruth,
+    /// Container writer output of the synthetic shapes, and mutated manifests of it.
     Writer,
 }
 

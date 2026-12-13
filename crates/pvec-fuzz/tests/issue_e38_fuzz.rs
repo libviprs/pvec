@@ -67,7 +67,7 @@ fn issue_405_the_carry_seeds_retire_ids_and_refuse_a_wrong_map() {
 
 #[test]
 fn issue_405_a_previous_map_with_one_bit_flipped_is_ident_07_and_the_map_itself_is_not() {
-    assert_eq!(fuzz_identity_carry(&[0x80, 3, 0, 0]), "ok");
+    assert_eq!(fuzz_identity_carry(&[0x80, 3]), "ok");
     assert_eq!(fuzz_identity_carry(&[0x80, 3, 20, 0]), "IDENT-07");
 }
 

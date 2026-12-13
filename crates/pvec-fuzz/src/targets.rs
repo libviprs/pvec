@@ -248,8 +248,11 @@ pub fn fuzz_advanced_blocks(data: &[u8]) -> String {
 /// What the reader did with a block whose codec, declared length and stored bytes the input chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Boundary {
+    /// The input is shorter than its frame.
     NotFramed,
+    /// The reader refused, naming the rule.
     Refused(String),
+    /// The block decoded to this many bytes.
     Decoded(usize),
 }
 
