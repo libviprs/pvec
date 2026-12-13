@@ -46,6 +46,37 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 Owed from issue 350, and not built here: the targets for the identity blocks, the id map and the id carry (they wait for pvec#347), the sub-block table (pvec#344 has not landed), and the extension of `fuzz_decompress_boundary` over `decompress_into` (pvec#336 has not landed). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) already cover those two rows of the issue. The four hour run per target has not been made.
 
+## Run of issue 410 (2026-12-13)
+
+This is a partial run of the other fifteen targets, made on the NAS (HIGARA, native x86_64, 6 cpus) from main at 89b94b3 (the sources of the run), in one fenced container at a time (2 cpus, 3 GiB, no swap) with libFuzzer from nightly Rust and `cargo-fuzz`, with `-rss_limit_mb=500 -timeout=10`. The driver is `tools/fuzz.sh`-shaped but chunked by waves: five targets run concurrently inside the container for 25.7 minutes of wall clock, then the next five, then the last five, one corpus volume per target, seeded by `seed-corpus`. MARS was shut down and the MacBook already held its two runs, so there was no second host. Five targets share two cpus, so each target had about 0.4 cpu for 25.7 minutes, roughly 10 cpu-minutes. That is **not** the 4 hour budget: each target got about 10 cpu-minutes against the 4 hours the acceptance asks for. The issue stays open for the remaining time.
+
+| target | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | result |
+|---|---|---|---|---|---|---|---|
+| fuzz_header | 1544 | 12,609,539 | 8,161 | 298 | 257 / 423 | 0 | no crash |
+| fuzz_directory_traversal | 1544 | 3,040,668 | 1,968 | 252 | 257 / 1056 | 0 | no crash |
+| fuzz_immediate_blocks | 1544 | 23,583,280 | 15,264 | 277 | 46 / 89 | 0 | no crash |
+| fuzz_advanced_blocks | 1544 | 9,509,943 | 6,155 | 254 | 57 / 248 | 0 | no crash |
+| fuzz_component_streams | 1544 | 3,492,214 | 2,260 | 253 | 9 / 156 | 0 | no crash |
+| fuzz_raster_index | 1541 | 18,519,228 | 12,009 | 478 | 69 / 102 | 0 | no crash |
+| fuzz_raster_headers | 1541 | 56,837,981 | 36,859 | 332 | 147 / 505 | 0 | no crash |
+| fuzz_raster_plan | about 190 (stopped by the finding) | 11,209 | 30 | 359 | 16 / 131 | 2 | timeout, see below |
+| fuzz_raster_archive | 1541 | 2,124,477 | 1,377 | 271 | 1091 / 1969 | 0 | no crash |
+| fuzz_spill_writer | 1541 | 64,303 | 41 | 392 | 61 / 733 | 0 | no crash, very slow (41 exec/s) |
+| fuzz_calibration | 1541 | 1,309,661 | 849 | 256 | 71 / 706 | 0 | no crash |
+| fuzz_fill_paint | 1541 | 17,138,756 | 11,114 | 263 | 45 / 266 | 0 | no crash |
+| fuzz_scene_plan | 1541 | 2,825,763 | 1,831 | 264 | 122 / 430 | 0 | no crash |
+| fuzz_source_revision | 1541 | 49,695,819 | 32,228 | 266 | 47 / 69 | 0 | no crash |
+| fuzz_budget_walk | 1541 | 10,439,570 | 6,770 | 261 | 41 / 158 | 0 | no crash |
+
+No out-of-memory and no panic in any target. `fuzz_raster_plan` stopped at its first timeout, so it ran for about 190 seconds and not the 1541 of its wave.
+
+### fuzz_raster_plan: a 116 byte input that runs past the 10 second timeout
+
+libFuzzer wrote a `slow-unit` (over 1 s) and a `timeout` (over 10 s) input, both 116 bytes. The timeout input is (hex): ffffffff 24ffffff 00200406 00000000 00000200 ff00ffff ffffffff 00000000 0000f03f 00000000 00000400 00000000 000000c5 00000000 0000f03f 00000000 00000000 00000000 00000000 00000000 65cdcd00 00000000 65cdcdc1 00000000 65edcd41 00000000 65cdcd41 95d626e8 0b2e113e. The frame reads as a grid of 4,294,967,295 by 4,294,967,076 pixels, 32 levels and 256 pixel tiles, with a viewport box and a scale; I have not yet confirmed which loop in `plan_raster` is slow, so I do not say here that it is the tile range walk. The run happened at about 0.4 cpu, so the time on a full cpu is shorter, and the cost and the fix have not been measured yet. A regression input and a fix PR follow the bug rule (red first); they are not in this PR.
+
+What did not run: the 4 hour budget for any of the fifteen, arm64, the checksum gate off (`--no-checksum-gate`) variant, and a second host.
+
+
 ## Seed corpus
 
 `cargo run --release -p pvec-fuzz --bin seed-corpus -- <dir>` writes it, per target, as libFuzzer wants it:
