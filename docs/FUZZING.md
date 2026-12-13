@@ -119,7 +119,7 @@ On `fuzz_directory_traversal`, arm64, the mutator alone reached 4,271 edges in 3
 
 ## Results
 
-`tools/fuzz.sh` runs libFuzzer in throw-away containers (`--platform` always passed; the image, the sources and the corpus are in named volumes that the script removes). The smoke budget of a pull request is 300 seconds per target. I ran 300 s per target on arm64, and 120 s per target on x86_64 because mars is shared with two other agents' gates. Platforms: mercury is an Apple silicon Mac running Colima (native arm64), jupiter is the MacBook (Docker Desktop, native arm64), mars is native x86_64. No emulated result is reported.
+`tools/fuzz.sh` runs libFuzzer in throw-away containers (`--platform` always passed; the image is the host's `rust:1.99.1-bookworm`, never built or pulled by the script, and nightly Rust and `cargo-fuzz` are installed at run time into the named volume `pvec-fuzz-tool`, which `--drop-tools` removes; the sources and the corpus are in named volumes that the script removes). The smoke budget of a pull request is 300 seconds per target. I ran 300 s per target on arm64, and 120 s per target on x86_64 because mars is shared with two other agents' gates. Platforms: mercury is an Apple silicon Mac running Colima (native arm64), jupiter is the MacBook (Docker Desktop, native arm64), mars is native x86_64. No emulated result is reported.
 
 | target | host | platform | checksum gate in play | time | executions | exec/s | edges | features | corpus | peak RSS |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -167,7 +167,7 @@ Both are far past 10^6 executions. The corpora are in the docker volumes `pvec-f
 
 ## The long run (P7.8, issue #190)
 
-`--seconds` is per target and the targets of one invocation run one after the other, so six targets at 14,400 s on one host is 24 hours. To fit the window I ran separate `tools/fuzz.sh` invocations in parallel, one container each (`--cpus 1`, libFuzzer is single threaded), each with its own `RUN_ID` and its own corpus volume (`CORPUS_VOL`), after building the image once on every host so they did not race on the image tag. All of it started at 00:07 PDT on 2026-10-28 and ended by 04:12.
+`--seconds` is per target and the targets of one invocation run one after the other, so six targets at 14,400 s on one host is 24 hours. To fit the window I ran separate `tools/fuzz.sh` invocations in parallel, one container each (`--cpus 1`, libFuzzer is single threaded), each with its own `RUN_ID` and its own corpus volume (`CORPUS_VOL`), after installing the toolchain volume once on every host (a first run of `tools/fuzz.sh --seconds 1 fuzz_header`) so they did not race on it. All of it started at 00:07 PDT on 2026-10-28 and ended by 04:12.
 
 | target | host | platform | time | executions | exec/s | corpus | peak RSS |
 |---|---|---|---|---|---|---|---|
@@ -197,7 +197,7 @@ tools/fuzz.sh --host mercury --seconds 300                      # all ten target
 tools/fuzz.sh --host mars --seconds 300 fuzz_header             # one target, native x86_64
 tools/fuzz.sh --host jupiter --no-checksum-gate fuzz_directory_traversal
 tools/fuzz.sh --host mars --seconds 14400                       # the nightly: 4 hours per target, one after the other
-RUN_ID=a CORPUS_VOL=corpus-a FUZZ_CPUS=1 tools/fuzz.sh --host nas --seconds 14400 fuzz_header   # parallel: one invocation per target, image built first
+RUN_ID=a CORPUS_VOL=corpus-a FUZZ_CPUS=1 tools/fuzz.sh --host nas --seconds 14400 fuzz_header   # parallel: one invocation per target, toolchain volume filled first
 ```
 
 Crash reproducers come back to `.fuzz-out/<run>/<host>/<target>/`. Hosted CI is off, so nothing schedules the nightly; the long run above was started by hand.
