@@ -105,6 +105,14 @@ What each item is after the promotion, and the semver rule it carries.
 The viewer links `pvec-stream` and `pvec-container` at one exact revision, so it plans and reads without the `unstable-stream`
 feature; `crates/pvec-conformance/tests/issue_e41_consumer.rs` is the test that fails here when those shapes change.
 
+## Identity, `resolve` and who keeps the lineage straight
+
+`PvecReader::identity`, `stable_ids` and `resolve` answer from the identity section of one artifact (`docs/IDENTITY.md`). Two things a caller has to know.
+
+An id born after `seen` answers `Changed`. `resolve(lineage, seen, id)` answers `Exact` when the entity is live and its `changed_at` is at most `seen`, and `Changed` when it is live and `changed_at` is above `seen`. An id allocated at revision 4 and resolved with `seen` 3 against a revision 5 artifact is live with `changed_at` 4, so it is `Changed`, not `Unknown` and not `Gone`. `Unknown` is another lineage, an id at or above `next_id`, or a `seen` above the artifact's ordinal.
+
+Forks are invisible to the format. Two compiles from one parent carry the same lineage, the same parent digest and the same ordinal, and hand the same new ids to different keys, so an id resolved against the other branch answers `Exact` or `Changed` for the wrong entity, with no error. The host owns lineage linearity: one head per lineage, no second compile from a parent that already has a child, and a check of `parent` and `ordinal` before an id read from one artifact is resolved against another. The library cannot do that for it.
+
 ## Never exported
 
 Anything from `pvec-container` (`BlockKind`, `DirectoryEntry`, `Header`, `ContainerWriter`,

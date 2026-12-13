@@ -1,0 +1,364 @@
+table,entry,platform,arm,param,metric,value,note
+identity,two-revisions@r1,count,codec0,,page_bytes_per_entity,12,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,codec0,,share_of_artifact,0.6442441083876288,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,deflate,,page_bytes_per_entity,1.67633,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,deflate,,share_of_artifact,0.08999714385111948,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta,,page_bytes_per_entity,2.00006,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta,,share_of_artifact,0.10737723928514674,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta_deflate,,page_bytes_per_entity,0.10005,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta_deflate,,share_of_artifact,0.005371385253681855,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,,,entities,100000,
+identity,two-revisions@r1,count,,,artifact_bytes_per_entity,18.62648,the writer defaults; identity off
+identity,two-revisions@r1,count,,,unchanged_since_first_share,0.9003,entities whose changed_at is older than this revision
+identity,revision-chain@r1,count,codec0,,page_bytes_per_entity,12,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,codec0,,share_of_artifact,0.8092995737378211,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,deflate,,page_bytes_per_entity,1.5417152971052597,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,deflate,,share_of_artifact,0.10397579439769708,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta,,page_bytes_per_entity,2.000051302440714,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta,,share_of_artifact,0.1348867222099203,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta_deflate,,page_bytes_per_entity,0.024137798355756777,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta_deflate,,share_of_artifact,0.001627892493356953,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,,,entities,77969,
+identity,revision-chain@r1,count,,,artifact_bytes_per_entity,14.827636624812426,the writer defaults; identity off
+identity,revision-chain@r1,count,,,unchanged_since_first_share,0.9795431517654453,entities whose changed_at is older than this revision
+identity,revision-chain@r2,count,codec0,,page_bytes_per_entity,12,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,codec0,,share_of_artifact,0.8100315470337595,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,deflate,,page_bytes_per_entity,1.5895681861288486,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,deflate,,share_of_artifact,0.10730003141046651,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta,,page_bytes_per_entity,2.0286780046785107,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta,,share_of_artifact,0.13694109854692452,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta_deflate,,page_bytes_per_entity,0.08815831067838402,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta_deflate,,share_of_artifact,0.005950917731891183,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,,,entities,79085,
+identity,revision-chain@r2,count,,,artifact_bytes_per_entity,14.814237845356262,the writer defaults; identity off
+identity,revision-chain@r2,count,,,unchanged_since_first_share,0.985888600872479,entities whose changed_at is older than this revision
+identity,architectural-1e5,count,,,id_pages,4,one page per 32768 ids
+identity,architectural-1e5,count,entity_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,architectural-1e5,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.5,entities_selected_mean,33800,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.5,pages_touched_mean,3.63265306122449,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.5,pages_fraction_mean,0.9081632653061225,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.25,entities_selected_mean,8353.36,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.25,pages_touched_mean,2.66,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.25,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.25,pages_fraction_mean,0.665,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.125,entities_selected_mean,1616.82,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.125,pages_touched_mean,1.84,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.125,pages_fraction_mean,0.46,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.03125,entities_selected_mean,132.02,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.03125,pages_touched_mean,1.4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.03125,pages_fraction_mean,0.35,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,entity_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,entity_order,all_boxes,pages_fraction_mean,0.5942211055276382,mean over the 199 box selects of the recorded script
+identity,architectural-1e5,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,hilbert_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,architectural-1e5,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.5,entities_selected_mean,33800,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.5,pages_touched_mean,3.1020408163265305,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.5,pages_fraction_mean,0.7755102040816326,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.25,entities_selected_mean,8353.36,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.25,pages_touched_mean,2.18,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.25,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.25,pages_fraction_mean,0.545,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.125,entities_selected_mean,1616.82,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.125,pages_touched_mean,1.72,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.125,pages_fraction_mean,0.43,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.03125,entities_selected_mean,132.02,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.03125,pages_touched_mean,1.4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.03125,pages_fraction_mean,0.35,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e5,count,hilbert_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e5,count,hilbert_order,all_boxes,pages_fraction_mean,0.5238693467336684,mean over the 199 box selects of the recorded script
+identity,architectural-1e5,count,hilbert_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,,,id_pages,4,one page per 32768 ids
+identity,mep-1e5,count,entity_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,mep-1e5,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.5,entities_selected_mean,39178.857142857145,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.5,pages_touched_mean,3.5714285714285716,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.5,pages_fraction_mean,0.8928571428571429,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.25,entities_selected_mean,9529.14,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.25,pages_touched_mean,2.78,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.25,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.25,pages_fraction_mean,0.695,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.125,entities_selected_mean,2121.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.125,pages_touched_mean,2.22,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.125,pages_fraction_mean,0.555,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.03125,entities_selected_mean,189.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.03125,pages_touched_mean,1.62,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.03125,pages_fraction_mean,0.405,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,entity_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,entity_order,all_boxes,pages_fraction_mean,0.635678391959799,mean over the 199 box selects of the recorded script
+identity,mep-1e5,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,hilbert_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,mep-1e5,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.5,entities_selected_mean,39178.857142857145,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.5,pages_touched_mean,3.204081632653061,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.5,pages_fraction_mean,0.8010204081632653,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.25,entities_selected_mean,9529.14,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.25,pages_touched_mean,2.54,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.25,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.25,pages_fraction_mean,0.635,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.125,entities_selected_mean,2121.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.125,pages_touched_mean,2.08,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.125,pages_fraction_mean,0.52,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.03125,entities_selected_mean,189.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.03125,pages_touched_mean,1.7,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.03125,pages_fraction_mean,0.425,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,mep-1e5,count,hilbert_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,mep-1e5,count,hilbert_order,all_boxes,pages_fraction_mean,0.5942211055276382,mean over the 199 box selects of the recorded script
+identity,mep-1e5,count,hilbert_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,,,id_pages,4,one page per 32768 ids
+identity,industrial-1e5,count,entity_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,industrial-1e5,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.5,entities_selected_mean,36614.08163265306,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.5,pages_touched_mean,3.6122448979591835,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.5,pages_fraction_mean,0.9030612244897959,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.25,entities_selected_mean,9890.12,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.25,pages_touched_mean,2.48,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.25,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.25,pages_fraction_mean,0.62,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.125,entities_selected_mean,2308.92,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.125,pages_touched_mean,2.14,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.125,pages_fraction_mean,0.535,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.03125,entities_selected_mean,194.86,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.03125,pages_touched_mean,1.62,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.03125,pages_fraction_mean,0.405,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,entity_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,entity_order,all_boxes,pages_fraction_mean,0.614321608040201,mean over the 199 box selects of the recorded script
+identity,industrial-1e5,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,hilbert_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,industrial-1e5,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.5,entities_selected_mean,36614.08163265306,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.5,pages_touched_mean,3.142857142857143,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.5,pages_fraction_mean,0.7857142857142857,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.25,entities_selected_mean,9890.12,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.25,pages_touched_mean,2.6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.25,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.25,pages_fraction_mean,0.65,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.125,entities_selected_mean,2308.92,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.125,pages_touched_mean,1.86,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.125,pages_fraction_mean,0.465,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.03125,entities_selected_mean,194.86,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.03125,pages_touched_mean,1.6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.03125,pages_fraction_mean,0.4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,industrial-1e5,count,hilbert_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,industrial-1e5,count,hilbert_order,all_boxes,pages_fraction_mean,0.5741206030150754,mean over the 199 box selects of the recorded script
+identity,industrial-1e5,count,hilbert_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,,,id_pages,4,one page per 32768 ids
+identity,spline-heavy-1e5,count,entity_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,spline-heavy-1e5,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.5,entities_selected_mean,29281.591836734693,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.5,pages_touched_mean,2.795918367346939,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.5,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.5,pages_fraction_mean,0.6989795918367347,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.25,entities_selected_mean,7580.16,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.25,pages_touched_mean,1.96,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.25,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.25,pages_fraction_mean,0.49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.125,entities_selected_mean,1975.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.125,pages_touched_mean,1.38,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.125,pages_touched_max,2,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.125,pages_fraction_mean,0.345,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,entities_selected_mean,155.44,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,pages_touched_mean,1.1,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,pages_touched_max,2,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,pages_fraction_mean,0.275,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,entity_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,entity_order,all_boxes,pages_fraction_mean,0.4510050251256281,mean over the 199 box selects of the recorded script
+identity,spline-heavy-1e5,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,hilbert_order,whole,pages_touched,4,the cold open; the whole drawing selected
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,entities_selected_mean,29281.591836734693,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,pages_touched_mean,3.0816326530612246,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,pages_touched_max,4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,pages_fraction_mean,0.7704081632653061,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,entities_selected_mean,7580.16,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,pages_touched_mean,1.86,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,pages_fraction_mean,0.465,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,entities_selected_mean,1975.32,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,pages_touched_mean,1.38,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,pages_fraction_mean,0.345,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,entities_selected_mean,155.44,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,pages_touched_mean,1.14,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,pages_touched_max,2,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,pages_fraction_mean,0.285,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e5,count,hilbert_order,side_0.03125,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e5,count,hilbert_order,all_boxes,pages_fraction_mean,0.4648241206030151,mean over the 199 box selects of the recorded script
+identity,spline-heavy-1e5,count,hilbert_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,,,id_pages,31,one page per 32768 ids
+identity,architectural-1e6,count,entity_order,whole,pages_touched,31,the cold open; the whole drawing selected
+identity,architectural-1e6,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.5,entities_selected_mean,298018.89795918367,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.5,pages_touched_mean,20.46938775510204,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.5,pages_touched_max,28,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.5,pages_fraction_mean,0.6603028308097433,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.25,entities_selected_mean,62752.08,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.25,pages_touched_mean,10.06,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.25,pages_touched_max,16,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.25,pages_fraction_mean,0.32451612903225807,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.125,entities_selected_mean,15691.6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.125,pages_touched_mean,5.82,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.125,pages_touched_max,10,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.125,pages_fraction_mean,0.18774193548387097,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.03125,entities_selected_mean,1181.76,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.03125,pages_touched_mean,3.1,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.03125,pages_touched_max,5,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.03125,pages_fraction_mean,0.1,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,entity_order,side_0.03125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,entity_order,all_boxes,pages_fraction_mean,0.3164208137461501,mean over the 199 box selects of the recorded script
+identity,architectural-1e6,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,hilbert_order,whole,pages_touched,31,the cold open; the whole drawing selected
+identity,architectural-1e6,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.5,entities_selected_mean,298018.89795918367,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.5,pages_touched_mean,16.163265306122447,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.5,pages_touched_max,24,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.5,pages_fraction_mean,0.521395655036208,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.25,entities_selected_mean,62752.08,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.25,pages_touched_mean,7.46,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.25,pages_touched_max,14,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.25,pages_fraction_mean,0.24064516129032257,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.25,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.125,entities_selected_mean,15691.6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.125,pages_touched_mean,4.76,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.125,pages_touched_max,11,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.125,pages_fraction_mean,0.15354838709677418,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.03125,entities_selected_mean,1181.76,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.03125,pages_touched_mean,2.82,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.03125,pages_touched_max,6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.03125,pages_fraction_mean,0.09096774193548386,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,architectural-1e6,count,hilbert_order,side_0.03125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,architectural-1e6,count,hilbert_order,all_boxes,pages_fraction_mean,0.25028367644674987,mean over the 199 box selects of the recorded script
+identity,architectural-1e6,count,hilbert_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,,,id_pages,31,one page per 32768 ids
+identity,spline-heavy-1e6,count,entity_order,whole,pages_touched,31,the cold open; the whole drawing selected
+identity,spline-heavy-1e6,count,entity_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.5,entities_selected_mean,263416.612244898,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.5,pages_touched_mean,17.26530612244898,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.5,pages_touched_max,18,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.5,pages_fraction_mean,0.5569453587886768,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,entity_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.25,entities_selected_mean,66538.92,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.25,pages_touched_mean,9.46,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.25,pages_touched_max,10,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.25,pages_fraction_mean,0.30516129032258066,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.25,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,entity_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.125,entities_selected_mean,17000.22,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.125,pages_touched_mean,5.4,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.125,pages_touched_max,6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.125,pages_fraction_mean,0.17419354838709677,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,entities_selected_mean,1204.62,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,pages_touched_mean,2.24,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,pages_fraction_mean,0.07225806451612904,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,entity_order,side_0.03125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,entity_order,all_boxes,pages_fraction_mean,0.2757335062408818,mean over the 199 box selects of the recorded script
+identity,spline-heavy-1e6,count,entity_order,all_boxes,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,hilbert_order,whole,pages_touched,31,the cold open; the whole drawing selected
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,viewports,49,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,entities_selected_mean,263416.612244898,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,pages_touched_mean,15.673469387755102,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,pages_touched_max,18,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,pages_fraction_mean,0.5055957867017775,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.5,over_25_percent,1,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,entities_selected_mean,66538.92,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,pages_touched_mean,6.66,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,pages_touched_max,9,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,pages_fraction_mean,0.21483870967741936,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.25,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,entities_selected_mean,17000.22,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,pages_touched_mean,3.16,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,pages_touched_max,6,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,pages_fraction_mean,0.10193548387096775,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,viewports,50,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,entities_selected_mean,1204.62,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,pages_touched_mean,1.52,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,pages_touched_max,3,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,pages_fraction_mean,0.04903225806451613,entities whose bounds meet the box; a page is touched when any of them is on it
+identity,spline-heavy-1e6,count,hilbert_order,side_0.03125,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
+identity,spline-heavy-1e6,count,hilbert_order,all_boxes,pages_fraction_mean,0.2164046036634787,mean over the 199 box selects of the recorded script
+identity,spline-heavy-1e6,count,hilbert_order,all_boxes,over_25_percent,0,1 when the mean fraction of the id pages touched is above 0.25
