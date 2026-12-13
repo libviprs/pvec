@@ -77,7 +77,15 @@ impl ReadAt for PositionalFile {
         std::os::unix::fs::FileExt::read_at(&self.file, buf, offset).map_err(io)
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
+    fn read_at(&self, buf: &mut [u8], offset: u64) -> Result<usize, SourceError> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = &self.file;
+        file.seek(SeekFrom::Start(offset)).map_err(io)?;
+        file.read(buf).map_err(io)
+    }
+
+    #[cfg(windows)]
     fn read_at(&self, buf: &mut [u8], offset: u64) -> Result<usize, SourceError> {
         std::os::windows::fs::FileExt::seek_read(&self.file, buf, offset).map_err(io)
     }

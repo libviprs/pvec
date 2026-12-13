@@ -63,3 +63,71 @@ fn issue_351_wasm_linear_memory_does_not_grow_over_ten_more_passes() {
         pages[0], pages[1]
     );
 }
+
+type Table = BTreeMap<(String, usize), String>;
+
+fn unexplained(a: &Table, b: &Table, explained: &[(&str, &str)]) -> Vec<String> {
+    let rows: std::collections::BTreeSet<_> = a.keys().chain(b.keys()).collect();
+    rows.into_iter()
+        .filter(|k| a.get(*k) != b.get(*k) && !explained.iter().any(|(row, _)| *row == k.0))
+        .map(|k| format!("{} under context {}", k.0, k.1))
+        .collect()
+}
+
+#[test]
+fn issue_351_a_corpus_row_that_differs_without_a_rule_is_reported() {
+    let t = |d: &str| Table::from([(("spline-heavy-1e5".to_string(), 0), d.to_string())]);
+    assert_eq!(unexplained(&t("0x1"), &t("0x2"), &[]), ["spline-heavy-1e5 under context 0"]);
+    assert!(unexplained(&t("0x1"), &t("0x1"), &[]).is_empty());
+}
+
+#[test]
+fn issue_351_a_corpus_row_named_by_a_float_rule_is_not_reported() {
+    let t = |d: &str| Table::from([(("architectural-1e3".to_string(), 1), d.to_string())]);
+    assert!(unexplained(&t("0x1"), &t("0x2"), &[("architectural-1e3", "FR-LIBM")]).is_empty());
+}
+
+#[test]
+fn issue_351_a_corpus_row_only_one_run_has_is_reported() {
+    let one = Table::from([(("pathological-1e3".to_string(), 0), "0x1".to_string())]);
+    assert_eq!(unexplained(&one, &Table::new(), &[]), ["pathological-1e3 under context 0"]);
+}
+
+const CORPUS_EXPLAINED: &[(&str, &str)] = &[
+    ("architectural-1e3", "FR-LIBM"),
+    ("architectural-1e3 FR-LIBM", "FR-LIBM"),
+    ("spline-heavy-1e5", "FR-LIBM"),
+    ("spline-heavy-1e5 FR-LIBM", "FR-LIBM"),
+];
+
+#[test]
+#[ignore = "needs PVEC_E44_DIR with corpus-arm64.txt, corpus-amd64.txt and corpus-wasm32-*.txt from tools/e44-corpus.sh"]
+fn issue_351_the_corpus_digests_agree_across_arm64_amd64_and_wasm32_except_fr_libm() {
+    let arm64 = table("corpus-arm64.txt");
+    let amd64 = table("corpus-amd64.txt");
+    assert_eq!(arm64.len(), 18, "three entries, two contexts, whole entry plus exact plus FR-LIBM");
+    assert_eq!(unexplained(&arm64, &amd64, &[]), Vec::<String>::new(), "arm64 against amd64");
+    let mut wasm = 0;
+    for file in ["corpus-wasm32-arm64.txt", "corpus-wasm32-amd64.txt"] {
+        if !dir().join(file).exists() {
+            continue;
+        }
+        wasm += 1;
+        let w = table(file);
+        assert_eq!(unexplained(&arm64, &w, CORPUS_EXPLAINED), Vec::<String>::new(), "arm64 against {file}");
+        for (row, rule) in CORPUS_EXPLAINED {
+            assert!(
+                arm64.iter().any(|(k, d)| k.0 == *row && w[k] != *d),
+                "{rule} names {row}, which now matches bit for bit in {file}"
+            );
+        }
+    }
+    assert!(wasm > 0, "no corpus-wasm32-*.txt in PVEC_E44_DIR");
+    if wasm == 2 {
+        assert_eq!(
+            unexplained(&table("corpus-wasm32-arm64.txt"), &table("corpus-wasm32-amd64.txt"), &[]),
+            Vec::<String>::new(),
+            "the wasm32 build run on arm64 against on amd64: the module is the same, so no difference at all"
+        );
+    }
+}
