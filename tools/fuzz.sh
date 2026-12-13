@@ -6,6 +6,7 @@ HOST=mercury
 SECONDS_PER_TARGET=300
 FEATURES=""
 KEEP_CORPUS=0
+DROP_TOOLS=0
 TARGETS=()
 while [ $# -gt 0 ]; do
   case $1 in
@@ -13,7 +14,13 @@ while [ $# -gt 0 ]; do
     --seconds) SECONDS_PER_TARGET=$2; shift 2 ;;
     --no-checksum-gate) FEATURES="--features no-checksum-gate"; shift ;;
     --keep-corpus) KEEP_CORPUS=1; shift ;;
-    -h|--help) sed -n 2,19p "$0"; exit 0 ;;
+    --drop-tools) DROP_TOOLS=1; shift ;;
+    -h|--help)
+      cat <<'USAGE'
+tools/fuzz.sh [--host mars|nas|mercury|jupiter] [--seconds N] [--no-checksum-gate] [--keep-corpus] [--drop-tools] [TARGET ...]
+Runs in rust:1.99.1-bookworm. Nightly and cargo-fuzz are installed at run time into the volume pvec-fuzz-tool.
+USAGE
+      exit 0 ;;
     -*) echo "fuzz.sh: unknown option $1" >&2; exit 64 ;;
     *) TARGETS+=("$1"); shift ;;
   esac
@@ -32,7 +39,8 @@ RUN=${RUN_ID:-fz$(date +%m%d%H%M%S)-$$}
 SRC_VOL=pvec-fuzz-src-$RUN
 OUT_VOL=pvec-fuzz-out-$RUN
 CORPUS_VOL=${CORPUS_VOL:-pvec-fuzz-corpus}
-IMAGE=pvec-fuzz-nightly:1
+IMAGE=rust:1.99.1-bookworm
+TOOL_VOL=${TOOL_VOL:-pvec-fuzz-tool}
 OUT=$ROOT/.fuzz-out/$RUN/$HOST
 mkdir -p "$OUT"
 
@@ -42,36 +50,37 @@ d() {
   fi
 }
 
-BUILT_IMAGE=0
-if ! d image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "[$HOST] building $IMAGE ($PLATFORM)"
-  d build --platform "$PLATFORM" -t "$IMAGE" - <<'DOCKERFILE' >"$OUT/image-build.log" 2>&1
-FROM rust:1.99.0-bookworm
-RUN rustup toolchain install nightly --profile minimal --component rust-src \
- && cargo install cargo-fuzz --locked
-DOCKERFILE
-  BUILT_IMAGE=1
-fi
-
 cleanup() {
   d volume rm "$SRC_VOL" "$OUT_VOL" >/dev/null 2>&1 || true
   [ "$KEEP_CORPUS" = 1 ] || d volume rm "$CORPUS_VOL" >/dev/null 2>&1 || true
-  [ "$BUILT_IMAGE" = 0 ] || d image rm "$IMAGE" >/dev/null 2>&1 || true
+  [ "$DROP_TOOLS" = 0 ] || d volume rm "$TOOL_VOL" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
 d volume create "$SRC_VOL" >/dev/null
 d volume create "$OUT_VOL" >/dev/null
 d volume create "$CORPUS_VOL" >/dev/null
+d volume create "$TOOL_VOL" >/dev/null
 tar -C "$ROOT" --exclude=target --exclude=.git --exclude=.fuzz-out --exclude=fuzz/target --exclude=fuzz/corpus --exclude=fuzz/artifacts -cf - . |
-  d run --rm -i --platform "$PLATFORM" -v "$SRC_VOL":/src "$IMAGE" tar -xf - -C /src
+  d run --rm --pull never -i --platform "$PLATFORM" -v "$SRC_VOL":/src "$IMAGE" tar -xf - -C /src
+
+echo "[$HOST] toolchain in volume $TOOL_VOL ($IMAGE, $PLATFORM)"
+d run --rm --pull never --platform "$PLATFORM" -v "$TOOL_VOL":/tool "$IMAGE" sh -c '
+  set -e
+  export RUSTUP_HOME=/tool/rustup CARGO_HOME=/tool/cargo-home
+  [ -d /tool/rustup/toolchains ] || cp -a /usr/local/rustup/. /tool/rustup/
+  mkdir -p /tool/cargo-home /tool/bin
+  [ -d /tool/cargo-home/bin ] || cp -a /usr/local/cargo/bin /tool/cargo-home/bin
+  rustup toolchain list | grep -q nightly || rustup toolchain install nightly --profile minimal --component rust-src
+  [ -x /tool/bin/cargo-fuzz ] || cargo install cargo-fuzz --locked --root /tool
+' >"$OUT/tool-install.log" 2>&1 || { tail -n 20 "$OUT/tool-install.log" >&2; exit 1; }
 
 for T in "${TARGETS[@]}"; do
   echo "[$HOST] $T for ${SECONDS_PER_TARGET}s ($PLATFORM${FEATURES:+, no-checksum-gate})"
-  d run --rm --platform "$PLATFORM" --memory "$MEM" ${FUZZ_CPUS:+--cpus "$FUZZ_CPUS"} \
-    -v "$SRC_VOL":/src -v "$OUT_VOL":/out -v "$CORPUS_VOL":/corpus "$IMAGE" sh -c "
+  d run --rm --pull never --platform "$PLATFORM" --memory "$MEM" ${FUZZ_CPUS:+--cpus "$FUZZ_CPUS"} \
+    -v "$SRC_VOL":/src -v "$OUT_VOL":/out -v "$CORPUS_VOL":/corpus -v "$TOOL_VOL":/tool "$IMAGE" sh -c "
       set -e
-      export CARGO_TARGET_DIR=/out/target CARGO_HOME=/out/cargo
+      export RUSTUP_HOME=/tool/rustup PATH=/tool/bin:\$PATH CARGO_TARGET_DIR=/out/target CARGO_HOME=/tool/cargo-home
       cd /src
       cargo run --release -q -p pvec-fuzz --bin seed-corpus -- /out/seed > /out/seed.txt
       mkdir -p /corpus/$T /out/artifacts/$T
@@ -85,5 +94,5 @@ for T in "${TARGETS[@]}"; do
     " 2>&1 | tee "$OUT/$T.log" | grep -E "^\[|corpus-|stat::|ERROR|crash|oom|timeout|SUMMARY" || true
 done
 
-d run --rm --platform "$PLATFORM" -v "$OUT_VOL":/out "$IMAGE" sh -c 'cd /out && cat seed.txt; tar -cf - artifacts' | tar -C "$OUT" -xf - 2>/dev/null || true
+d run --rm --pull never --platform "$PLATFORM" -v "$OUT_VOL":/out "$IMAGE" sh -c 'cd /out && cat seed.txt; tar -cf - artifacts' | tar -C "$OUT" -xf - 2>/dev/null || true
 echo "[$HOST] logs and artifacts in $OUT"
