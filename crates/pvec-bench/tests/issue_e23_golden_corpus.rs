@@ -1,6 +1,9 @@
 //! Issue #338 (E2.3) and issue #351 (E4.4), the corpus digests.
 
-use pvec::{Curve, EntityId, PvecError, PvecReader, TessScratch, Tessellate, Tessellation, TessellationContext, Transform2};
+use pvec::{
+    Curve, EntityId, PvecError, PvecReader, TessScratch, Tessellate, Tessellation, TessellationContext,
+    Transform2,
+};
 use pvec_bench::Spec;
 
 const ENTRIES: [&str; 3] = ["architectural-1e3", "pathological-1e3", "spline-heavy-1e5"];

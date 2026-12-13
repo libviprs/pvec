@@ -28,9 +28,14 @@ fn stored(level: u32, col: u32, row: u32) -> TileSlot {
 fn the_fuzz_input_of_410_makes_the_plan_look_at_most_the_work_limit_of_tiles() {
     let grid =
         RasterGrid { width: 4_294_967_295, height: 4_294_967_076, tile_edge: 256, levels: 32, channels: 4 };
-    let map = [1.0, 5.562684646268003e-309, -2.4178516392292583e24, 1.0, 0.0, 0.0];
-    let bounds = Aabb::new([8.487983163861089e-305, -1e9], [1_004_194_304.0, 1e9]).unwrap();
-    let query = ViewportQuery::new(bounds, 1e-9);
+    let map =
+        [1.0, f64::from_bits(0x0004_0000_0000_0000), f64::from_bits(0xc500_0000_0000_0000), 1.0, 0.0, 0.0];
+    let bounds = Aabb::new(
+        [f64::from_bits(0x00cd_cd65_0000_0000), -1_000_000_000.0],
+        [1_004_194_304.0, 1_000_000_000.0],
+    )
+    .unwrap();
+    let query = ViewportQuery::new(bounds, f64::from_bits(0x3e11_2e0b_e826_d695));
     let lookups = Cell::new(0u64);
     let plan = plan_raster(&grid, &map, &query, u64::MAX - 0xff00, 0, 131_072, |level, col, row| {
         lookups.set(lookups.get() + 1);

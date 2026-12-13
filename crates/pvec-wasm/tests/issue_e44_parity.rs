@@ -64,7 +64,6 @@ fn issue_351_wasm_linear_memory_does_not_grow_over_ten_more_passes() {
     );
 }
 
-
 type Table = BTreeMap<(String, usize), String>;
 
 fn unexplained(a: &Table, b: &Table, explained: &[(&str, &str)]) -> Vec<String> {
