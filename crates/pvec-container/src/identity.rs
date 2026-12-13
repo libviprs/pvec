@@ -45,7 +45,6 @@ pub const MAX_KEY_BYTES: usize = 1_024;
 const VERSION: u16 = 1;
 const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32 + 2 + 2 + 4 + 24;
 const ROW: usize = 8 + 4;
-const LOOKUP_ROW: usize = 8 + 4;
 const MAP_MAGIC: [u8; 4] = *b"PVIM";
 const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
 
@@ -739,6 +738,7 @@ pub(crate) fn decode_lookup_page(
     first: u64,
     entities: u64,
 ) -> Result<Vec<(u64, u32)>, IdentityError> {
+    const LOOKUP_ROW: usize = 8 + 4;
     if bytes.len() != count as usize * LOOKUP_ROW {
         return Err(IdentityError::Pages);
     }
