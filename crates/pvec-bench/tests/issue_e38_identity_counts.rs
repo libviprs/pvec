@@ -350,6 +350,7 @@ fn the_identity_cost_rows_are_the_counted_rows_of_the_committed_corpora() {
         };
         assert!((b("codec0") - 12.0).abs() < 0.000000001, "{label}: codec 0 is 12 bytes an entity");
         assert!(b("deflate") <= b("codec0") && b("delta_deflate") <= b("delta"), "{label}");
+        assert!(b("delta") <= 0.5, "{label}: page encoding 1 with runs is under half a byte an entity, got {}", b("delta"));
     }
     if std::env::var_os("PVEC_WRITE_IDENTITY_COUNTS").is_some() {
         fs::write(committed(), &fresh).expect("write the rows");
