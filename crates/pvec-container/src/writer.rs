@@ -1023,7 +1023,7 @@ impl ContainerWriter {
     }
 
     /// Sets the calibration of the artifact (ADR 0019), replacing one set before: one kind 11 block, written
-    /// after every other block, naming capability 22, which the manifest declares. A calibration a reader would
+    /// after the rasters and before the source revision, naming capability 22, which the manifest declares. A calibration a reader would
     /// refuse is refused here as `WRT-18` with its `CAL-NN` rule.
     pub fn calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError> {
         self.calibration = Some(calibration_block(calibration)?);
@@ -1031,7 +1031,7 @@ impl ContainerWriter {
     }
 
     /// Sets the source revision of the artifact (issue 346), replacing one set before: one kind 12 block, written
-    /// after the rasters and before the calibration, naming capability 29, which the manifest declares. A record a
+    /// after the calibration and before the identity, naming capability 29, which the manifest declares. A record a
     /// reader would refuse is refused here as `WRT-19` with its `SRC-NN` rule.
     pub fn source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError> {
         self.source_revision = Some(source_revision_block(revision)?);
@@ -1040,7 +1040,7 @@ impl ContainerWriter {
 
     /// Sets the identity of the artifact (issue 347), replacing one set before: the kind 13 header and, from the second
     /// revision of the lineage, one kind 14 page for each 32,768 entities, naming capability 30, which the manifest
-    /// declares. They are written after the source revision and before the calibration. A table that does not hold one
+    /// declares. They are written last, after the source revision. A table that does not hold one
     /// id for each entity is refused at `finish` as `WRT-20` with its `IDENT-NN` rule.
     pub fn identity(&mut self, table: &IdentityTable) -> Result<(), WriteError> {
         self.identity = Some(table.clone());
@@ -1266,8 +1266,8 @@ impl ContainerWriter {
         }
         // kinds 9 and 10 sort after every kind the format defines, so they close the directory in their own order
         raw.extend(self.raster_blocks()?);
-        // kind 12 after those, and kind 11 after it: the calibration is always the last block, so a re-calibration
-        // moves nothing else
+        // the directory ascends by kind (LAYOUT-04), so the optional blocks follow the rasters as 11, 12, then 13 and 14
+        raw.extend(self.calibration.take());
         raw.extend(self.source_revision.take());
         if let Some(t) = self.identity.take() {
             // dense ids 0..n, one row for each: a table over another number of entities is not this file's
@@ -1276,7 +1276,6 @@ impl ContainerWriter {
             }
             raw.extend(t.blocks());
         }
-        raw.extend(self.calibration.take());
         let manifest = Manifest {
             unit: self.config.unit,
             bounds: source_bounds,
@@ -1757,8 +1756,8 @@ impl std::error::Error for RecalibrateError {}
 ///
 /// A canonical rewrite through [`assemble`]: every block but the old kind 11 one is copied as it is stored, its
 /// descriptor and bytes untouched, blocks of capabilities this build does not know included; the new calibration
-/// block goes last; the manifest gains or loses capability 22 and nothing else. So the result is byte for byte what
-/// a one-shot write of the same content gives, a replace moves no other block, and an add or a remove moves every
+/// block goes where kind 11 sorts, after the rasters and before any kind 12 to 14 block; the manifest gains or
+/// loses capability 22 and nothing else. So the result is byte for byte what a one-shot write of the same content gives, a replace moves no other block, and an add or a remove moves every
 /// block by the manifest's 16 byte capability entry. The checksum table and the digest are recomputed over the new
 /// layout, so the input is checked first: its digest when it has one (one whole-file read) and every block against
 /// its checksum when it has a table, so a damaged block is refused rather than sealed again.
@@ -1820,7 +1819,9 @@ pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Ve
             version: entry.version,
         });
         manifest.capabilities.sort_by_key(|d| d.id);
-        blocks.push(block);
+        // the input is in directory order, so the kind 11 block goes in front of the first block of a higher kind
+        let at = blocks.partition_point(|b| b.kind <= CALIBRATION_KIND);
+        blocks.insert(at, block);
     }
     let integrity = match (manifest.block_checksums.is_some(), manifest.artifact_digest.is_some()) {
         (_, true) => Integrity::Full,

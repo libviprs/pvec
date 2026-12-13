@@ -18,7 +18,8 @@ calibration is present, and a reader draws it the same way.
 One per artifact. Directory entry: kind 11, capability 22, `cell` 0, `subtype` 0, `count` = the number of records
 present (1 to 3; informational, a reader takes the records from the flags), must-understand clear, has-bounds clear, codec 0 (the default policy names 0 for kind 11, so a
 rewrite tool needs no compressor; a reader still decodes another codec it knows). The writer puts it after every
-other block, kind 9 and 10 included, so it is always the last block in the canonical order (`CONTAINER.md` 4.3). A
+other block of a lower kind, kind 9 and 10 included, so it is the last block unless the file also has a source
+revision or an identity (kinds 12 to 14), which follow it in the canonical order (`CONTAINER.md` 4.3). A
 second kind 11 block, or one with `cell`, `subtype` or a flag set, is CAL-12, from the directory alone. Its stored
 and decoded lengths are held to LIMIT-17 (`max_calibration_bytes`, 65,536) before a byte is fetched.
 

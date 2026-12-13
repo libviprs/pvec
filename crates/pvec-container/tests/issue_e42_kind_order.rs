@@ -94,7 +94,8 @@ fn recalibrating_a_file_that_has_a_source_revision_keeps_the_directory_ascending
     reads_back(again);
     let mut plain = mixed().load(&[]).unwrap();
     plain.source_revision(&revision()).unwrap();
-    let added = recalibrate(&plain.finish().unwrap(), Some(&calibration(0.25))).expect("adding one re-calibrates");
+    let added =
+        recalibrate(&plain.finish().unwrap(), Some(&calibration(0.25))).expect("adding one re-calibrates");
     assert_eq!(kinds(&added), vec![11, 12]);
     reads_back(added);
 }

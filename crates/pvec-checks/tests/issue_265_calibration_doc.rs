@@ -55,7 +55,7 @@ fn calibration_md_carries_the_layout_and_every_rule() {
         "`[A-Za-z0-9:_.+-]`",
         "49,894 bytes",
         "`effective_scale()`",
-        "always the last block",
+        "kinds 12 to 14",
         "<!-- calibration-errors:begin -->",
     ] {
         assert!(d.contains(needle), "docs/CALIBRATION.md does not say {needle:?}");

@@ -141,7 +141,9 @@ fn a_block_the_rewriter_does_not_understand_is_carried_byte_for_byte() {
     let at = kept.offset as usize;
     assert_eq!(out.bytes[at..at + 40], opaque.stored[..]);
     assert!(out.manifest.capabilities.iter().any(|d| d.id.get() == 99));
-    assert_eq!(out.entries.last().unwrap().kind, 11, "the calibration is still the last block");
+    // the directory ascends by kind (LAYOUT-04), so the calibration goes in front of the kind 99 block
+    let kinds: Vec<u16> = out.entries.iter().map(|e| e.kind).collect();
+    assert_eq!(kinds[kinds.len() - 2..], [11, 99]);
 }
 
 /// A source that serves one file until it is switched, then another: a ranged reader whose directory came from
