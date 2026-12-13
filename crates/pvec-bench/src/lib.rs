@@ -10,6 +10,7 @@
 pub mod dump;
 pub mod e12;
 pub mod geometry_bench;
+pub mod harness;
 pub mod layout_bench;
 pub mod lock;
 pub mod models;

@@ -111,10 +111,10 @@ fn hostile() -> Vec<(String, Curve)> {
     let poly = |pts: Vec<Point2>| Polyline::new(pts).ok().map(Curve::Polyline);
     add("polyline", poly(vec![p(0.0, 0.0), p(3.0, 4.0)]));
     add("polyline repeated vertex", poly(vec![p(5.0, 5.0), p(5.0, 5.0)]));
-    add("polyline 1e-14 step", poly(vec![p(5.0, 5.0), p(5.0, 5.0 + 1e-14)]));
-    add("polyline subnormal", poly(vec![p(1e-310, 0.0), p(1.0, 1.0)]));
-    add("polyline 1e300", poly(vec![p(0.0, 0.0), p(1e300, 1e300)]));
-    add("polyline 1e12", poly(vec![p(0.0, 0.0), p(1e12, 1e12)]));
+    add("polyline 1e-14 step", poly(vec![p(5.0, 5.0), p(5.0, 5.0 + 10f64.powi(-14))]));
+    add("polyline subnormal", poly(vec![p(f64::MIN_POSITIVE * 0.0045, 0.0), p(1.0, 1.0)]));
+    add("polyline 1e300", poly(vec![p(0.0, 0.0), p(10f64.powi(300), 10f64.powi(300))]));
+    add("polyline 1e12", poly(vec![p(0.0, 0.0), p(1_000_000_000_000.0, 1_000_000_000_000.0)]));
     add("polyline repeated in the middle", poly(vec![p(0.0, 0.0), p(2.0, 0.0), p(2.0, 0.0), p(4.0, 1.0)]));
     add("polyline negative zero", poly(vec![p(-0.0, -0.0), p(1.0, 1.0)]));
     add(
@@ -122,7 +122,13 @@ fn hostile() -> Vec<(String, Curve)> {
         poly((0..5000).map(|i| p(f64::from(i), (f64::from(i) * 0.1).sin())).collect()),
     );
     add("unbounded line", Line::new(p(0.0, 0.0), Vector2::new(1.0, 1.0)).ok().map(Curve::Line));
-    for (name, r) in [("tiny", 1e-12), ("small", 1e-3), ("unit", 1.0), ("large", 1e9), ("huge", 1e300)] {
+    for (name, r) in [
+        ("tiny", 10f64.powi(-12)),
+        ("small", 0.001),
+        ("unit", 1.0),
+        ("large", 1_000_000_000.0),
+        ("huge", 10f64.powi(300)),
+    ] {
         let f = frame(10.0, 10.0, 1.0, 0.0);
         add(&format!("circle {name}"), f.and_then(|f| Circle::new(f, r).ok()).map(Curve::Circle));
         let f = frame(10.0, 10.0, 0.6, 0.8);
@@ -154,9 +160,12 @@ fn hostile() -> Vec<(String, Curve)> {
     add("segment", seg.clone().and_then(|c| Trimmed::new(c, 0.0, 10.0, false).ok()).map(Curve::Trimmed));
     add(
         "segment shorter than the tolerance",
-        seg.clone().and_then(|c| Trimmed::new(c, 0.0, 1e-15, false).ok()).map(Curve::Trimmed),
+        seg.clone().and_then(|c| Trimmed::new(c, 0.0, 10f64.powi(-15), false).ok()).map(Curve::Trimmed),
     );
-    add("segment of 1e300", seg.and_then(|c| Trimmed::new(c, 0.0, 1e300, false).ok()).map(Curve::Trimmed));
+    add(
+        "segment of 1e300",
+        seg.and_then(|c| Trimmed::new(c, 0.0, 10f64.powi(300), false).ok()).map(Curve::Trimmed),
+    );
     let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
     let spline = |scale: f64| {
         BSpline::new(2, vec![p(0.0, 0.0), p(scale, 2.0 * scale), p(2.0 * scale, 0.0)], knots.clone())
@@ -164,8 +173,8 @@ fn hostile() -> Vec<(String, Curve)> {
             .map(Curve::BSpline)
     };
     add("spline", spline(10.0));
-    add("spline 1e300", spline(1e300));
-    add("spline subnormal", spline(1e-310));
+    add("spline 1e300", spline(10f64.powi(300)));
+    add("spline subnormal", spline(f64::MIN_POSITIVE * 0.0045));
     add(
         "trimmed spline",
         spline(10.0).and_then(|c| Trimmed::new(c, 0.1, 0.5, false).ok()).map(Curve::Trimmed),
@@ -176,7 +185,19 @@ fn hostile() -> Vec<(String, Curve)> {
 /// A curve from a seed, with a scale drawn from many orders of magnitude so the numeric rules are reached.
 fn generated(seed: u64) -> Option<Curve> {
     let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
-    let scale = [1e-320, 1e-14, 1e-9, 1e-3, 1.0, 1e3, 1e9, 3e11, 6e11, 1.0e12, 2e12][r.below(11) as usize];
+    let scale = [
+        f64::from_bits(2024),
+        10f64.powi(-14),
+        0.000_000_001,
+        0.001,
+        1.0,
+        1000.0,
+        1_000_000_000.0,
+        300_000_000_000.0,
+        600_000_000_000.0,
+        1_000_000_000_000.0,
+        2_000_000_000_000.0,
+    ][r.below(11) as usize];
     let (x, y) = ((r.unit() - 0.5) * scale, (r.unit() - 0.5) * scale);
     let (dx, dy) = ((r.unit() - 0.5) * scale, (r.unit() - 0.5) * scale);
     match r.below(6) {
@@ -184,13 +205,13 @@ fn generated(seed: u64) -> Option<Curve> {
             Polyline::new(vec![p(x, y), p(x + dx, y + dy), p(x + 2.0 * dx, y - dy)]).ok().map(Curve::Polyline)
         }
         1 => frame(x, y, 1.0, 0.0)
-            .and_then(|f| Circle::new(f, dx.abs() + scale * 1e-3).ok())
+            .and_then(|f| Circle::new(f, dx.abs() + scale * 0.001).ok())
             .map(Curve::Circle),
         2 => frame(x, y, 0.6, 0.8)
-            .and_then(|f| Ellipse::new(f, dx.abs() + scale * 1e-3, dy.abs() + scale * 1e-4).ok())
+            .and_then(|f| Ellipse::new(f, dx.abs() + scale * 0.001, dy.abs() + scale * 0.0001).ok())
             .map(Curve::Ellipse),
         3 => {
-            let c = frame(x, y, 1.0, 0.0).and_then(|f| Circle::new(f, dx.abs() + scale * 1e-3).ok())?;
+            let c = frame(x, y, 1.0, 0.0).and_then(|f| Circle::new(f, dx.abs() + scale * 0.001).ok())?;
             Trimmed::new(Curve::Circle(c), r.unit() * 3.0, r.unit() * 3.0 + 0.1, r.below(2) == 0)
                 .ok()
                 .map(Curve::Trimmed)

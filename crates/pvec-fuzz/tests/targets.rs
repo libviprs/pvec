@@ -10,7 +10,7 @@ use support::*;
 #[global_allocator]
 static ALLOCATOR: counting_alloc::Counting = counting_alloc::Counting;
 
-const NAMES: [&str; 16] = [
+const NAMES: [&str; 17] = [
     "fuzz_header",
     "fuzz_directory_traversal",
     "fuzz_immediate_blocks",
@@ -27,6 +27,7 @@ const NAMES: [&str; 16] = [
     "fuzz_scene_plan",
     "fuzz_vector_plan",
     "fuzz_source_revision",
+    "fuzz_budget_walk",
 ];
 
 #[test]

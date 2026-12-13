@@ -42,6 +42,17 @@ pub const ARMS: [Arm; 3] = [
     Arm { name: "5mbit-200ms", mbit_per_s: Some(5.0), rtt_ms: 200.0 },
 ];
 
+/// The link profiles of the baseline (E1.4): the local file, then 5 Mbit/s at 100 ms, 25 at 50 and 100 at 20.
+pub const LINKS: [Arm; 4] = [
+    Arm { name: "local", mbit_per_s: None, rtt_ms: 0.0 },
+    Arm { name: "5mbit-100ms", mbit_per_s: Some(5.0), rtt_ms: 100.0 },
+    Arm { name: "25mbit-50ms", mbit_per_s: Some(25.0), rtt_ms: 50.0 },
+    Arm { name: "100mbit-20ms", mbit_per_s: Some(100.0), rtt_ms: 20.0 },
+];
+
+/// On a link with loss, every this-many-th request answers short (half its bytes) and is asked again.
+pub const SHORT_EVERY: u32 = 10;
+
 /// The ids of the verdicts, in the order the document lists them.
 pub const IDS: [&str; 9] = [
     "directory-300ms",
@@ -72,6 +83,34 @@ pub fn completions(arm: &Arm, start_s: f64, sizes: &[u64]) -> Vec<f64> {
             let done = first_byte.max(link_free) + len as f64 / bytes_per_s;
             lanes[lane] = done;
             link_free = done;
+            done
+        })
+        .collect()
+}
+
+/// [`completions`] on a link where every `short_every`-th request (the 10th, the 20th, ...; none when 0) answers
+/// short: half its bytes arrive, and the rest is asked for again once they have, which costs one more round trip.
+/// That is the path `SourceError::Short` covers. No network is involved, the link is modelled like the others.
+pub fn completions_short(arm: &Arm, start_s: f64, sizes: &[u64], short_every: u32) -> Vec<f64> {
+    let Some(mbit) = arm.mbit_per_s else { return vec![start_s; sizes.len()] };
+    let bytes_per_s = mbit * 1_000_000.0 / 8.0;
+    let rtt = arm.rtt_ms / 1000.0;
+    let mut lanes = [start_s; RANGE_CONCURRENCY];
+    let mut link_free = start_s;
+    sizes
+        .iter()
+        .enumerate()
+        .map(|(i, &len)| {
+            let lane = (0..RANGE_CONCURRENCY).min_by(|a, b| lanes[*a].total_cmp(&lanes[*b])).unwrap_or(0);
+            let short = short_every > 0 && (i as u32 + 1) % short_every == 0;
+            let first = if short { len / 2 } else { len };
+            let mut done = (lanes[lane] + rtt).max(link_free) + first as f64 / bytes_per_s;
+            link_free = done;
+            if short {
+                done = (done + rtt).max(link_free) + (len - first) as f64 / bytes_per_s;
+                link_free = done;
+            }
+            lanes[lane] = done;
             done
         })
         .collect()

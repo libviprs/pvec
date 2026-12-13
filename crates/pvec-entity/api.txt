@@ -2,6 +2,10 @@ lib.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)] #[re
 lib.rs: EntityId::new(index: u32) -> Result<EntityId, EntityError>
 lib.rs: EntityId::index(self) -> u32
 lib.rs: impl fmt::Display for EntityId
+lib.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)] #[repr(transparent)] pub struct StableId(u64)
+lib.rs: StableId::new(n: u64) -> StableId
+lib.rs: StableId::get(self) -> u64
+lib.rs: impl fmt::Display for StableId
 lib.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum EntityError
 lib.rs: EntityError::TooMany
 lib.rs: EntityError::Gap(EntityId)

@@ -3,11 +3,10 @@
 # suites, the phase 4 limit tests and the P7.8 capability matrix and fuzz seed runs, then the headline number of
 # each of P8.2 to P8.5, and writes one `key=value` file with all of it.
 #
-#   tools/tune-check.sh native|mars|mercury OUTDIR [LABEL]
+#   tools/tune-check.sh OUTDIR [LABEL]
 #
-# `native` runs on this machine with its own cargo, for the loop while a parameter is being moved (a Mac result,
-# never a number for the log). `mars` (native x86_64) and `mercury` (native arm64) run in a container through the
-# same helpers the benchmark drivers use, and those are the numbers that go in docs/bench/TUNING.md.
+# It runs on MERCURY (native arm64) in a container through the bench queue, like the benchmark drivers (E1.4): the
+# headline numbers are timings, so no other host takes them. Those are the numbers that go in docs/bench/TUNING.md.
 #
 # The suites are the ones the issue names: P2.5 (#38) and P2.6 (#39) in pvec-harness, P2.7 (#40) in pvec-testkit
 # and pvec-conformance, P4.8 (#9) in pvec-container, P7.8 (#59) in pvec-fuzz. The headline numbers are the viewport
@@ -15,7 +14,7 @@
 # (layout), ns per segment of P8.4 (geometry) and the four stage times of P8.5 (progressive).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-MODE=${1:?native|mars|mercury}; OUT=${2:?output directory}; LABEL=${3:-$(git -C "$ROOT" rev-parse --short HEAD)}
+OUT=${1:?output directory}; LABEL=${2:-$(git -C "$ROOT" rev-parse --short HEAD)}
 SUITES=$(printf '%s ' P2.5:pvec-harness:issue_38_structural P2.6:pvec-harness:issue_39_geometric P2.8:pvec-harness:issue_41_gates \
   P2.7:pvec-testkit:issue_40_hostile P2.7:pvec-conformance:hostile P4.8:pvec-container:issue_9_limits \
   P7.8m:pvec-fuzz:capability_matrix P7.8f:pvec-fuzz:targets P7.8f:pvec-fuzz:smoke P7.8f:pvec-fuzz:seeds \
@@ -77,15 +76,7 @@ mkdir -p "$OUT"
 INNER_FILE="$ROOT/.tune-inner-$$.sh"
 trap 'rm -f "$INNER_FILE"' EXIT
 printf '%s\n' "$INNER" > "$INNER_FILE"
-case $MODE in
-  native)
-    PLAT=native-$(uname -s)-$(uname -m)
-    SCR="$OUT/work-$LABEL"; mkdir -p "$SCR"
-    (cd "$ROOT" && LABEL=$LABEL bash "$INNER_FILE" "$SCR" "$PLAT" "$(hostname -s)") | tee "$OUT/tune-$LABEL-native.kv" ;;
-  mars|mercury)
-    . "$ROOT/tools/bench-host.sh" "$MODE" "pvec65-$$-$LABEL"
-    trap 'rm -f "$INNER_FILE"; host_cleanup' EXIT
-    host_push "$ROOT"
-    rust "LABEL=$LABEL bash /work/$(basename "$INNER_FILE") /work/out/tune $PLAT $BH_HOST" | tee "$OUT/tune-$LABEL-$PLAT.kv" ;;
-  *) echo "unknown mode $MODE" >&2; exit 2 ;;
-esac
+. "$ROOT/tools/bench-host.sh" "pvec-e14-tune-$LABEL"
+trap 'rm -f "$INNER_FILE"; host_cleanup' EXIT
+host_push "$ROOT"
+bench "LABEL=$LABEL bash /work/$(basename "$INNER_FILE") /work/out/tune $PLAT mercury" | tee "$OUT/tune-$LABEL-$PLAT.kv"
