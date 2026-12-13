@@ -1,17 +1,4 @@
-//! The deterministic container writer (issue P4.4).
-//!
-//! The same semantic input gives the same bytes: whatever order the entities, capabilities and
-//! component streams were handed over in, whichever thread pushed them, whichever process or
-//! machine ran the write, and at whatever time. That is what lets an artifact be cached by digest,
-//! diffed in review and used as the baseline of a fidelity report.
-//!
-//! Three things make it so, and `docs/CONTAINER.md` chapter 4 is the contract for all of them:
-//!
-//! * the canonical order of blocks, entities, capabilities and streams is decided here, by keys
-//!   the caller never sees, and never by the order of arrival ([`SortKey`]);
-//! * every scalar is written with `to_le_bytes`, so the host byte order is not consulted;
-//! * nothing ambient reaches the output: no clock, path, host name, hash-map iteration or address.
-//!   The producer identity is whatever the caller put in [`WriterConfig`].
+//! The in-memory container writer.
 
 use crate::blocks::advanced::{AdvancedBuilder, SplineSpec};
 use crate::blocks::arena::{ArenaError, PayloadKind};
@@ -363,6 +350,15 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
+    /// Carrying identity over this many entities would hold more than the writer's memory budget (`docs/IDENTITY.md`).
+    IdentityBudget {
+        /// The entities of the table.
+        entities: u64,
+        /// What carrying their keys is estimated to hold, in bytes.
+        estimate: u64,
+        /// The writer's budget, in bytes.
+        budget: u64,
+    },
 }
 
 impl WriteError {
@@ -389,6 +385,7 @@ impl WriteError {
             WriteError::Calibration { .. } => "WRT-18",
             WriteError::SourceRevision { .. } => "WRT-19",
             WriteError::Identity { .. } => "WRT-20",
+            WriteError::IdentityBudget { .. } => "WRT-21",
         }
     }
 }
@@ -433,6 +430,10 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "WRT-20",
         "the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`)",
     ),
+    (
+        "WRT-21",
+        "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`)",
+    ),
 ];
 
 impl fmt::Display for WriteError {
@@ -474,6 +475,10 @@ impl fmt::Display for WriteError {
             WriteError::Identity { rule: ident } => {
                 write!(f, "{rule}: the identity table is refused ({ident})")
             }
+            WriteError::IdentityBudget { entities, estimate, budget } => write!(
+                f,
+                "{rule}: identity over {entities} entities is estimated to hold {estimate} bytes against a budget of {budget}"
+            ),
         }
     }
 }
@@ -1024,8 +1029,8 @@ impl ContainerWriter {
     /// revision of the lineage, one kind 14 page for each 32,768 entities, naming capability 30, which the manifest
     /// declares. They are written last, after the source revision. A table that does not hold one
     /// id for each entity is refused at `finish` as `WRT-20` with its `IDENT-NN` rule.
-    pub fn identity(&mut self, table: &IdentityTable) -> Result<(), WriteError> {
-        self.identity = Some(table.clone());
+    pub fn identity(&mut self, table: IdentityTable) -> Result<(), WriteError> {
+        self.identity = Some(table);
         Ok(())
     }
 

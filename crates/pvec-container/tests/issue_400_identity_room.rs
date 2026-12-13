@@ -52,7 +52,7 @@ fn open(bytes: Vec<u8>, caps: ReaderCapabilities) -> ContainerReader<MemorySourc
 
 fn written(t: &IdentityTable) -> Vec<u8> {
     let mut w = mixed().load(&[]).unwrap();
-    w.identity(t).expect("a valid table");
+    w.identity(t.clone()).expect("a valid table");
     w.finish().unwrap()
 }
 

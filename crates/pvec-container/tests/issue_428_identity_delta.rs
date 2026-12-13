@@ -44,7 +44,7 @@ fn big(t: &IdentityTable) -> Vec<u8> {
         let f = f64::from(i % 1000);
         w.push_line(art::unit_meta(i, 0), [f, 0.0], [f + 1.0, 2.0]).unwrap();
     }
-    w.identity(t).unwrap();
+    w.identity(t.clone()).unwrap();
     w.finish().unwrap()
 }
 

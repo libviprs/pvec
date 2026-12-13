@@ -45,7 +45,7 @@ fn identity_blocks(r: &ContainerReader<MemorySource<Vec<u8>>>) -> Vec<(u16, Vec<
 fn issue_408_the_rewrite_carries_the_identity_section_as_it_is() {
     let table = second_revision(142);
     let mut w = mixed().load(&[]).unwrap();
-    w.identity(&table).unwrap();
+    w.identity(table.clone()).unwrap();
     let bytes = w.finish().unwrap();
     let out = rewrite(&bytes, None).expect("a file with identity rewrites");
     let (before, after) = (open(bytes), open(out));
@@ -65,7 +65,7 @@ fn issue_408_the_rewrite_carries_the_identity_section_as_it_is() {
 fn issue_408_a_rewrite_of_a_rewrite_is_the_same_file() {
     let table = second_revision(142);
     let mut w = mixed().load(&[]).unwrap();
-    w.identity(&table).unwrap();
+    w.identity(table.clone()).unwrap();
     let once = rewrite(&w.finish().unwrap(), None).unwrap();
     assert_eq!(rewrite(&once, None).unwrap(), once);
 }

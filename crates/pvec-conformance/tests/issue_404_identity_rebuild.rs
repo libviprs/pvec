@@ -33,7 +33,7 @@ fn artifact(table: Option<&IdentityTable>, entities: u32) -> Vec<u8> {
         w.push_line(meta, [f64::from(i), 0.0], [f64::from(i) + 1.0, 1.0]).unwrap();
     }
     if let Some(t) = table {
-        w.identity(t).unwrap();
+        w.identity(t.clone()).unwrap();
     }
     w.finish().unwrap()
 }

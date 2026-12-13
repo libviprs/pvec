@@ -48,7 +48,7 @@ fn linked(links: &[(&[u8], &[u8])]) -> IdentityTable {
 
 fn written(t: &IdentityTable) -> Vec<u8> {
     let mut w = mixed().load(&[]).unwrap();
-    w.identity(t).unwrap();
+    w.identity(t.clone()).unwrap();
     w.finish().unwrap()
 }
 

@@ -1,24 +1,4 @@
-//! The safe range-readable reader (issue P4.5).
-//!
-//! One reader for a local file, memory the caller mapped, a positional-read interface and async HTTP
-//! ranges. The checks live in `core` and are written once, sans IO: they say which range they need
-//! next and are fed the bytes, so [`ContainerReader`] (blocking) and [`AsyncContainerReader`] (async)
-//! are the same loop around the same code, and the tests drive both through one shared body.
-//!
-//! What the reader promises about a hostile file:
-//!
-//! * every offset, length and count is checked against the artifact length and against the [`Limits`]
-//!   before a buffer is reserved, so a lie is refused for what it would have cost and not paid for;
-//! * the live buffers are counted by an [`Accountant`], so the budget covers their sum;
-//! * a range that comes back short is an error and is never decoded;
-//! * there is no `unsafe` in this module, and mapped memory is passed in as a slice and held to the same
-//!   checks as bytes from a socket;
-//! * it does not panic: a refusal is a [`ReadError`] that names its rule.
-//!
-//! Opening a file costs three requests at most (the first 4 KiB, which holds the header and the
-//! manifest; the block directory; and, once a block is wanted, the block), and `plan` coalesces the
-//! blocks a caller wants into as few requests as the gap threshold allows. `docs/READER.md` is the
-//! contract.
+//! The container reader.
 
 use crate::blocks::AlignedBytes;
 use crate::blocks::advanced::{AdvancedCurveRecord, AdvancedView, BlockSlices, CurveView};
@@ -233,6 +213,12 @@ impl std::error::Error for ReadError {}
 impl From<SourceError> for ReadError {
     fn from(e: SourceError) -> ReadError {
         ReadError::Source(e)
+    }
+}
+
+impl From<IdentityError> for ReadError {
+    fn from(e: IdentityError) -> ReadError {
+        ReadError::Identity(e)
     }
 }
 
@@ -1199,16 +1185,27 @@ impl<S: BlockSource> ContainerReader<S> {
         }
         let count = entity_count(entries);
         self.shared.config.limits.check(LimitKind::EntitiesPerArtifact, count)?;
-        let _table_room = self.shared.reserve(count.saturating_mul(28))?;
         let mut pages = Vec::new();
         for (i, e) in entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_IDS_KIND) {
             if e.subtype != 0 || e.flags != 0 {
                 return Err(ReadError::Identity(IdentityError::Directory));
             }
-            pages.push((e.cell, e.count, self.read_block(BlockId(i as u32))?));
+            pages.push((i, e.cell, e.count));
         }
-        let views: Vec<(u32, u32, &[u8])> = pages.iter().map(|(c, n, b)| (*c, *n, b.as_bytes())).collect();
-        let table = IdentityTable::from_pages(header, count, &views).map_err(ReadError::Identity)?;
+        let table = if header.ordinal == 0 {
+            if !pages.is_empty() {
+                return Err(ReadError::Identity(IdentityError::Pages));
+            }
+            IdentityTable::first(header, u32::try_from(count).map_err(|_| IdentityError::Pages)?)
+                .map_err(ReadError::Identity)?
+        } else {
+            let room = self.shared.reserve(count.saturating_mul(16))?;
+            let rows = pages.iter().map(|(i, cell, n)| -> Result<_, ReadError> {
+                Ok((*cell, *n, self.read_block(BlockId(*i as u32))?))
+            });
+            IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())?
+                .with_room(room)
+        };
         if table.header.flags & 2 == 0 {
             return Ok(Some(table));
         }

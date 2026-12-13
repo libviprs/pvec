@@ -40,7 +40,7 @@ pub fn fuzz_identity_blocks(data: &[u8]) -> String {
         let keys: Vec<Vec<u8>> = (0..entities).map(|i| i.to_le_bytes().to_vec()).collect();
         let keyed: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();
         let (table, _) = carry(5, b"fuzz", None, &keyed).expect("a first revision");
-        w.identity(&table).expect("identity");
+        w.identity(table).expect("identity");
         w.finish().expect("a file")
     };
     let layout = Layout::of(&bytes).expect("the base lays out");

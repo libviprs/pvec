@@ -444,6 +444,7 @@ Each refusal is a typed `WriteError` with a rule identifier.
 | WRT-18 | the calibration is one a reader would refuse (the error carries its CAL rule, `docs/CALIBRATION.md`) |
 | WRT-19 | the source revision record is one a reader would refuse (the error carries its SRC rule, `docs/SOURCE_REVISION.md`) |
 | WRT-20 | the identity table is one a reader would refuse, or does not hold one id for each entity (the error carries its IDENT rule, `docs/IDENTITY.md`) |
+| WRT-21 | identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`) |
 
 ### 4.6 Review checklist
 

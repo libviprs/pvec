@@ -147,7 +147,7 @@ impl Indexing {
             entities.iter().zip(&built.cells).map(|(e, c)| (e.id.index(), c.get())).collect();
         let to_bounds = |a: Aabb| Bounds { min: a.min(), max: a.max() };
         let mut w = ContainerWriter::new(self.config);
-        if let Some(t) = &identity {
+        if let Some(t) = identity {
             w.identity(t).map_err(refused)?;
         }
         for op in self.log {
@@ -947,7 +947,8 @@ impl PvecWriter {
             Some(_) => return Err(write_error("IDENT-08")),
             None => (None, Vec::new()),
         };
-        if let Some(t) = &table {
+        let kept = if self.index.is_some() { table.clone() } else { None };
+        if let Some(t) = table {
             self.inner.identity(t).map_err(refused)?;
         }
         if self.spill.is_some() {
@@ -956,7 +957,7 @@ impl PvecWriter {
             return Ok((out, map));
         }
         let bytes = match self.index {
-            Some(index) => index.lay_out(self.inner, table)?,
+            Some(index) => index.lay_out(self.inner, kept)?,
             None => self.inner.finish().map_err(refused)?,
         };
         Ok((bytes, map))

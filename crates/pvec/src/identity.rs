@@ -80,7 +80,7 @@ mod tests {
             let mut w = PvecWriter::new(manifest()).unwrap();
             w.push(EntityId::new(0).unwrap(), &line(1.0)).unwrap();
             w.push(EntityId::new(1).unwrap(), &line(2.0)).unwrap();
-            w.inner.identity(t).unwrap();
+            w.inner.identity(t.clone()).unwrap();
             w.finish().unwrap()
         };
         let first_keys: Vec<Keyed<'_>> = keys.iter().map(|k| Keyed { key: k, digest: 1 }).collect();

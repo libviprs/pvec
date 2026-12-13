@@ -120,7 +120,7 @@ fn artifact(entities: &[EntityBox], tier0: bool, identity: bool) -> Vec<u8> {
         }
     }
     if identity {
-        w.identity(&second_revision(entities.len() as u32)).unwrap();
+        w.identity(second_revision(entities.len() as u32)).unwrap();
     }
     w.finish().unwrap()
 }
