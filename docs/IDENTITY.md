@@ -74,6 +74,7 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-04 | a `changed_at` above the header's ordinal |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
+| IDENT-08 | (writer) some entities pushed with a key and some without, a key with no `identity` call, entity ids that do not run from 0 to n-1, or identity on a writer that keeps its pushes in files |
 | IDENT-09 | bytes that end early, a version this reader does not know, or bytes after the end |
 | IDENT-10 | a second kind 13 block, or a kind 13 or 14 entry with a `subtype` or flag set, or a kind 13 entry with a `cell` |
 | IDENT-11 | (writer) more ids than a u64 holds, or more revisions than a u32 counts |
@@ -81,6 +82,8 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 
 The writer refuses a table a reader would refuse as `WRT-20`, carrying the `IDENT-NN` rule (the table is checked when it is built, and against the number of entities when the artifact is sealed).
 
+The facade writer calls are behind `unstable-stream`: `PvecWriter::identity(scheme, seed, previous)` names the lineage, `push_keyed(id, key, curve)` adds an entity under its key (the content digest is the first 8 bytes of the SHA-256 of the curve's canonical encoding), and `finish_with_id_map` seals the file and returns the id map the next revision passes back as `Previous`.
+
 ## 7. What this step does not do
 
-This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade calls (`PvecWriter::identity`, `push_keyed`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`) and IDENT-08; the lookup pages and index block (a reader here reads every id page and builds the lookup in memory); the successor records; delta coding of the pages; the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.
+This is the container half: the `StableId` type, the header, the id pages, the id map, the carry, the answers, the capability and the limit. These are the remaining steps of libviprs/pvec#347: the facade read calls (`PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges`); the lookup pages and index block (a reader here reads every id page and builds the lookup in memory); the successor records; delta coding of the pages; the spill-backed merge of the keys with the previous map; the embedded map option and `pvec identity rebuild`; the fuzz targets and the conformance case; and the cost rows from counted bytes on the corpus.

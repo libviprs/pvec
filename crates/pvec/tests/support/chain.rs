@@ -2,9 +2,9 @@
 
 use pvec::unstable::Previous;
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecReader, PvecWriter};
+use pvec_bench::Spec;
 use pvec_bench::e12::Revision;
 use pvec_bench::shape::summarise;
-use pvec_bench::Spec;
 use pvec_container::identity::{IdentityHeader, IdentityTable};
 use pvec_container::reader::{ContainerReader, ReaderConfig};
 use pvec_container::source::MemorySource;

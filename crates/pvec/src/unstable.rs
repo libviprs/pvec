@@ -117,7 +117,11 @@ impl Indexing {
         plan.finish().map_err(|e| write_error(e.rule()))
     }
 
-    pub(crate) fn lay_out(self, first: ContainerWriter, identity: Option<IdentityTable>) -> Result<Vec<u8>, PvecError> {
+    pub(crate) fn lay_out(
+        self,
+        first: ContainerWriter,
+        identity: Option<IdentityTable>,
+    ) -> Result<Vec<u8>, PvecError> {
         let boxes = first.hot_boxes();
         if boxes.is_empty() {
             if let Some(max_error) = self.tier0_max_error {
@@ -458,7 +462,6 @@ impl PvecReader {
             .map(|_| pvec_stream::tile_slots(&self.inner, raster, &index)(level, col, row)))
     }
 }
-
 
 fn io_error(stage: &'static str, e: std::io::Error) -> PvecError {
     PvecError::Io { stage, error: e.into() }
@@ -864,7 +867,6 @@ pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration
     }
 }
 
-
 #[derive(Debug)]
 struct Lineage {
     scheme: u16,
@@ -890,10 +892,11 @@ impl Keys {
             return Err(write_error("IDENT-08"));
         }
         let keyed: Vec<Keyed<'_>> = rows.iter().map(|r| Keyed { key: &r.1, digest: r.2 }).collect();
-        let previous = lineage
-            .previous
-            .as_ref()
-            .map(|(header, artifact_digest, map)| Previous { header, artifact_digest: *artifact_digest, map });
+        let previous = lineage.previous.as_ref().map(|(header, artifact_digest, map)| Previous {
+            header,
+            artifact_digest: *artifact_digest,
+            map,
+        });
         carry(lineage.scheme, &lineage.seed, previous, &keyed).map(Some).map_err(|e| write_error(e.rule()))
     }
 }
@@ -905,7 +908,12 @@ impl PvecWriter {
     /// and hands back the map the next revision needs. A previous map that is not the parent's is refused at the seal as
     /// `IDENT-07`. A writer that keeps its pushes in files (`with_spill`) carries no identity yet and refuses it as
     /// `IDENT-08`.
-    pub fn identity(&mut self, scheme: u16, seed: &[u8], previous: Option<Previous<'_>>) -> Result<(), PvecError> {
+    pub fn identity(
+        &mut self,
+        scheme: u16,
+        seed: &[u8],
+        previous: Option<Previous<'_>>,
+    ) -> Result<(), PvecError> {
         self.keys.lineage = Some(Lineage {
             scheme,
             seed: seed.to_vec(),
@@ -923,7 +931,8 @@ impl PvecWriter {
             return Err(write_error(IdentityError::Key.rule()));
         }
         let zero = EntityId::new(0).expect("zero is an entity id");
-        let encoded = pvec_codec::encode(&[(zero, curve.clone())]).map_err(|e| PvecError::Write { rule: e.to_string() })?;
+        let encoded = pvec_codec::encode(&[(zero, curve.clone())])
+            .map_err(|e| PvecError::Write { rule: e.to_string() })?;
         let digest = u64::from_le_bytes(sha256(&encoded.bytes)[..8].try_into().expect("eight bytes"));
         self.push(id, curve)?;
         self.keys.rows.push((id.index(), key.to_vec(), digest));
@@ -933,7 +942,11 @@ impl PvecWriter {
     /// Seals the file and returns its bytes with the id map of this revision, which the next revision's
     /// [`Previous`] carries. The map is empty when the file has no identity.
     pub fn finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError> {
-        let (table, map): (Option<IdentityTable>, Vec<u8>) = (None, Vec::new());
+        let (table, map) = match self.keys.table()? {
+            Some((table, map)) if self.spill.is_none() => (Some(table), map),
+            Some(_) => return Err(write_error("IDENT-08")),
+            None => (None, Vec::new()),
+        };
         if let Some(t) = &table {
             self.inner.identity(t).map_err(refused)?;
         }

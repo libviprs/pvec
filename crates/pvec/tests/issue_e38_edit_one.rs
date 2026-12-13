@@ -1,4 +1,6 @@
+//! Issue #403: one edit between two revisions moves one changed_at.
 #![cfg(feature = "unstable-stream")]
+#![allow(missing_docs)]
 #[path = "support/chain.rs"]
 mod chain;
 
@@ -13,7 +15,8 @@ fn issue_403_editing_one_entity_moves_exactly_one_changed_at() {
     let keys: Vec<Vec<u8>> = r.keys.iter().map(|k| key(*k)).collect();
     let mut edited = curves(r);
     let at = 17;
-    edited[at] = Curve::Polyline(Polyline::new(vec![Point2 { x: 1.0, y: 2.0 }, Point2 { x: 10.0, y: 5.0 }]).unwrap());
+    edited[at] =
+        Curve::Polyline(Polyline::new(vec![Point2 { x: 1.0, y: 2.0 }, Point2 { x: 10.0, y: 5.0 }]).unwrap());
     let one = compile(manifest(r), &curves(r), &keys, None).unwrap();
     let two = compile(manifest(r), &edited, &keys, Some((&one, None))).unwrap();
     let lineage = one.table.header.lineage;

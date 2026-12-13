@@ -1,4 +1,6 @@
+//! Issue #403: IDENT-06 and IDENT-08 at the writer.
 #![cfg(feature = "unstable-stream")]
+#![allow(missing_docs)]
 #[path = "support/chain.rs"]
 mod chain;
 

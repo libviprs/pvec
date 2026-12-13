@@ -1,4 +1,6 @@
+//! Issue #403: the same inputs compile to the same bytes, ids included.
 #![cfg(feature = "unstable-stream")]
+#![allow(missing_docs)]
 #[path = "support/chain.rs"]
 mod chain;
 

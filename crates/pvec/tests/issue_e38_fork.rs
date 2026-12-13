@@ -1,4 +1,6 @@
+//! Issue #403: forks and wrong maps are told apart.
 #![cfg(feature = "unstable-stream")]
+#![allow(missing_docs)]
 #[path = "support/chain.rs"]
 mod chain;
 
@@ -13,7 +15,8 @@ fn issue_403_two_compiles_from_one_parent_differ_by_digest_at_an_equal_ordinal()
     let r = &revs[0];
     let keys: Vec<Vec<u8>> = r.keys.iter().map(|k| key(*k)).collect();
     let mut other = curves(r);
-    other[3] = Curve::Polyline(Polyline::new(vec![Point2 { x: 7.0, y: 7.0 }, Point2 { x: 8.0, y: 9.0 }]).unwrap());
+    other[3] =
+        Curve::Polyline(Polyline::new(vec![Point2 { x: 7.0, y: 7.0 }, Point2 { x: 8.0, y: 9.0 }]).unwrap());
     let a = compile(manifest(r), &curves(r), &keys, Some((&first, None))).unwrap();
     let b = compile(manifest(r), &other, &keys, Some((&first, None))).unwrap();
     assert_eq!(a.table.header.ordinal, b.table.header.ordinal);

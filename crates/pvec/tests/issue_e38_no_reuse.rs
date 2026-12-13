@@ -1,8 +1,10 @@
+//! Issue #403: a retired id is never handed out again.
 #![cfg(feature = "unstable-stream")]
+#![allow(missing_docs)]
 #[path = "support/chain.rs"]
 mod chain;
 
-use chain::{chain, compile, key, manifest, revisions, Compiled};
+use chain::{Compiled, chain, compile, key, manifest, revisions};
 use pvec::EntityId;
 use pvec_container::identity::Resolution;
 use pvec_entity::StableId;
@@ -14,10 +16,10 @@ fn issue_403_a_deleted_entity_added_back_gets_a_new_id() {
     let revs = revisions();
     let compiled = chain();
     let (first, second, third) = (&compiled[0], &compiled[1], &compiled[2]);
-    let key_of = |c: &Compiled, r: usize| -> BTreeMap<u64, u32> {
-        revs[r].keys.iter().enumerate().map(|(i, k)| (*k, i as u32)).filter(|_| c.table.len() > 0).collect()
+    let key_of = |r: usize| -> BTreeMap<u64, u32> {
+        revs[r].keys.iter().enumerate().map(|(i, k)| (*k, i as u32)).collect()
     };
-    let (k0, k1, k2) = (key_of(first, 0), key_of(second, 1), key_of(third, 2));
+    let (k0, k1, k2) = (key_of(0), key_of(1), key_of(2));
     let back: Vec<u64> = k0.keys().filter(|k| !k1.contains_key(k) && k2.contains_key(k)).copied().collect();
     assert!(!back.is_empty());
     let lineage = first.table.header.lineage;
@@ -43,7 +45,9 @@ impl Rng {
 }
 
 fn line(x: u64) -> Curve {
-    Curve::Polyline(Polyline::new(vec![Point2 { x: x as f64, y: 0.0 }, Point2 { x: x as f64 + 1.0, y: 1.0 }]).unwrap())
+    Curve::Polyline(
+        Polyline::new(vec![Point2 { x: x as f64, y: 0.0 }, Point2 { x: x as f64 + 1.0, y: 1.0 }]).unwrap(),
+    )
 }
 
 #[test]
@@ -98,9 +102,6 @@ fn issue_403_a_thousand_random_revisions_never_share_or_bring_back_an_id() {
     }
     let last = previous.unwrap();
     for id in &retired {
-        assert_eq!(
-            last.table.resolve(&last.table.header.lineage, 0, StableId::new(*id)),
-            Resolution::Gone
-        );
+        assert_eq!(last.table.resolve(&last.table.header.lineage, 0, StableId::new(*id)), Resolution::Gone);
     }
 }
