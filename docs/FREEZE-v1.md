@@ -72,6 +72,7 @@ whoever tags v1 does not have to read the history to find them.
   path) needs L's measured PMTiles numbers on the same drawings next to the P8.2 and P8.5 numbers. Those live in another
   repository and P8.5 is not merged, so I have not written the decision and I will not guess it. It is the owner's call.
   The reversal conditions and the cross-reference to N8.7 go in with it.
+* Capability 30 (identity) is provisional in 0.2.0: the layout of its blocks (kinds 14, 15 and 16 and the page encodings) may still change, because a typical box select touches more than 25% of the id pages. A change arrives as a new page encoding or a new kind, never as a new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (issue 429, ADR 0023 addendum, `docs/IDENTITY.md` section 9).
 
 ## The ISO statement
 
