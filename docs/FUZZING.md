@@ -12,7 +12,7 @@ The fifteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> Str
 | `fuzz_directory_traversal` | a whole artifact | open, plan, read every block, validate and verify the digest; an accepted directory has every block inside the file, every planned request inside the file, every decoded block the length the directory said |
 | `fuzz_immediate_blocks` | one hot block | an accepted block has ascending entity ids, finite coordinates and equal-length polyline columns |
 | `fuzz_advanced_blocks` | six `u32` lengths, then the records, knots, weights, control points, segments and trims blocks | an accepted spline has a knot vector of the right length that does not decrease, finite numbers and strictly positive weights; a composite names only records that exist; nesting is checked before any segment is resolved |
-| `fuzz_decompress_boundary` | `[codec][declared length u32][stored bytes]`, laid out as a one-block artifact and read back | a block that decodes decodes to exactly the declared length and no more than the expansion ratio (64) times the stored length; a bomb is `LIMIT-01` |
+| `fuzz_decompress_boundary` | `[codec][declared length u32][stored bytes]`, laid out as a one-block artifact and read back | a block that decodes decodes to exactly the declared length and no more than the expansion ratio (64) times the stored length; a bomb is `LIMIT-01`; the same stream through `decompress_into` into zeros, 0xFF and a recycled buffer (another block's bytes) and through the allocating `decompress` gives one verdict and, when it decodes, one set of bytes (pvec#336, issue 350) |
 | `fuzz_component_streams` | a component stream set | a frame is stepped over by its declared length; only registered streams are read |
 | `fuzz_raster_headers` | `[codec][edge][format][bytes]`: the codec id, the edge in units of 128, the format (channels less one, and a bit for one bit deep), then a tile | an accepted tile is what the contract says: a PNG with the signature, an `IHDR` of the placement's edge, bit depth and a colour type that is not palette, no interlace and `IEND` as its last chunk and its last byte; a JPEG with `SOI`, only under gray or RGB at 8 bits, ending in `EOI`; a WebP whose RIFF size is its length less 8; none longer than `LIMIT-15`; and no sniffer examines more than 64 KiB of any tile |
 | `fuzz_raster_index` | one raster index block (kind 9, `docs/RASTER.md`) | a block that parses encodes back to the same bytes; every level starts where the last ended and holds `cols * rows` tiles in the grid; every tile the lookup is asked for is found; an inline tile has its bytes (its checksum is the reader's to check when the tile is read, not the parser's); a tile in a chunk names a chunk the level has and every chunk has a tile; a tile that is not stored carries zeros; the chunk blocks the tiles describe are exactly as long as their tiles; a count in the header is checked against the block's length before anything is sized by it |
@@ -23,6 +23,9 @@ The fifteen targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> Str
 | `fuzz_scene_plan` | seven bytes (strokes, fills, texts, rasters, raster bands, batch limit, split), then a paint order payload and a clip payload (capabilities 23 and 26, `docs/PAINT.md` sections 2.2 and 5.3) | the plan names every item once; a plan that gave up equals the legacy plan; the clip tree has parents before children, depths 1 to 8 with the bits that follow, runs inside their batches, and every item is in a run or counted in a `ClipUnbuildable`; building twice gives the same answer |
 | `fuzz_calibration` | one calibration block (kind 11, `docs/CALIBRATION.md`, ADR 0019) | a block that parses encodes back to the same bytes; it has a scale or a georeference; an accepted affine passes NP-19; the point count is inside its cap and was checked before the tail was sized; a georeference names a CRS id or carries a definition; the residual check of `pvec validate` runs without panicking |
 | `fuzz_budget_walk` | `[local ceiling][host cap][host says no every nth call]`, then pairs of `[op][size or index]` (pvec#337, issue 350) | the accountant and the host hold the same bytes after every step; a refusal leaves both where they were and a local refusal never reaches the host; the host never holds more than it allowed or is released bytes it did not hold; every reservation dropped leaves both at zero |
+| `fuzz_identity_blocks` | `[entities: u8][header length: u16 le]`, the header block bytes, then one id page (kind 13 and 14, `docs/IDENTITY.md`, issue 347) | the section is refused whole with its `IDENT-NN` or `LIMIT-20` rule and the file still opens with every block in place; one that is read has an id below `next_id` for every entity, no id twice, no `changed_at` above the ordinal, ids equal to entity ids at ordinal 0, and every id resolves `Exact` at its own revision; nothing is sized from a count before the bytes are checked |
+| `fuzz_id_map` | one id map (`PVIM`, `docs/IDENTITY.md`) | refused with `IDENT-09` or encoded back to the same bytes, which also says its keys are strictly ascending, with every id below `next_id`; the key count fits the bytes |
+| `fuzz_identity_carry` | `[revisions][alphabet]` then a script of keys and digests per revision, or with the top bit set a previous map with bits flipped (issue 347) | no id live for two keys, a key keeps its id, a key not in the previous map gets an id at or above its `next_id`, no retired id comes back and each answers `Gone`, `next_id` never falls, the map a compile writes parses and is named by the header's digest; a previous map that is not the parent's is refused with `IDENT-07` |
 | `fuzz_source_revision` | one source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346) | a record that parses encodes back to the same bytes; its label is inside 255 bytes and is UTF-8; the size is held to `LIMIT-19` before anything is read |
 
 Each target asserts these, so a parser that accepts something it should have refused is a crash, as well as one that panics.
@@ -44,7 +47,38 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 `fuzz_budget_walk` is the seventeenth (issue 350, `HostBudget` of pvec#337). Its seeds are nine scripts by hand (nothing refused, the host refusing, the local ceiling refusing, both, a drop of nothing, a host with a cap of zero) and thirty-two from a fixed generator. They run in `cargo test -p pvec-fuzz --test targets` and `--test issue_e43_targets` and reach `ok`, `host`, `local` and `both`. It runs in `tools/fuzz.sh` with the others. It has not run under libFuzzer yet.
 
-Owed from issue 350, and not built here: the targets for the identity blocks, the id map and the id carry (they wait for pvec#347), the sub-block table (pvec#344 has not landed), and the extension of `fuzz_decompress_boundary` over `decompress_into` (pvec#336 has not landed). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) already cover those two rows of the issue. The four hour run per target has not been made.
+Owed from issue 350, and not built here: the sub-block table (pvec#344 has not landed). `fuzz_decompress_boundary` is extended over `decompress_into` and a recycled buffer (pvec#336). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) already cover those two rows of the issue. The four hour run per target has not been made.
+
+## Run of issue 410 (2026-12-13)
+
+This is a partial run of the other fifteen targets, made on the NAS (HIGARA, native x86_64, 6 cpus) from main at 89b94b3 (the sources of the run), in one fenced container at a time (2 cpus, 3 GiB, no swap) with libFuzzer from nightly Rust and `cargo-fuzz`, with `-rss_limit_mb=500 -timeout=10`. The driver is `tools/fuzz.sh`-shaped but chunked by waves: five targets run concurrently inside the container for 25.7 minutes of wall clock, then the next five, then the last five, one corpus volume per target, seeded by `seed-corpus`. MARS was shut down and the MacBook already held its two runs, so there was no second host. Five targets share two cpus, so each target had about 0.4 cpu for 25.7 minutes, roughly 10 cpu-minutes. That is **not** the 4 hour budget: each target got about 10 cpu-minutes against the 4 hours the acceptance asks for. The issue stays open for the remaining time.
+
+| target | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | result |
+|---|---|---|---|---|---|---|---|
+| fuzz_header | 1544 | 12,609,539 | 8,161 | 298 | 257 / 423 | 0 | no crash |
+| fuzz_directory_traversal | 1544 | 3,040,668 | 1,968 | 252 | 257 / 1056 | 0 | no crash |
+| fuzz_immediate_blocks | 1544 | 23,583,280 | 15,264 | 277 | 46 / 89 | 0 | no crash |
+| fuzz_advanced_blocks | 1544 | 9,509,943 | 6,155 | 254 | 57 / 248 | 0 | no crash |
+| fuzz_component_streams | 1544 | 3,492,214 | 2,260 | 253 | 9 / 156 | 0 | no crash |
+| fuzz_raster_index | 1541 | 18,519,228 | 12,009 | 478 | 69 / 102 | 0 | no crash |
+| fuzz_raster_headers | 1541 | 56,837,981 | 36,859 | 332 | 147 / 505 | 0 | no crash |
+| fuzz_raster_plan | about 190 (stopped by the finding) | 11,209 | 30 | 359 | 16 / 131 | 2 | timeout, see below |
+| fuzz_raster_archive | 1541 | 2,124,477 | 1,377 | 271 | 1091 / 1969 | 0 | no crash |
+| fuzz_spill_writer | 1541 | 64,303 | 41 | 392 | 61 / 733 | 0 | no crash, very slow (41 exec/s) |
+| fuzz_calibration | 1541 | 1,309,661 | 849 | 256 | 71 / 706 | 0 | no crash |
+| fuzz_fill_paint | 1541 | 17,138,756 | 11,114 | 263 | 45 / 266 | 0 | no crash |
+| fuzz_scene_plan | 1541 | 2,825,763 | 1,831 | 264 | 122 / 430 | 0 | no crash |
+| fuzz_source_revision | 1541 | 49,695,819 | 32,228 | 266 | 47 / 69 | 0 | no crash |
+| fuzz_budget_walk | 1541 | 10,439,570 | 6,770 | 261 | 41 / 158 | 0 | no crash |
+
+No out-of-memory and no panic in any target. `fuzz_raster_plan` stopped at its first timeout, so it ran for about 190 seconds and not the 1541 of its wave.
+
+### fuzz_raster_plan: a 116 byte input that runs past the 10 second timeout
+
+libFuzzer wrote a `slow-unit` (over 1 s) and a `timeout` (over 10 s) input, both 116 bytes. The timeout input is (hex): ffffffff 24ffffff 00200406 00000000 00000200 ff00ffff ffffffff 00000000 0000f03f 00000000 00000400 00000000 000000c5 00000000 0000f03f 00000000 00000000 00000000 00000000 00000000 65cdcd00 00000000 65cdcdc1 00000000 65edcd41 00000000 65cdcd41 95d626e8 0b2e113e. The frame reads as a grid of 4,294,967,295 by 4,294,967,076 pixels, 32 levels and 256 pixel tiles, with a viewport box and a scale; I have not yet confirmed which loop in `plan_raster` is slow, so I do not say here that it is the tile range walk. The run happened at about 0.4 cpu, so the time on a full cpu is shorter, and the cost and the fix have not been measured yet. A regression input and a fix PR follow the bug rule (red first); they are not in this PR.
+
+What did not run: the 4 hour budget for any of the fifteen, arm64, the checksum gate off (`--no-checksum-gate`) variant, and a second host.
+
 
 ## Seed corpus
 
@@ -154,7 +188,7 @@ None. Neither the 187 million libFuzzer executions of the smoke runs, the 3.17 b
 
 ## Capability matrix
 
-`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (twenty-two, with the outcome written in the fixture), builds the four readers (`S_old`, `S_new`, `S_raster`, this build), and checks that each declared pair keeps its outcome, that every one of the 4 x 24 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
+`crates/pvec-fuzz/tests/capability_matrix.rs` is an ordinary test. It reads the pairs P7.6 declared in `tests/compat/matrix.txt` (twenty-seven, with the outcome written in the fixture), builds the five readers (`S_old`, `S_new`, `S_raster`, the tagged 0.1.0 reader, this build), and checks that each declared pair keeps its outcome, that every one of the 5 x 29 reader and file crossings is consistent (`negotiate` refuses exactly when `open` does, with the same rule; a degraded open skips only declared capabilities and validates; negotiation is deterministic) and that the geometry read is the same whichever reader opens the file. Another test edits a declared outcome and shows the harness disagrees, which is what turns the matrix red when an outcome changes.
 
 ## Running it
 
@@ -171,8 +205,19 @@ Crash reproducers come back to `.fuzz-out/<run>/<host>/<target>/`. Hosted CI is 
 ## What is not claimed
 
 * The nightly of the two raster targets ran 4.0 h each on MARS (see "The raster targets"); the other six targets were not rerun. It was one container each, one cpu, so the counts are one core's.
-* `fuzz_raster_plan` (pvec#220) has run 300 seconds on mars (native x86_64) and no other time: 12,390 executions with no crash, the row above. It has not run for the 4 hour budget of the others and has not run on arm64 at all. The throughput is 41 executions a second against thousands for the others, because one input can make the plan look at a window of a million cells at several levels, which is the bound that the plan keeps (`MAX_WINDOW_CELLS`) and not a stall; mars was also loaded by other jobs during the run (its load average was above 40).
+* `fuzz_raster_plan` (pvec#220) has run 300 seconds on mars (native x86_64) and no other time: 12,390 executions with no crash, the row above. It has not run for the 4 hour budget of the others and has not run on arm64 at all. The throughput is 41 executions a second against thousands for the others, because one input could make the plan look at a window of a million cells, which was the old bound (`MAX_WINDOW_CELLS`, now 65,536 after the slow unit of pvec#410); mars was also loaded by other jobs during the run (its load average was above 40).
 * Four of the six targets ran 1.94 hours, not 4 (see the long run above); only `fuzz_directory_traversal` and `fuzz_decompress_boundary` ran the full 4 hours, on x86_64 only. Neither architecture ran every target for 4 hours. All six passed 10^6 executions with no crash, so the open part is the extra two hours of coverage guided search on those four, and the claim P8.7 needs to freeze the security limits rests on that.
 * The x86_64 results are 120 seconds, not the stated 300. The arm64 ones are the stated budget.
 * The P8.1 benchmark corpus and the EPIC O gold fixtures are not in the seed corpus (see above), and the P2.8 and P4.8 conformance gates they would be judged by are not on main.
 * Fuzzing the exporters, converters and a WASM host embedding is out of scope (phase 6, EPICs N, O and M).
+
+## The long run (issue 350, E4.3)
+
+`fuzz_vector_plan` (pvec#345) and `fuzz_decompress_boundary` (extended over `decompress_into` and a recycled buffer, pvec#336) each ran the full 4 hours (14,400 s, eight chunks of 1,800 s) from 2026-12-13 00:34Z to 04:33Z. Both ran together in one fenced container on the MacBook (arm64, `--cpus 2 --memory 3g`, one libFuzzer process each, `-rss_limit_mb=1200 -timeout=10`), at head 74cfc0a. No crash, no out-of-memory kill, and no assertion failure.
+
+| target | host | platform | time | executions | exec/s | corpus | peak RSS |
+|---|---|---|---|---|---|---|---|
+| `fuzz_vector_plan` | macbook | native arm64 | 4.0 h (14,400 s) | 266,567,463 | about 20,000 | 18 -> 1,246 | 482 MB |
+| `fuzz_decompress_boundary` | macbook | native arm64 | 4.0 h (14,400 s) | 212,032,386 | about 15,000 | 433 -> 887 | 444 MB |
+
+Each target also got one `timeout` artifact, in chunk 1 (about 01:33Z), both reported as "timeout after 1143 seconds" at the same moment. The two inputs (22,664 bytes and 53 bytes) replay in 25 ms and 21 ms, so the stall was the host (the Docker VM paused on a busy MacBook) and not the input. Chunk 1 ended early because libFuzzer exits on a timeout, and the next chunk resumed from the corpus, so the seconds are counted per chunk and chunk 1 ran fewer executions than the others. The logs and the artifacts are in the docker volume `pv350-fuzz-out`. The other fifteen targets still owe their four hours, so the freeze row stays open.

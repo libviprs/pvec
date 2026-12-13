@@ -11,6 +11,7 @@
 //! `next_id`, in ascending `EntityId` order, and an id below `next_id` that no live entity holds is retired by definition,
 //! so a retired id is never handed out again. The rules and layouts are `docs/IDENTITY.md`.
 
+use crate::compress::{Codec, compress};
 use crate::integrity::sha256;
 use crate::writer::RawBlock;
 use pvec_capabilities::CapabilityId;
@@ -26,6 +27,12 @@ pub const IDENTITY_HEADER_KIND: u16 = 13;
 /// The block kind of an id page.
 pub const IDENTITY_IDS_KIND: u16 = 14;
 
+/// The block kind of a lookup page: reserved and specified under capability 30, no writer emits it yet (`docs/IDENTITY.md` section 8).
+pub const IDENTITY_LOOKUP_KIND: u16 = 15;
+
+/// The block kind of the identity index: reserved and specified under capability 30, no writer emits it yet.
+pub const IDENTITY_INDEX_KIND: u16 = 16;
+
 /// LIMIT-20: the most bytes the header block may be stored as or decode to.
 pub const MAX_IDENTITY_HEADER_BYTES: u32 = 1_024;
 
@@ -36,12 +43,9 @@ pub const IDS_PER_PAGE: u32 = 32_768;
 pub const MAX_KEY_BYTES: usize = 1_024;
 
 const VERSION: u16 = 1;
-/// version, scheme, ordinal, next_id, lineage, parent, id_map.
-const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32;
-/// A row of an id page: the id and the revision it last changed at.
+const HEADER_LEN: usize = 2 + 2 + 4 + 8 + 16 + 32 + 32 + 2 + 2 + 4 + 24;
 const ROW: usize = 8 + 4;
 const MAP_MAGIC: [u8; 4] = *b"PVIM";
-/// magic, version, scheme, ordinal, next_id, lineage, count.
 const MAP_FIXED: usize = 4 + 2 + 2 + 4 + 8 + 16 + 4;
 
 /// Why identity was refused. The section is, and the file is not.
@@ -71,6 +75,8 @@ pub enum IdentityError {
     Directory,
     /// IDENT-11: more ids than a u64 holds, or more revisions than a u32 counts.
     Overflow,
+    /// IDENT-05: a successor record that names a live id as retired, an id the table does not hold as its successor, or that is out of order.
+    Successor,
 }
 
 impl IdentityError {
@@ -87,6 +93,7 @@ impl IdentityError {
             IdentityError::Malformed => "IDENT-09",
             IdentityError::Directory => "IDENT-10",
             IdentityError::Overflow => "IDENT-11",
+            IdentityError::Successor => "IDENT-05",
         }
     }
 }
@@ -118,6 +125,9 @@ impl fmt::Display for IdentityError {
                 write!(f, "the identity blocks are duplicated or have a field set that must be zero ({r})")
             }
             IdentityError::Overflow => write!(f, "the lineage ran out of ids or revisions ({r})"),
+            IdentityError::Successor => {
+                write!(f, "a successor record names a live id as retired or an id no entity holds ({r})")
+            }
         }
     }
 }
@@ -140,9 +150,13 @@ pub struct IdentityHeader {
     pub scheme: u16,
     /// SHA-256 of the id map this compile wrote.
     pub id_map: [u8; 32],
+    /// How the id pages are laid out: 0 rows, 1 delta. This reader refuses a table that names 1.
+    pub page_encoding: u16,
+    /// Bit 0 a lookup page is present, bit 1 successor records are present, bit 2 a weak list is present. Bits this reader does not know are ignored.
+    pub flags: u32,
 }
 
-/// The bytes of a header: the version, scheme, ordinal, `next_id`, lineage, parent and id map digest, little-endian.
+/// The bytes of a header: the version, scheme, ordinal, `next_id`, lineage, parent, id map digest, page encoding and flags, little-endian, with the reserved bytes zero.
 pub fn encode_header(h: &IdentityHeader) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN);
     out.extend_from_slice(&VERSION.to_le_bytes());
@@ -152,10 +166,14 @@ pub fn encode_header(h: &IdentityHeader) -> Vec<u8> {
     out.extend_from_slice(&h.lineage);
     out.extend_from_slice(&h.parent);
     out.extend_from_slice(&h.id_map);
+    out.extend_from_slice(&h.page_encoding.to_le_bytes());
+    out.extend_from_slice(&[0; 2]);
+    out.extend_from_slice(&h.flags.to_le_bytes());
+    out.extend_from_slice(&[0; 24]);
     out
 }
 
-/// Parses a header: the size held to LIMIT-20 first, then the version and the length exactly.
+/// Parses a header: the size held to LIMIT-20 first, then the version, the length exactly and the page encoding. Flag bits and reserved bytes are not refused.
 pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError> {
     if b.len() > MAX_IDENTITY_HEADER_BYTES as usize {
         return Err(IdentityError::TooLarge { declared: b.len() as u64 });
@@ -163,7 +181,13 @@ pub fn decode_header(b: &[u8]) -> Result<IdentityHeader, IdentityError> {
     if b.len() != HEADER_LEN || u16::from_le_bytes([b[0], b[1]]) != VERSION {
         return Err(IdentityError::Malformed);
     }
+    let page_encoding = u16::from_le_bytes([b[96], b[97]]);
+    if page_encoding > 1 {
+        return Err(IdentityError::Malformed);
+    }
     Ok(IdentityHeader {
+        page_encoding,
+        flags: u32::from_le_bytes(b[100..104].try_into().expect("four bytes")),
         scheme: u16::from_le_bytes([b[2], b[3]]),
         ordinal: u32::from_le_bytes(b[4..8].try_into().expect("four bytes")),
         next_id: u64::from_le_bytes(b[8..16].try_into().expect("eight bytes")),
@@ -198,6 +222,7 @@ pub struct IdentityTable {
     changed_at: Vec<u32>,
     /// (id, entity) ascending by id: what answers "which entity holds this id" without a scan.
     by_id: Vec<(u64, u32)>,
+    successors: Vec<(u64, u64)>,
 }
 
 impl IdentityTable {
@@ -239,7 +264,7 @@ impl IdentityTable {
         {
             return Err(IdentityError::Pages);
         }
-        Ok(IdentityTable { header, ids, changed_at, by_id })
+        Ok(IdentityTable { header, ids, changed_at, by_id, successors: Vec::new() })
     }
 
     /// The table of a first revision of `count` entities: no page is written for it, the id is the entity id.
@@ -249,6 +274,30 @@ impl IdentityTable {
             (0..u64::from(count)).map(StableId::new).collect(),
             vec![0; count as usize],
         )
+    }
+
+    /// The table with successor records: each names a retired id and the live id that took its place, ascending by the retired id (IDENT-05).
+    pub fn with_successors(
+        mut self,
+        records: Vec<(StableId, StableId)>,
+    ) -> Result<IdentityTable, IdentityError> {
+        if self.header.ordinal == 0 {
+            return Err(IdentityError::Contradiction);
+        }
+        let mut out: Vec<(u64, u64)> = Vec::with_capacity(records.len());
+        for (retired, live) in records {
+            let (r, l) = (retired.get(), live.get());
+            let ordered = out.last().is_none_or(|p| p.0 < r);
+            let retired_ok = r < self.header.next_id && self.by_id.binary_search_by_key(&r, |p| p.0).is_err();
+            let live_ok = self.by_id.binary_search_by_key(&l, |p| p.0).is_ok();
+            if !(ordered && retired_ok && live_ok) {
+                return Err(IdentityError::Successor);
+            }
+            out.push((r, l));
+        }
+        self.successors = out;
+        self.header.flags |= 3;
+        Ok(self)
     }
 
     /// The number of entities.
@@ -286,11 +335,13 @@ impl IdentityTable {
                     Resolution::Changed(e)
                 }
             }
-            Err(_) => Resolution::Gone,
+            Err(_) => match self.successors.binary_search_by_key(&id.get(), |p| p.0) {
+                Ok(i) => Resolution::Successor(StableId::new(self.successors[i].1)),
+                Err(_) => Resolution::Gone,
+            },
         }
     }
 
-    /// The kind 13 block and, from the second revision, the kind 14 pages, in the order the writers place them.
     pub(crate) fn blocks(&self) -> Vec<RawBlock> {
         let raw = |kind: u16, cell: u32, count: u32, stored: Vec<u8>| RawBlock {
             kind,
@@ -304,6 +355,14 @@ impl IdentityTable {
             uncompressed_length: stored.len() as u32,
             stored,
         };
+        let packed = |mut block: RawBlock| {
+            let deflated = compress(Codec::Deflate, &block.stored);
+            if deflated.len() < block.stored.len() && deflated.len() * 32 >= block.stored.len() {
+                block.codec = Codec::Deflate.id();
+                block.stored = deflated;
+            }
+            block
+        };
         let mut out = vec![raw(IDENTITY_HEADER_KIND, 0, 1, encode_header(&self.header))];
         if self.header.ordinal > 0 {
             for (page, (ids, changed)) in self
@@ -312,16 +371,40 @@ impl IdentityTable {
                 .zip(self.changed_at.chunks(IDS_PER_PAGE as usize))
                 .enumerate()
             {
-                let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
-                b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
-                out.push(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b));
+                let b: Vec<u8> = if self.header.page_encoding == 1 {
+                    let mut b = Vec::new();
+                    put_deltas(ids.iter().map(|i| i.get()), &mut b);
+                    put_deltas(changed.iter().map(|c| u64::from(*c)), &mut b);
+                    b
+                } else {
+                    let mut b: Vec<u8> = ids.iter().flat_map(|i| i.get().to_le_bytes()).collect();
+                    b.extend(changed.iter().flat_map(|c| c.to_le_bytes()));
+                    b
+                };
+                out.push(packed(raw(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
+            }
+            if self.header.flags & 1 != 0 {
+                let mut firsts = Vec::new();
+                for (page, rows) in self.by_id.chunks(IDS_PER_PAGE as usize).enumerate() {
+                    firsts.extend_from_slice(&rows[0].0.to_le_bytes());
+                    let b: Vec<u8> = rows
+                        .iter()
+                        .flat_map(|(i, e)| i.to_le_bytes().into_iter().chain(e.to_le_bytes()))
+                        .collect();
+                    out.push(packed(raw(IDENTITY_LOOKUP_KIND, page as u32, rows.len() as u32, b)));
+                }
+                firsts.extend_from_slice(&(self.successors.len() as u32).to_le_bytes());
+                for (retired, live) in &self.successors {
+                    firsts.extend_from_slice(&retired.to_le_bytes());
+                    firsts.extend_from_slice(&live.to_le_bytes());
+                }
+                firsts.extend_from_slice(&0u32.to_le_bytes());
+                out.push(packed(raw(IDENTITY_INDEX_KIND, 0, 1, firsts)));
             }
         }
         out
     }
 
-    /// A table from its header and the page blocks as the reader found them: `pages` is `(cell, count, bytes)` of every kind 14
-    /// entry in directory order, and `entities` is how many entities the file holds. The page structure is IDENT-03.
     pub(crate) fn from_pages(
         header: IdentityHeader,
         entities: u64,
@@ -344,19 +427,34 @@ impl IdentityTable {
                 || *count == 0
                 || *count > IDS_PER_PAGE
                 || (!full && !last)
-                || bytes.len() != *count as usize * ROW
+                || (header.page_encoding == 0 && bytes.len() != *count as usize * ROW)
             {
                 return Err(IdentityError::Pages);
             }
             let n = *count as usize;
-            ids.extend(
-                bytes[..n * 8]
-                    .chunks_exact(8)
-                    .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
-            );
-            changed.extend(
-                bytes[n * 8..].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
-            );
+            if header.page_encoding == 1 {
+                let mut at = 0;
+                let page_ids = read_deltas(bytes, &mut at, n).ok_or(IdentityError::Pages)?;
+                let page_changed = read_deltas(bytes, &mut at, n).ok_or(IdentityError::Pages)?;
+                if at != bytes.len() {
+                    return Err(IdentityError::Pages);
+                }
+                ids.extend(page_ids.into_iter().map(StableId::new));
+                for c in page_changed {
+                    changed.push(u32::try_from(c).map_err(|_| IdentityError::Pages)?);
+                }
+            } else {
+                ids.extend(
+                    bytes[..n * 8]
+                        .chunks_exact(8)
+                        .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
+                );
+                changed.extend(
+                    bytes[n * 8..]
+                        .chunks_exact(4)
+                        .map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
+                );
+            }
             total += u64::from(*count);
         }
         if total != entities {
@@ -415,7 +513,6 @@ impl IdMap {
             ordinal: u32::from_le_bytes(b[8..12].try_into().expect("four bytes")),
             next_id: u64::from_le_bytes(b[12..20].try_into().expect("eight bytes")),
             lineage: b[20..36].try_into().expect("sixteen bytes"),
-            // every record is at least 22 bytes, so the bytes bound what is allocated
             records: Vec::with_capacity(count.min(b.len() / 22)),
         };
         let mut at = MAP_FIXED;
@@ -577,7 +674,6 @@ pub fn carry(
             )
         }
     };
-    // join by exact key bytes: both sides are ascending, so one merge walk finds every key the map holds
     let mut held: Vec<Option<IdMapRecord>> = vec![None; entities.len()];
     if let Some(m) = &old {
         let mut j = 0;
@@ -605,14 +701,181 @@ pub fn carry(
             }
         }
     }
-    let mut header = IdentityHeader { lineage, ordinal, parent, next_id, scheme, id_map: [0; 32] };
+    let mut header = IdentityHeader {
+        lineage,
+        ordinal,
+        parent,
+        next_id,
+        scheme,
+        id_map: [0; 32],
+        page_encoding: 0,
+        flags: 0,
+    };
     let table = IdentityTable::new(header.clone(), ids.clone(), changed.clone())?;
     let map = id_map(&header, entities, &table)?;
     header.id_map = sha256(&map);
     Ok((IdentityTable::new(header, ids, changed)?, map))
 }
 
-/// The entities a file holds, from its directory: the hot blocks outside the straddler cells and the advanced records.
+fn put_varint(mut v: u64, out: &mut Vec<u8>) {
+    while v >= 0x80 {
+        out.push((v as u8 & 0x7F) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+
+fn read_varint(b: &[u8], at: &mut usize) -> Option<u64> {
+    let mut v = 0u64;
+    let mut shift = 0;
+    loop {
+        let byte = *b.get(*at)?;
+        *at += 1;
+        if shift == 63 && byte > 1 {
+            return None;
+        }
+        v |= u64::from(byte & 0x7F) << shift;
+        if byte & 0x80 == 0 {
+            return Some(v);
+        }
+        shift += 7;
+        if shift > 63 {
+            return None;
+        }
+    }
+}
+
+fn put_deltas(values: impl Iterator<Item = u64>, out: &mut Vec<u8>) {
+    let mut prev = 0u64;
+    let mut run: Option<(i64, u64)> = None;
+    for v in values {
+        let d = v.wrapping_sub(prev) as i64;
+        prev = v;
+        run = match run {
+            Some((rd, n)) if rd == d => Some((rd, n + 1)),
+            Some((rd, n)) => {
+                put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+                put_varint(n, out);
+                Some((d, 1))
+            }
+            None => Some((d, 1)),
+        };
+    }
+    if let Some((rd, n)) = run {
+        put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+        put_varint(n, out);
+    }
+}
+
+fn read_deltas(b: &[u8], at: &mut usize, count: usize) -> Option<Vec<u64>> {
+    let mut out = Vec::with_capacity(count);
+    let mut prev = 0u64;
+    while out.len() < count {
+        let z = read_varint(b, at)?;
+        let run = read_varint(b, at)?;
+        if run == 0 || run > (count - out.len()) as u64 {
+            return None;
+        }
+        let d = ((z >> 1) as i64) ^ -((z & 1) as i64);
+        for _ in 0..run {
+            prev = prev.wrapping_add(d as u64);
+            out.push(prev);
+        }
+    }
+    Some(out)
+}
+
+pub(crate) struct Index {
+    pub(crate) firsts: Vec<u64>,
+    pub(crate) successors: Vec<(u64, u64)>,
+}
+
+pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
+    use IdentityError::Malformed;
+    let word = |at: usize| -> Result<usize, IdentityError> {
+        let w = b.get(at..at + 4).ok_or(Malformed)?;
+        Ok(u32::from_le_bytes(w.try_into().expect("four bytes")) as usize)
+    };
+    let at = pages.checked_mul(8).ok_or(Malformed)?;
+    let u64s = |s: &[u8]| u64::from_le_bytes(s.try_into().expect("eight bytes"));
+    let firsts: Vec<u64> = b.get(..at).ok_or(Malformed)?.chunks_exact(8).map(u64s).collect();
+    if firsts.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(Malformed);
+    }
+    let count = word(at)?;
+    let end = count.checked_mul(16).and_then(|n| n.checked_add(at + 4)).ok_or(Malformed)?;
+    let successors: Vec<(u64, u64)> = b
+        .get(at + 4..end)
+        .ok_or(Malformed)?
+        .chunks_exact(16)
+        .map(|c| (u64s(&c[..8]), u64s(&c[8..])))
+        .collect();
+    if successors.windows(2).any(|w| w[0].0 >= w[1].0) {
+        return Err(Malformed);
+    }
+    let weak = word(end)?;
+    if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
+        return Err(Malformed);
+    }
+    Ok(Index { firsts, successors })
+}
+
+pub(crate) fn decode_lookup_page(
+    bytes: &[u8],
+    count: u32,
+    first: u64,
+    entities: u64,
+) -> Result<Vec<(u64, u32)>, IdentityError> {
+    const LOOKUP_ROW: usize = 8 + 4;
+    if bytes.len() != count as usize * LOOKUP_ROW {
+        return Err(IdentityError::Pages);
+    }
+    let rows: Vec<(u64, u32)> = bytes
+        .chunks_exact(LOOKUP_ROW)
+        .map(|c| {
+            (
+                u64::from_le_bytes(c[..8].try_into().expect("eight bytes")),
+                u32::from_le_bytes(c[8..].try_into().expect("four bytes")),
+            )
+        })
+        .collect();
+    if rows.first().is_none_or(|r| r.0 != first)
+        || rows.windows(2).any(|w| w[0].0 >= w[1].0)
+        || rows.iter().any(|r| u64::from(r.1) >= entities)
+    {
+        return Err(IdentityError::Pages);
+    }
+    Ok(rows)
+}
+
+/// The successor records the keys prove: for each (old key, new key), the id the old key held in `previous` (the map of the parent revision) and the id the new key holds in `current`. Both keys must be in their maps, and the old key must be gone from `current` (IDENT-05).
+pub fn prove_successors(
+    previous: &[u8],
+    current: &[u8],
+    links: &[(&[u8], &[u8])],
+) -> Result<Vec<(StableId, StableId)>, IdentityError> {
+    let p = IdMap::decode(previous).map_err(|_| IdentityError::WrongMap)?;
+    let c = IdMap::decode(current).map_err(|_| IdentityError::WrongMap)?;
+    if p.lineage != c.lineage || p.scheme != c.scheme || p.ordinal.checked_add(1) != Some(c.ordinal) {
+        return Err(IdentityError::WrongMap);
+    }
+    let mut out = Vec::with_capacity(links.len());
+    for (old, new) in links {
+        let (Some(o), Some(n)) = (p.get(old), c.get(new)) else {
+            return Err(IdentityError::Successor);
+        };
+        if c.get(old).is_some() {
+            return Err(IdentityError::Successor);
+        }
+        out.push((o.id, n.id));
+    }
+    out.sort_unstable_by_key(|r| r.0.get());
+    if out.windows(2).any(|w| w[0].0 == w[1].0) {
+        return Err(IdentityError::Successor);
+    }
+    Ok(out)
+}
+
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
     entries
         .iter()

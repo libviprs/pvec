@@ -153,7 +153,7 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 and 14 belong to capability 30) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 16 belong to capability 30) names another capability, or none",
     ),
 ];
 
@@ -161,13 +161,15 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
 /// (ADR 0018, ADR 0019). A block of one of these kinds must name its owner in its directory entry (`NEGOTIATE-06`);
 /// a reader that implements the owner is handed the block, and one that does not skips it as a kind it does
 /// not know. `DIR-02` is untouched: a kind the format defines still names no capability.
-pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 6] = [
+pub const CAPABILITY_OWNED_KINDS: [(u16, &str, CapabilityId); 8] = [
     (9, "raster_index", CapabilityId::new(21)),
     (10, "raster_tiles", CapabilityId::new(21)),
     (11, "calibration", CapabilityId::new(22)),
     (12, "source_revision", CapabilityId::new(29)),
     (13, "identity_header", CapabilityId::new(30)),
     (14, "identity_ids", CapabilityId::new(30)),
+    (15, "identity_lookup", CapabilityId::new(30)),
+    (16, "identity_index", CapabilityId::new(30)),
 ];
 
 impl fmt::Display for Refusal {
@@ -449,8 +451,6 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
     for d in &manifest.capabilities {
         let known = reg.get(d.id);
         if let Some(c) = known {
-            // only a required capability can make the file need a newer reader: an optional one is skippable by
-            // definition, which is the same reason the writer's hoist leaves it out of `min_reader`
             if c.min_reader > reader.version
                 && (d.requirement == Requirement::Required || c.requirement == Requirement::Required)
             {
@@ -503,12 +503,10 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
                     SkipReason::NotImplemented
                 }));
             }
-            // a newer minor of a supported major only adds, so the file opens
             Some(_) => {}
         }
     }
 
-    // looked up by id for every block, so it is a map: a manifest and a directory can both be large
     let by_id: std::collections::HashMap<u32, &Declared> =
         manifest.capabilities.iter().map(|d| (d.id.get(), d)).collect();
     let declared = |id: u32| by_id.get(&id).copied();
@@ -527,8 +525,6 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
             }
         }
         let by_capability = capability.and_then(|c| skipped_reason.get(&c.get()).copied());
-        // a kind a capability owns (CONTAINER.md 5.4 item 2): handed to the owner when this reader implements
-        // it, skipped as a kind it does not know otherwise
         let owner = CAPABILITY_OWNED_KINDS.iter().find(|(k, _, _)| *k == e.kind).map(|(_, _, o)| *o);
         if let Some(owner) = owner {
             if capability != Some(owner) {
@@ -555,7 +551,6 @@ pub fn negotiate(manifest: &Manifest, entries: &[BlockEntry], reader: &ReaderCap
                 stored_length: e.stored_length,
                 reason,
             });
-            // a skipped block's capability is in the report even when the reader implements it
             if let Some(c) = capability {
                 if skipped_reason.insert(c.get(), reason).is_none() {
                     let d = declared(c.get());
@@ -652,7 +647,7 @@ when it is set (`DIR-04`);\n\
 * a block with a codec the reader does not know is skipped on the same terms (`DIR-05`);\n\
 * a block whose capability the reader skipped is skipped with it;\n\
 * a block of a kind a capability owns (kinds 9 and 10, which belong to capability 21, kind 11, which belongs to \
-capability 22, kind 12, which belongs to capability 29, and kinds 13 and 14, which belong to capability 30; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
+capability 22, kind 12, which belongs to capability 29, and kinds 13 to 16, which belong to capability 30; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
 know, naming the capability from its entry, when it does not. It must name its owner and no other capability \
 (`NEGOTIATE-06`).\n\n\
 A skipped block is not fetched, not checksummed, not decompressed, not parsed and not counted in a read plan, and \

@@ -42,6 +42,10 @@ eval.rs: CurveEval::transformed(&self, m: &Transform2) -> Result<Curve, PvecErro
 eval.rs: impl CurveEval for Curve
 hit.rs: pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64>
 hit.rs: pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool
+identity.rs: PvecReader::identity(&self) -> Result<Option<IdentityHeader>, PvecError>
+identity.rs: PvecReader::stable_ids(&self) -> Result<Vec<(EntityId, StableId)>, PvecError>
+identity.rs: PvecReader::resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError>
+identity.rs: PvecReader::identity_ranges(&self, entities: &[EntityId], ids: &[StableId]) -> Result<Vec<Range<u64>>, PvecError>
 lib.rs: pub mod components
 lib.rs: pub mod unstable
 lib.rs: pub use bounds::{Bounds2, CurveRef}
@@ -52,7 +56,8 @@ lib.rs: pub use hit::{curve_distance, curve_meets_box}
 lib.rs: pub use manifest::Manifest
 lib.rs: pub use pick::{EntityIdBatch, Pick, PickIndex, PickTolerance, RectMode}
 lib.rs: pub use pvec_capabilities::CapabilityId
-lib.rs: pub use pvec_entity::EntityId
+lib.rs: pub use pvec_container::identity::{IdentityHeader, Resolution}
+lib.rs: pub use pvec_entity::{EntityId, StableId}
 lib.rs: pub use pvec_geometry::{Curve, Domain, Point2, Side, Transform2}
 lib.rs: pub use reader::PvecReader
 lib.rs: pub use tessellate::{ Conformance, TessScratch, Tessellate, Tessellation, TessellationContext, TessellationReport, }
