@@ -21,8 +21,7 @@ Each component stream carries its own stream version (ADR 0014), and that is its
 file-local `EntityId`s and source-space bounds. Hit testing on exact geometry is analytic, never against a
 tessellation, and a Tier 0 preview and its exact replacement answer with the same id and bounds. The
 tolerance is in screen pixels and converts through the scale of a `Transform2`. `EntityIdBatch` is one
-flat `u32` array. The index is filled by the caller for now, because the facade reader does not decode
-curves yet, and it refuses any id the file's entity count does not cover. The anisotropic screen context of
+flat `u32` array. `fill_from_reader` fills the index with every entity of the file and `fill_region` with the entities of the cells whose blocks touch a rectangle, reading only those blocks. A query then looks only at the entries in the grid cells it touches, so it does not scan the index, and `last_query_examined` says how many it looked at. The caller can still insert entries by hand, and the index refuses any id the file's entity count does not cover. The anisotropic screen context of
 P7.2 and the full packed layout of P7.3 are not here yet.
 ## Reading curves back
 
@@ -94,6 +93,7 @@ What each item is after the promotion, and the semver rule it carries.
 | `Tessellate::tessellate_into`, `TessScratch`, `TessellationReport` | root | stable since E2.3, additive |
 | `curve_distance`, `curve_meets_box` | root | stable since E2.5, additive |
 | `ArtifactDescriptor`, `SourceRevision`, `PvecReader::descriptor`, `PvecReader::block_checksum` | root | stable, `ArtifactDescriptor` is `#[non_exhaustive]`: a field added later is a minor version |
+| `StableId`, `IdentityHeader`, `Resolution`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges` | root | stable, the read side of stable ids (issue 347); `IdentityHeader` and `Resolution` are `#[non_exhaustive]`. The identity items at the root follow the provisional status of capability 30, so they can change in a minor version until it is made stable. The writer side (`push_keyed`, `PvecWriter::identity`) is not here yet |
 | `HostBudget`, `ByteClass`, `Accountant` | `pvec::unstable` only | unstable: the facade names no container type as stable |
 | `ReaderConfig`, `ReadStats` | `pvec::unstable` | unchanged in this step; `#[non_exhaustive]` on `ReaderConfig` is a break and waits for 0.2.0 |
 | `BlockLease`, `PolylineSink`, `walk` | `pvec::unstable` | stays unstable one more release, if #339 builds them |
@@ -104,6 +104,14 @@ What each item is after the promotion, and the semver rule it carries.
 `SourceRevision` is not `#[non_exhaustive]`: all five fields are `pub`, so a consumer can build one by struct literal (the container tests do). Its fields are the kind 12 record's, so they change only with a format version, and adding one is a major version of the facade. It is not on the 0.2.0 `#[non_exhaustive]` list with `ReaderConfig`.
 The viewer links `pvec-stream` and `pvec-container` at one exact revision, so it plans and reads without the `unstable-stream`
 feature; `crates/pvec-conformance/tests/issue_e41_consumer.rs` is the test that fails here when those shapes change.
+
+## Identity, `resolve` and who keeps the lineage straight
+
+`PvecReader::identity`, `stable_ids` and `resolve` answer from the identity section of one artifact (`docs/IDENTITY.md`). Two things a caller has to know.
+
+An id born after `seen` answers `Changed`. `resolve(lineage, seen, id)` answers `Exact` when the entity is live and its `changed_at` is at most `seen`, and `Changed` when it is live and `changed_at` is above `seen`. An id allocated at revision 4 and resolved with `seen` 3 against a revision 5 artifact is live with `changed_at` 4, so it is `Changed`, not `Unknown` and not `Gone`. `Unknown` is another lineage, an id at or above `next_id`, or a `seen` above the artifact's ordinal.
+
+Forks are invisible to the format. Two compiles from one parent carry the same lineage, the same parent digest and the same ordinal, and hand the same new ids to different keys, so an id resolved against the other branch answers `Exact` or `Changed` for the wrong entity, with no error. The host owns lineage linearity: one head per lineage, no second compile from a parent that already has a child, and a check of `parent` and `ordinal` before an id read from one artifact is resolved against another. The library cannot do that for it.
 
 ## Never exported
 

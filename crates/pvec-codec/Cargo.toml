@@ -5,6 +5,8 @@ description = "Semantic geometry codecs: PVec curves to the type-batched block p
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+license-file = "LICENSE"
+readme = "README.md"
 repository.workspace = true
 publish = true
 

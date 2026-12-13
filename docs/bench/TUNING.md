@@ -131,6 +131,23 @@ are either a few bytes (they merge at any window) or megabytes (they never do). 
 a larger window only adds cost (1 MiB: +8% on `architectural-1e6`, +16% on `spline-heavy-1e6`).
 
 
+### Prefetch margin (E3.5b, pvec#372)
+
+I swept `DEFAULT_PREFETCH_MARGIN_PX` (128) against 0, 64, 128 and 256 px as a model over the shipped planner (`harness prefetch`, PR #389), on `architectural-1e5`, `spline-heavy-1e5` and `architectural-1e6`, with the three links of #334 (`5mbit-100ms`, `25mbit-50ms`, `100mbit-20ms`). Every row, losers included, is in `docs/bench/prefetch.csv` with its pins (arm64 from mercury, x64 from the NAS, both at commit 89b94b3). The model times nothing, it counts bytes over 40 pan scripts of 4 pans, so the two platforms give the same value in every row (the rows of the 1e5 entries also came out identical on the MacBook arm64). The tests in `crates/pvec-bench/tests/issue_372_results.rs` hold this section and the CSV to the model. The model has no request count row, only bytes and pan latency.
+
+Mean pan latency in seconds, then the bytes of `architectural-1e6` (the entry where a pan costs the most):
+
+| margin px | 5mbit-100ms | 25mbit-50ms | 100mbit-20ms | visible bytes per pan | prefetch bytes per script | wasted bytes per script |
+|---|---|---|---|---|---|---|
+| 0 | 1.7514 | 0.3610 | 0.0929 | 1,072,388 | 0 | 0 |
+| 64 | 1.8324 | 0.3770 | 0.0969 | 1,123,404 | 56,868 | 56,867 |
+| 128 (default) | 1.8482 | 0.3798 | 0.0975 | 1,134,052 | 80,888 | 72,053 |
+| 256 | 2.0392 | 0.4183 | 0.1072 | 1,252,596 | 321,450 | 133,932 |
+
+On `architectural-1e5` margin 0 gives 0.2216, 0.0469 and 0.0124 s against 0.2845, 0.0601 and 0.0158 s at 128 (22% better), and 256 is within 0.5% of 0. On `spline-heavy-1e5` 256 gives 0.0567, 0.0125 and 0.0034 s against 0.0662, 0.0146 and 0.0040 s at 128 (about 14% better) and 0 is 1.5% better than 128. The p95 is the same for all margins on both 1e5 entries.
+
+The planner coalesces a margin block that touches a visible request into it, so a wider margin mostly turns into visible bytes on a pan, and the model prices that as latency. On the three links the order is the same: margin 0 is the best on the 1e6 entry (5.2%, 4.9% and 4.7% better than 128), 256 is 10% worse than 128 there, and nothing beats 128 by the 15% the rule asks for on every entry. So the default stays at 128 by the tuning rule (E-D17), with these numbers behind it. The model does recommend looking at 0 for the large drawings, since it never saves a pan anything there and wastes 89% of what it prefetches at 128, but that is a 5% gain and it is not mine to arm. The model assumes the prefetch finishes before the next pan, so it is the best case for a margin, and it still does not pay.
+
 ## Issue 192
 
 The six items of the issue and the two that rode along, each with its disposition and the numbers (x64 and arm64 measured on mars and mercury; decisions are recorded as accepted with their reason):

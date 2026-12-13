@@ -513,7 +513,7 @@ The device size of one full-resolution pixel is the Jacobian `scale * [[a, b], [
 
 ### 6.2 The window
 
-The four corners of the viewport go through the inverse of `pixel_to_source`; the pixel-space box of the four results is divided by the level's shrink and by `tile_edge`, floored, computed in `f64` and saturated to the level's `cols x rows`, so a huge or off-image viewport can neither overflow nor allocate. Under rotation the box over-fetches; the test holds it to 1.8x the exact tile set at 30 degrees, and a renderer may cull against the viewport polygon. A window past 2^20 cells (the default `LIMIT-14`, the most tiles an index can hold) is never walked: the plan goes coarser instead.
+The four corners of the viewport go through the inverse of `pixel_to_source`; the pixel-space box of the four results is divided by the level's shrink and by `tile_edge`, floored, computed in `f64` and saturated to the level's `cols x rows`, so a huge or off-image viewport can neither overflow nor allocate. Under rotation the box over-fetches; the test holds it to 1.8x the exact tile set at 30 degrees, and a renderer may cull against the viewport polygon. A window past 2^16 cells (65,536, `MAX_WINDOW_CELLS`, a 16K wide screen at 256 px tiles is about 4,000) is never walked: the plan goes coarser instead, so one plan makes at most that many tile lookups at the level it settles on (pvec#410).
 
 ### 6.3 The budget
 

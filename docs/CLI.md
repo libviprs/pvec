@@ -98,6 +98,12 @@ Result fields: `error_budget_px`, `units_per_pixel`, `tolerance_world`, `display
 
 Result fields: `iterations`, `bytes`, `volatile` and `timings_ns` (`min`, `median`, `max`). `timings_ns` is the volatile field: it differs run to run, and everything else is stable.
 
+### `identity rebuild`
+
+`pvec identity rebuild <file.pvec> <keys.txt> <id-map.bin>`. Rebuilds the id map of a file whose map was lost (issue 404). `keys.txt` has one line per entity, in entity order: the source key as hex, a space, the content digest as 16 hex digits. The map is written to `<id-map.bin>` only when its SHA-256 is the one the file's identity header names. Exit 0 when it is written, 1 when the key count differs from the file's entity count or the rebuilt map is not the header's (nothing is written), 2 when the file has no identity section or the section or keys are refused, 65 when a file cannot be read or written or a keys line is malformed.
+
+Result fields: `command`, `entities`, `id_map_bytes` and `matches_header`.
+
 ## What is not here yet
 
 * Running the evaluator itself. `compare-step` takes its report; starting the container is `pvec-hermetic`'s job in the test suites, and a CLI that started processes would no longer run without a converter image.

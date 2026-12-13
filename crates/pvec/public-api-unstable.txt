@@ -5,6 +5,7 @@ unstable.rs: pub use crate::{ArtifactDescriptor, SourceRevision}
 unstable.rs: pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec}
 unstable.rs: pub use pvec_components::{ Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim, }
 unstable.rs: pub use pvec_container::blocks::raster::TileIn
+unstable.rs: pub use pvec_container::identity::Previous
 unstable.rs: pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}
 unstable.rs: pub use pvec_container::negotiate::{Effect, ReaderCapabilities}
 unstable.rs: pub use pvec_container::reader::ReaderConfig
@@ -43,3 +44,6 @@ unstable.rs: PvecReader::georeference(&self) -> Result<Option<Georeference>, Pve
 unstable.rs: PvecReader::effective_scale(&self) -> Result<EffectiveScale, PvecError>
 unstable.rs: pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, PvecError>
 unstable.rs: pub fn recalibrate_file(path: &std::path::Path, calibration: Option<&Calibration>) -> Result<(), PvecError>
+unstable.rs: PvecWriter::identity(&mut self, scheme: u16, seed: &[u8], previous: Option<Previous<'_>>) -> Result<(), PvecError>
+unstable.rs: PvecWriter::push_keyed(&mut self, id: EntityId, key: &[u8], curve: &Curve) -> Result<(), PvecError>
+unstable.rs: PvecWriter::finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError>

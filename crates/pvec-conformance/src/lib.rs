@@ -5,6 +5,8 @@
 
 pub mod commands;
 pub mod decode;
+/// `pvec identity rebuild`.
+pub mod identity_rebuild;
 pub mod json;
 
 use json::Json;
@@ -52,6 +54,7 @@ const USAGE: &str = "usage: pvec <subcommand> [--format json|human] <args>
   tessellate <file.pvec> --error-px <n> [--units-per-pixel <n>]
   bench-open <file.pvec> [--iterations <n>]
   migrate <in.pvec> <out.pvec> --layout old|new
+  identity rebuild <file.pvec> <keys.txt> <id-map.bin>
   calibrate <file.pvec> (--remove | --block <calibration.bin> | --scale <m> [--provenance manual|declared_unit|georeference]
             | --plan-scale <n>:<d> --paper-unit <m> | --measured <x0,y0,x1,y1> --distance <m>) [--note <text>]
 exit codes: 0 conforms, 1 non-conformance found, 2 refused or invalid, 3 unsupported required capability, 64 usage, 65 io, 70 internal";
@@ -132,6 +135,9 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
         if let Err(e) = parsed {
             return usage(&e);
         }
+    }
+    if command == "identity" {
+        return identity_rebuild::dispatch(&positional, json);
     }
     let wanted = match command.as_str() {
         "compare-step" | "migrate" => 2,
