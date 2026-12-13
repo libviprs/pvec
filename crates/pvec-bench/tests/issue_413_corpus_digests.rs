@@ -85,7 +85,7 @@ fn obs(path: &Path) -> BTreeMap<String, String> {
 
 #[test]
 #[ignore = "needs PVEC_E413C_DIR from tools/e413-corpus-wasm.sh"]
-fn issue_413_corpus_digests_up_to_1e5_are_bit_identical_native_and_wasm32() {
+fn issue_413_corpus_up_to_1e5_decodes_to_the_same_curves_native_and_wasm32() {
     let dir = PathBuf::from(
         std::env::var_os("PVEC_E413C_DIR").expect("PVEC_E413C_DIR: run tools/e413-corpus-wasm.sh"),
     );
