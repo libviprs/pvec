@@ -1,17 +1,12 @@
 #![allow(missing_docs)]
 
 use pvec_bench::Spec;
-use pvec_container::compress::{compress, decompress, Codec};
+use pvec_container::compress::{Codec, compress, decompress};
 use pvec_container::source::MemorySource;
 use pvec_container::{BlockId, ContainerReader, ReaderConfig};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-const ENTRIES: [&str; 3] = ["architectural-1e5", "mep-1e5", "industrial-1e5"];
-#[cfg(target_pointer_width = "64")]
-const GOLDEN: (usize, u64) = (0x147fa, 0x256f5d208f1fdb0f);
-#[cfg(target_pointer_width = "32")]
-const GOLDEN: (usize, u64) = (0x14e29, 0xab359c6e1fdba06c);
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 fn fnv(h: &mut u64, bytes: &[u8]) {
@@ -20,25 +15,21 @@ fn fnv(h: &mut u64, bytes: &[u8]) {
     }
 }
 
-fn structured(len: usize) -> Vec<u8> {
+#[test]
+fn issue_413_lz4_stores_bytes_that_depend_on_the_pointer_width_and_decode_alike() {
+    let len = 256 * 1024;
     let mut state = 0x9e37_79b9_7f4a_7c15u64;
-    let mut out = Vec::with_capacity(len);
-    while out.len() < len {
+    let mut input = Vec::with_capacity(len);
+    while input.len() < len {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
         let word = (state % 4096) as u32;
-        out.extend_from_slice(&word.to_le_bytes());
-        out.extend_from_slice(&(word / 3).to_le_bytes());
-        out.extend_from_slice(&[0u8; 8]);
+        input.extend_from_slice(&word.to_le_bytes());
+        input.extend_from_slice(&(word / 3).to_le_bytes());
+        input.extend_from_slice(&[0u8; 8]);
     }
-    out.truncate(len);
-    out
-}
-
-#[test]
-fn issue_413_lz4_stores_bytes_that_depend_on_the_pointer_width_and_decode_alike() {
-    let input = structured(256 * 1024);
+    input.truncate(len);
     let stored = compress(Codec::Lz4, &input);
     let mut digest = FNV_BASIS;
     fnv(&mut digest, &stored);
@@ -50,7 +41,11 @@ fn issue_413_lz4_stores_bytes_that_depend_on_the_pointer_width_and_decode_alike(
         "it decodes to the input on {} bit",
         usize::BITS
     );
-    assert_eq!((stored.len(), digest), GOLDEN, "{} bit", usize::BITS);
+    #[cfg(target_pointer_width = "64")]
+    let golden: (usize, u64) = (0x147fa, 0x256f5d208f1fdb0f);
+    #[cfg(target_pointer_width = "32")]
+    let golden: (usize, u64) = (0x14e29, 0xab359c6e1fdba06c);
+    assert_eq!((stored.len(), digest), golden, "{} bit", usize::BITS);
 }
 
 fn rows(name: &str) -> Vec<(String, u64)> {
@@ -87,7 +82,7 @@ fn issue_413_the_block_groups_of_the_1e5_entries_print_their_digests() {
     if std::env::var_os("PVEC_PRINT_CORPUS").is_none() {
         return;
     }
-    for name in ENTRIES {
+    for name in ["architectural-1e5", "mep-1e5", "industrial-1e5"] {
         for (key, value) in rows(name) {
             println!("PVEC_OBS {key} {value:#018x}");
         }
