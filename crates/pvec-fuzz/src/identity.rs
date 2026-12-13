@@ -135,7 +135,7 @@ pub fn fuzz_identity_carry(data: &[u8]) -> String {
             other[at] ^= 1 << (i % 8);
         }
         let previous = Previous { header: &table.header, artifact_digest: [1; 32], map: &other };
-        match carry(5, b"fuzz", Some(previous), &keyed) {
+        return match carry(5, b"fuzz", Some(previous), &keyed) {
             Ok(_) => {
                 assert_eq!(other, map, "a previous map that is not the parent's was accepted");
                 "ok".to_string()
@@ -144,7 +144,7 @@ pub fn fuzz_identity_carry(data: &[u8]) -> String {
                 assert!(other != map || e.rule() == "IDENT-06", "the parent's own map was refused");
                 e.rule().to_string()
             }
-        }
+        };
     }
     let alphabet = u64::from(head[1] % 48) + 1;
     let mut byte = script.iter().copied();
