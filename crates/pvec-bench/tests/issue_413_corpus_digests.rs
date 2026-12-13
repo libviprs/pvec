@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const ENTRIES: [&str; 3] = ["architectural-1e5", "mep-1e5", "industrial-1e5"];
-const KINDS: [&str; 3] = ["artifact", "entities", "tessellated"];
+const KINDS: [&str; 7] =
+    ["artifact", "entities", "tessellated", "tessellated-exact", "tessellated-libm", "plan", "pick"];
 
 fn fnv(h: &mut u64, bytes: &[u8]) {
     for b in bytes {
@@ -85,7 +86,7 @@ fn obs(path: &Path) -> BTreeMap<String, String> {
 
 #[test]
 #[ignore = "needs PVEC_E413C_DIR from tools/e413-corpus-wasm.sh"]
-fn issue_413_corpus_up_to_1e5_decodes_to_the_same_curves_native_and_wasm32() {
+fn issue_413_corpus_up_to_1e5_agrees_native_and_wasm32_except_fr_libm_and_lz4_bytes() {
     let dir = PathBuf::from(
         std::env::var_os("PVEC_E413C_DIR").expect("PVEC_E413C_DIR: run tools/e413-corpus-wasm.sh"),
     );
@@ -99,12 +100,20 @@ fn issue_413_corpus_up_to_1e5_decodes_to_the_same_curves_native_and_wasm32() {
         files.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
     assert!(names.iter().any(|n| n.starts_with("native-")), "no native run in {names:?}");
     assert!(names.iter().any(|n| n.starts_with("wasm-")), "no wasm32 run in {names:?}");
-    let first = obs(&files[0]);
-    for (file, name) in files.iter().zip(&names).skip(1) {
-        let other = obs(file);
-        let differing: Vec<_> = first.keys().filter(|k| first[*k] != other[*k]).collect();
-        let decoded: Vec<_> = differing.iter().filter(|k| k.ends_with("/entities")).collect();
-        assert!(decoded.is_empty(), "{name} differs from {} in the decoded curves {decoded:?}", names[0]);
-        eprintln!("{name} against {}: differs only in {differing:?}", names[0]);
+    let runs: Vec<_> = files.iter().map(|f| obs(f)).collect();
+    let same_width = ["native-arm64.txt", "native-amd64.txt"];
+    for (a, name_a) in runs.iter().zip(&names) {
+        for (b, name_b) in runs.iter().zip(&names).filter(|(_, n)| *n > name_a) {
+            let differing: Vec<_> = a.keys().filter(|k| a[*k] != b[*k]).collect();
+            let rule: &[&str] = if same_width.contains(&name_a.as_str()) && same_width.contains(&name_b.as_str()) {
+                &[]
+            } else {
+                &["/artifact", "/length", "/head", "/tail", "/tessellated", "/tessellated-libm"]
+            };
+            let unexplained: Vec<_> =
+                differing.iter().filter(|k| !rule.iter().any(|r| k.ends_with(r))).collect();
+            assert!(unexplained.is_empty(), "{name_b} differs from {name_a} without a named rule: {unexplained:?}");
+            eprintln!("{name_b} against {name_a}: differs only in {differing:?}");
+        }
     }
 }
