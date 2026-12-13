@@ -199,6 +199,13 @@ impl Grid {
     }
 }
 
+fn exact_entry(id: EntityId, curve: Curve) -> Result<Entry, PvecError> {
+    let b = curve.bounds().map_err(|_| refused("PICK-03"))?;
+    let capability = pvec_codec::capability_for(curve.kind()).ok_or_else(|| refused("PICK-04"))?;
+    let bounds = Bounds2 { min: [b.min().x, b.min().y], max: [b.max().x, b.max().y] };
+    Ok(Entry { id: id.index(), bounds, size: b.diagonal(), capability, held: Held::Exact(curve) })
+}
+
 impl PickIndex {
     /// An empty index for a file the reader has validated. The id range is the file's entity count; no
     /// storage is sized from it.
@@ -225,13 +232,7 @@ impl PickIndex {
     pub fn insert_exact(&mut self, id: EntityId, curve: Curve) -> Result<(), PvecError> {
         let at = self.slot(id)?;
         let Err(at) = at else { return Err(refused("PICK-02")) };
-        let b = curve.bounds().map_err(|_| refused("PICK-03"))?;
-        let capability = pvec_codec::capability_for(curve.kind()).ok_or_else(|| refused("PICK-04"))?;
-        let bounds = Bounds2 { min: [b.min().x, b.min().y], max: [b.max().x, b.max().y] };
-        self.entries.insert(
-            at,
-            Entry { id: id.index(), bounds, size: b.diagonal(), capability, held: Held::Exact(curve) },
-        );
+        self.entries.insert(at, exact_entry(id, curve)?);
         self.grid = OnceLock::new();
         Ok(())
     }
@@ -342,8 +343,22 @@ impl PickIndex {
         found
     }
 
-    fn holds(&self, id: EntityId) -> bool {
-        matches!(self.slot(id), Ok(Ok(_)))
+    fn add_exact(&mut self, found: impl IntoIterator<Item = (EntityId, Curve)>) -> Result<usize, PvecError> {
+        let mut fresh: Vec<Entry> = Vec::new();
+        for (id, curve) in found {
+            if self.slot(id)?.is_err() {
+                fresh.push(exact_entry(id, curve)?);
+            }
+        }
+        fresh.sort_by_key(|e| e.id);
+        fresh.dedup_by_key(|e| e.id);
+        let added = fresh.len();
+        if added > 0 {
+            self.entries.extend(fresh);
+            self.entries.sort_by_key(|e| e.id);
+            self.grid = OnceLock::new();
+        }
+        Ok(added)
     }
 
     /// How many entries the last query looked at before it chose its answer.
@@ -359,14 +374,7 @@ impl PickIndex {
     /// Fills the index with every entity of the file, as exact geometry. Returns how many it added; an
     /// entity it already holds is left as it is.
     pub fn fill_from_reader(&mut self, reader: &PvecReader) -> Result<usize, PvecError> {
-        let mut added = 0;
-        for (id, curve) in reader.entities()? {
-            if !self.holds(id) {
-                self.insert_exact(id, curve)?;
-                added += 1;
-            }
-        }
-        Ok(added)
+        self.add_exact(reader.entities()?)
     }
 
     /// Fills the index with the entities of the cells whose blocks touch `region`, reading only those
@@ -389,14 +397,7 @@ impl PickIndex {
             .collect();
         cells.sort_unstable();
         cells.dedup();
-        let mut added = 0;
-        for (_, id, curve, _) in reader.scan(Some(&cells), true)? {
-            if !self.holds(id) {
-                self.insert_exact(id, curve)?;
-                added += 1;
-            }
-        }
-        Ok(added)
+        self.add_exact(reader.scan(Some(&cells), true)?.into_iter().map(|(_, id, curve, _)| (id, curve)))
     }
 
     fn within(&self, p: Point2, radius: f64) -> Option<Pick> {
