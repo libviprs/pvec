@@ -78,7 +78,6 @@ impl Ranges {
             }
         }
         let mut whole = vec![0u8; (stop - start) as usize];
-        // older bytes first, so that what was just provided wins where they overlap
         for (o, b) in &absorbed {
             whole[(o - start) as usize..(o - start) as usize + b.len()].copy_from_slice(b);
         }
@@ -361,7 +360,11 @@ fn entity(cell: Option<u32>, id: EntityId, curve: Curve, style: u32) -> (u32, Rc
 /// The reader configuration of every open path: the browser limits, because the module runs in a tab where a
 /// hostile file is a tab that stops responding. (Until issue 217 the module opened with `Limits::DEFAULT`.)
 fn browser() -> ReaderConfig {
-    ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() }
+    {
+        let mut built = ReaderConfig::default();
+        built.limits = Limits::BROWSER;
+        built
+    }
 }
 
 /// Adds entities to the per-leaf index, keeping each leaf's list ascending by entity id.
@@ -519,7 +522,6 @@ impl Runtime {
         let by_cell = RefCell::new(BTreeMap::new());
         index_by_cell(&mut by_cell.borrow_mut(), entities.values());
         let index = index_of(&reader);
-        // a reader is kept when a call can still read through it: an index, or rasters
         let rasters = reader.raster_placements().map(|p| (!p.is_empty()).then_some(p));
         let calibration = read_calibration(&reader, None);
         let metres_per_unit = reader.manifest().metres_per_unit;
@@ -849,8 +851,6 @@ impl Runtime {
                 && c.bounds.max()[1] <= q.max()[1]
         };
         if let Some(ranged) = &file.ranged {
-            // The Tier 0 blocks of the leaves the window touches, and the hot blocks of the leaves it only
-            // cuts: a leaf inside the window has all its entities in it, so its count is known without them.
             let with_block: Vec<_> =
                 touched.iter().map(|c| c.id).filter(|id| index.leaves.block(*id).is_some()).collect();
             let cut: Vec<u32> = touched.iter().filter(|c| !inside(c)).map(|c| c.id.get()).collect();
@@ -891,7 +891,6 @@ impl Runtime {
             rows.extend(plan_rows(&plan));
         }
         let entities = file.entities.borrow();
-        // A leaf inside the window is not loaded on a file opened by ranges, and all of its entities are in the window.
         let in_window = |id: u32| match entities.get(&id) {
             Some(e) => e.bounds.as_ref().is_none_or(|b| meets(b, &bounds)),
             None => ranged_counts.is_some(),
@@ -1435,11 +1434,8 @@ impl Runtime {
             Item::Batch { picked, .. } => picked,
             _ => return Err(AbiError::WrongKind),
         };
-        // 2^24 vertices: 256 MiB as f64, and the f32 form is made beside it. A batch that needs more is refused
-        // instead of growing a vector past what wasm32 can address (issue #236).
         const MAX_VERTICES: usize = 1 << 24;
         let mut flat: Vec<f64> = Vec::new();
-        // one scratch and one polyline buffer for the whole batch: a curve costs no allocation once they have grown
         let (mut scratch, mut poly) = (pvec::TessScratch::default(), Vec::new());
         let mut offsets = Vec::with_capacity(picked.len() + 1);
         let (mut ids, mut styles) = (Vec::with_capacity(picked.len()), Vec::with_capacity(picked.len()));
@@ -1455,7 +1451,6 @@ impl Runtime {
             match e.curve.tessellate_into(&clamped, &mut scratch, &mut poly) {
                 Ok(_) => flat.extend(poly.iter().flatten()),
                 Err(PvecError::BadContext { .. }) => return Err(AbiError::BadArgument),
-                // stopped by the bound and not by the caller's own limit
                 Err(PvecError::ErrorBudgetUnmet { .. }) if clamped.max_segments < ctx.max_segments => {
                     return Err(AbiError::OutputTooLarge);
                 }
@@ -1607,7 +1602,6 @@ impl Runtime {
             ranges.forget(*offset, *len);
         }
         slot.item = None;
-        // 15 bits, so a handle always fits the non-negative `i32` the exports return (#203).
         slot.generation = (slot.generation + 1) & 0x7fff;
         Ok(())
     }

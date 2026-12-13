@@ -1,4 +1,3 @@
-//! Issue 427.
 mod support;
 
 use pvec_container::identity::{IdentityTable, Keyed, Previous, Resolution, carry, prove_successors};
@@ -53,10 +52,11 @@ fn written(t: &IdentityTable) -> Vec<u8> {
 }
 
 fn open(bytes: Vec<u8>) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig {
-        capabilities: ReaderCapabilities::v1(),
-        limits: Limits::DEFAULT,
-        ..ReaderConfig::default()
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1();
+        built.limits = Limits::DEFAULT;
+        built
     };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }

@@ -1,9 +1,3 @@
-//! Tier-aware viewport plans (issue P5.5 follow-up, pvec#129).
-//!
-//! The fixtures are written through the container writer with a Tier 0 block per leaf (kind 8, #149):
-//! `rooms-1m` of the P5.5 tests for the range counts, a 6,400 entity drawing for the rest, and one with
-//! straddlers for the rule that they get no Tier 0 and are not planned. Every test is named for the
-//! behaviour it holds `ViewportQuery::plan_tiered` to.
 #![allow(missing_docs)]
 
 use pvec_container::directory::{BlockKind, STRADDLER_CELL_FIRST};
@@ -19,11 +13,8 @@ use pvec_stream::{
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-/// The leaf size these fixtures are built for (the 64 of P1.6). The shipped default is `CELL_CAPACITY`.
 const LEAF: u32 = 64;
 
-/// Range requests a full-extent view of `rooms-1m` may issue for complete Tier 0 at the default reader
-/// configuration. The exact blocks of the same view are 3 requests (STREAMING.md 5.4).
 const FULL_EXTENT_TIER0_MAX_RANGES: u32 = 4;
 const EXTENT: f64 = 100_000.0;
 
@@ -90,7 +81,6 @@ fn to_bounds(b: Aabb) -> Bounds {
     Bounds { min: b.min(), max: b.max() }
 }
 
-/// A Tier 0 plan over `total` entities: a preview for one in ten, the rest exact.
 fn tier0_plan(total: u32) -> pvec_stream::Tier0Plan {
     let mut b = Tier0Builder::new(total, Tier0Params { max_error: 5.0 }).unwrap();
     for i in 0..total {
@@ -105,7 +95,6 @@ fn tier0_plan(total: u32) -> pvec_stream::Tier0Plan {
     b.finish().unwrap()
 }
 
-/// Entities in their cells, and a Tier 0 block per leaf when `tier0` is set.
 fn artifact(entities: &[EntityBox], tier0: bool) -> Vec<u8> {
     let built = build_directory(entities, LEAF).expect("directory");
     let mut w = ContainerWriter::new(config());
@@ -123,9 +112,6 @@ fn artifact(entities: &[EntityBox], tier0: bool) -> Vec<u8> {
     w.finish().unwrap()
 }
 
-/// Long lines that cross the whole drawing, so `classify` makes straddlers of them. Their payload blocks
-/// are hot blocks in the payload cells, and the Tier 0 plan covers every entity but is cut by the leaves,
-/// so the straddlers are in no Tier 0 block.
 fn with_straddlers() -> Vec<u8> {
     let mut all = rooms(12, 12, 250, 500.0);
     let mut rng = Rng(77);
@@ -173,7 +159,11 @@ fn million() -> &'static Vec<u8> {
 type Mem = Recording<MemorySource<Vec<u8>>>;
 
 fn open(bytes: &[u8]) -> (ContainerReader<Mem>, SpatialDirectory, Tier0Leaves) {
-    let cfg = ReaderConfig { cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let r = ContainerReader::open(Recording::new(MemorySource::new(bytes.to_vec())), cfg).unwrap();
     let dir = SpatialDirectory::open(&r).unwrap().expect("a directory");
     let leaves = Tier0Leaves::new(r.entries(), &dir).unwrap();
@@ -205,8 +195,6 @@ fn tier_blocks(r: &ContainerReader<Mem>, plan: &ReadPlan, tier: Tier, priority: 
         .collect()
 }
 
-// ------------------------------------------------------------ the criteria
-
 #[test]
 fn a_full_extent_view_of_rooms_1m_plans_complete_tier_0_in_a_stated_number_of_ranges() {
     let (r, dir, leaves) = open(million());
@@ -219,7 +207,6 @@ fn a_full_extent_view_of_rooms_1m_plans_complete_tier_0_in_a_stated_number_of_ra
         t0.ranges, t0.bytes_requested, t0.bytes_wasted, t0.blocks, exact.ranges, exact.bytes_requested
     );
     assert!(t0.ranges >= 1 && t0.ranges <= FULL_EXTENT_TIER0_MAX_RANGES, "{} ranges", t0.ranges);
-    // complete: every Tier 0 block of the file, one per leaf
     let all: BTreeSet<BlockId> = (0..r.entries().len() as u32)
         .map(BlockId)
         .filter(|b| kind_of(&r, *b) == Some(BlockKind::Tier0))
@@ -228,7 +215,6 @@ fn a_full_extent_view_of_rooms_1m_plans_complete_tier_0_in_a_stated_number_of_ra
     let planned: BTreeSet<BlockId> =
         tier_blocks(&r, &plan, Tier::Tier0, Priority::Visible).into_iter().collect();
     assert_eq!(planned, all);
-    // and far fewer bytes than the exact blocks it stands in for
     assert!(t0.bytes_requested * 5 < exact.bytes_requested);
 }
 
@@ -242,13 +228,11 @@ fn tier_0_requests_come_before_every_exact_request_and_the_exact_blocks_refine()
     let last_t0 = tiers.iter().rposition(|t| *t == Tier::Tier0).unwrap();
     let first_exact = tiers.iter().position(|t| *t == Tier::Exact).unwrap();
     assert!(last_t0 < first_exact, "{tiers:?}");
-    // the exact blocks are the ones the untiered plan asks for
     let untiered = q.plan(&dir, &r, &no_margin()).unwrap();
     let exact: BTreeSet<BlockId> =
         tier_blocks(&r, &plan, Tier::Exact, Priority::Visible).into_iter().collect();
     let want: BTreeSet<BlockId> = untiered.visible_block_ids().into_iter().collect();
     assert_eq!(exact, want);
-    // a Tier 0 block per visible leaf, and none for a leaf outside the view
     for b in tier_blocks(&r, &plan, Tier::Tier0, Priority::Visible) {
         let e = r.entries()[b.0 as usize].bounds.unwrap();
         assert!(Aabb::new(e.min, e.max).unwrap().intersects(&q.bounds));
@@ -270,7 +254,6 @@ fn the_budget_spends_on_tier_0_first_and_defers_the_exact_refinement() {
     assert!(!capped.deferred.is_empty() && capped.deferred.iter().all(|p| p.tier == Tier::Exact));
     assert_eq!(capped.metrics.visible.ranges, 0);
     assert_eq!(capped.metrics.deferred_ranges as usize, capped.deferred.len());
-    // a budget of zero still lets the first request through, and that one is Tier 0
     q.tier_budget = 0;
     let zero = q.plan_tiered(&dir, &r, &leaves, &no_margin()).unwrap();
     assert_eq!(zero.requests.len(), 1);
@@ -298,7 +281,6 @@ fn a_margin_leaf_prefetches_its_tier_0_block_and_not_its_exact_blocks() {
     let q = view(2000.0, 2000.0, 2000.0, 2000.0);
     let cfg = ViewportConfig { prefetch_margin_px: 1000.0, ..ViewportConfig::default() };
     let plan = q.plan_tiered(&dir, &r, &leaves, &cfg).unwrap();
-    // Tier 0 blocks of leaves outside the view may ride in a visible request, so look at every request
     let outside = |b: &BlockId| {
         let e = r.entries()[b.0 as usize].bounds.unwrap();
         !Aabb::new(e.min, e.max).unwrap().intersects(&q.bounds)
@@ -310,12 +292,10 @@ fn a_margin_leaf_prefetches_its_tier_0_block_and_not_its_exact_blocks() {
         .flat_map(|p| p.request.blocks.iter().copied())
         .collect();
     assert!(all_t0.iter().any(outside), "the margin has Tier 0 blocks");
-    // an exact prefetch block belongs to a leaf the view itself touches, never to a margin-only leaf
     let seen: BTreeSet<u32> = dir.query(&q.bounds).map(|c| c.id.get()).collect();
     for b in tier_blocks(&r, &plan, Tier::Exact, Priority::Prefetch) {
         assert!(seen.contains(&r.entries()[b.0 as usize].cell));
     }
-    // and the cost of the margin still adds up
     let m = plan.metrics;
     let spanned: u64 = plan.requests.iter().map(|p| u64::from(p.request.len)).sum();
     assert_eq!(m.visible.bytes_requested + m.tier0.bytes_requested + m.prefetch.bytes_requested, spanned);
@@ -365,6 +345,5 @@ fn straddlers_get_no_tier_0_block_and_are_not_planned_in_either_tier() {
     let planned: BTreeSet<BlockId> =
         plan.requests.iter().chain(&plan.deferred).flat_map(|p| p.request.blocks.iter().copied()).collect();
     assert!(planned.is_disjoint(&payload), "the plan holds no straddler payload block");
-    // the leaves are complete without them: one Tier 0 block per leaf, every leaf in view
     assert_eq!(tier_blocks(&r, &plan, Tier::Tier0, Priority::Visible).len(), leaves.len());
 }

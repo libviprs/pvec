@@ -1,9 +1,3 @@
-//! Issue #336 (E2.1): a block is decompressed into a slice the caller owns, and the reader recycles the storage of
-//! blocks it evicts and the buffer it decompresses into.
-//!
-//! The oracle for the codecs is the pair of calls `decompress` made before this issue (the codec crates' own
-//! entry points, written out here), so the parity checks do not lean on the code under test. The expected
-//! counter values are worked out by hand from the directory of a three-block fixture.
 #![allow(missing_docs)]
 
 mod support;
@@ -15,7 +9,6 @@ use pvec_container::reader::{BlockId, ContainerReader, ReadError, ReadStats, Rea
 use pvec_container::source::MemorySource;
 use support::art::{self, Art, sealed_with};
 
-/// What `decompress` did before #336, call for call.
 fn oracle(codec: Codec, stored: &[u8], declared: usize) -> Result<Vec<u8>, CodecError> {
     let declared64 = declared as u64;
     match codec {
@@ -89,14 +82,12 @@ fn issue_336_hostile_streams_get_the_oracles_verdict_error_for_error() {
     for codec in Codec::ALL {
         for data in payloads() {
             let stored = compress(codec, &data);
-            // declared too small, too large, and the stream cut at every length up to 64 bytes
             for declared in [data.len().saturating_sub(1), data.len() + 1, data.len() + 100, 0] {
                 cases.push((codec, stored.clone(), declared));
             }
             for cut in 0..stored.len().min(64) {
                 cases.push((codec, stored[..cut].to_vec(), data.len()));
             }
-            // and every byte of the first 64 flipped
             for at in 0..stored.len().min(64) {
                 let mut bad = stored.clone();
                 bad[at] ^= 0xA5;
@@ -119,7 +110,6 @@ fn issue_336_a_bomb_of_64_mib_claiming_1_kib_is_refused_without_expansion_for_bo
     for codec in [Codec::Lz4, Codec::Deflate] {
         let stored = compress(codec, &bomb_source);
         assert!(stored.len() < (1 << 20), "{codec:?} squeezes zeros");
-        // the output slice is the whole of what the decoder may write
         let mut out = vec![0u8; 1024];
         assert_eq!(
             decompress_into(codec, &stored, &mut out),
@@ -153,7 +143,6 @@ fn issue_336_from_bytes_in_shows_nothing_of_the_block_the_recycled_storage_held(
     assert_eq!(grown, AlignedBytes::from_bytes(&[3u8; 9000]), "longer");
 }
 
-/// The hot blocks of a fixture of three cells of 64 lines.
 fn fixture(codec: Codec) -> (Art, Vec<BlockId>) {
     let art = art::lines_with(64, 3, sealed_with(CodecPolicy::uniform(codec)));
     let hot: Vec<BlockId> = art
@@ -191,8 +180,12 @@ fn issue_336_every_block_of_the_corpus_reads_back_the_oracles_bytes_under_every_
     for codec in Codec::ALL {
         let (art, _) = fixture(codec);
         for recycle in [0, 1 << 20] {
-            // a cache for one small block, so every read after the first evicts into the pool
-            let cfg = ReaderConfig { cache_bytes: 1100, recycle_bytes: recycle, ..ReaderConfig::default() };
+            let cfg = {
+                let mut built = ReaderConfig::default();
+                built.cache_bytes = 1100;
+                built.recycle_bytes = recycle;
+                built
+            };
             let r = open(&art, cfg);
             for pass in 0..2 {
                 for i in 0..art.entries.len() as u32 {
@@ -221,7 +214,6 @@ fn issue_336_three_compressed_blocks_still_cost_three_buffers_each_with_recyclin
     let d = since(r.stats(), before);
     let decoded: u64 = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).sum();
     assert_eq!(d.copied_decode, decoded, "the decoded bytes are copied into aligned storage");
-    // per block: the bytes the source returned, the decompressed vector, the aligned storage
     assert_eq!((d.requests, d.buffers), (3, 9));
 }
 
@@ -243,7 +235,12 @@ fn issue_336_a_read_that_lands_on_recycled_buffers_allocates_only_its_fetch() {
     let (art, hot) = fixture(Codec::Lz4);
     let biggest =
         hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
-    let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = biggest;
+        built.recycle_bytes = 4 * biggest;
+        built
+    };
     let r = open(&art, cfg);
     r.read_block(hot[0]).expect("reads");
     r.read_block(hot[1]).expect("reads, and evicts the first into the pool");
@@ -261,7 +258,11 @@ fn issue_336_recycling_is_off_by_default_and_changes_nothing() {
     let (art, hot) = fixture(Codec::Lz4);
     let biggest =
         hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
-    let r = open(&art, ReaderConfig { cache_bytes: biggest, ..ReaderConfig::default() });
+    let r = open(&art, {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = biggest;
+        built
+    });
     for id in &hot {
         r.read_block(*id).expect("reads");
     }
@@ -274,7 +275,12 @@ fn issue_336_the_pool_stays_charged_and_is_bounded_so_live_never_passes_cache_pl
     let sizes: Vec<u64> =
         hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).collect();
     let biggest = *sizes.iter().max().unwrap();
-    let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: biggest, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = biggest;
+        built.recycle_bytes = biggest;
+        built
+    };
     let r = open(&art, cfg);
     let at_open = r.accountant().live();
     for _ in 0..3 {
@@ -283,7 +289,6 @@ fn issue_336_the_pool_stays_charged_and_is_bounded_so_live_never_passes_cache_pl
             assert!(r.accountant().live() <= at_open + 2 * biggest, "cache plus pool");
         }
     }
-    // the pooled bytes are charged: with the cache emptied, what is left live is the pool
     r.set_cache_bytes(0);
     let pooled = r.accountant().live() - at_open;
     assert!(pooled > 0 && pooled <= biggest, "the pool holds {pooled} bytes and is still counted");
@@ -294,7 +299,12 @@ fn issue_336_a_leased_block_is_never_recycled_under_its_holder() {
     let (art, hot) = fixture(Codec::Lz4);
     let biggest =
         hot.iter().map(|id| u64::from(art.entries[id.0 as usize].uncompressed_length)).max().unwrap();
-    let cfg = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = biggest;
+        built.recycle_bytes = 4 * biggest;
+        built
+    };
     let r = open(&art, cfg);
     let lease = r.read_block(hot[0]).expect("reads");
     let kept = lease.as_bytes().to_vec();
@@ -306,9 +316,6 @@ fn issue_336_a_leased_block_is_never_recycled_under_its_holder() {
 
 #[test]
 fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was() {
-    // the walk: every single-byte corruption of the middle block, in a file with no checksums (so the codec
-    // and the count precheck see the damage) and in a sealed one (so the checksum does), each with the pool
-    // warm and with recycling off. Whatever refuses, live is what it was before the read.
     for sealed in [false, true] {
         let options = if sealed {
             sealed_with(CodecPolicy::uniform(Codec::Lz4))
@@ -331,8 +338,12 @@ fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was(
             for at in entry.offset as usize..(entry.offset + u64::from(entry.stored_length)) as usize {
                 let mut bytes = art.bytes.clone();
                 bytes[at] ^= 0x5A;
-                let cfg =
-                    ReaderConfig { cache_bytes: biggest, recycle_bytes: recycle, ..ReaderConfig::default() };
+                let cfg = {
+                    let mut built = ReaderConfig::default();
+                    built.cache_bytes = biggest;
+                    built.recycle_bytes = recycle;
+                    built
+                };
                 let r = ContainerReader::open(MemorySource::new(bytes), cfg).expect("opens");
                 r.read_block(hot[0]).expect("intact");
                 r.read_block(hot[2]).expect("intact, and the first block's storage goes to the pool");
@@ -364,19 +375,25 @@ fn issue_336_a_decode_that_fails_at_any_step_leaves_the_accountant_where_it_was(
 
 #[test]
 fn issue_336_a_read_that_needs_the_pooled_room_releases_the_pool_and_succeeds() {
-    // cache and pool hold the room the next block needs: the budget refuses, the pool is let go, and the
-    // reserve is tried again (it used to report "nothing evicted" right after freeing the bytes)
     let (art, hot) = fixture(Codec::Lz4);
     let size = |i: usize| u64::from(art.entries[hot[i].0 as usize].uncompressed_length);
     let biggest = (0..3).map(size).max().unwrap();
-    let base = ReaderConfig { cache_bytes: biggest, recycle_bytes: 4 * biggest, ..ReaderConfig::default() };
+    let base = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = biggest;
+        built.recycle_bytes = 4 * biggest;
+        built
+    };
     let at_open = open(&art, base.clone()).accountant().live();
     let mut limits = base.limits;
-    // a decode holds its decoded room and its in flight room (stored plus half again, twice over) at once
     let stored = hot.iter().map(|id| u64::from(art.entries[id.0 as usize].stored_length)).max().unwrap();
     let in_flight = stored + biggest + biggest / 2;
     limits.max_alloc_bytes = at_open + size(0) + size(1) + in_flight;
-    let r = open(&art, ReaderConfig { limits, ..base });
+    let r = open(&art, {
+        let mut built = base.clone();
+        built.limits = limits;
+        built
+    });
     r.read_block(hot[0]).expect("reads");
     r.read_block(hot[1]).expect("reads, and the first block's storage goes to the pool");
     assert_eq!(r.accountant().live(), at_open + size(0) + size(1), "cache plus pool fill the budget");

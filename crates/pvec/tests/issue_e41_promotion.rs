@@ -1,6 +1,3 @@
-//! Issue #348 (E4.1, EPIC E): what stays unstable and what is re-exported there. The host budget types appear in
-//! `pvec::unstable` and nowhere else (the facade names no container type as stable), and the two configuration types
-//! that gained fields are `#[non_exhaustive]`, so the next field is not a break.
 #![cfg(feature = "unstable-stream")]
 
 use pvec_checks::public_api_snapshot_of_text;
@@ -36,8 +33,6 @@ fn issue_348_reader_config_and_read_stats_are_non_exhaustive() {
     }
 }
 
-// Assigning the field after `default()` is the form under test: it is the only one an outside caller has once
-// ReaderConfig is non-exhaustive (0.2.0), so the lint that asks for a struct expression is switched off here.
 #[allow(clippy::field_reassign_with_default)]
 #[test]
 fn issue_348_a_reader_config_is_built_from_default_and_its_fields_are_set() {

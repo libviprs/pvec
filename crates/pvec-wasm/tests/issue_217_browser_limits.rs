@@ -1,7 +1,3 @@
-//! Issue #217: the module opens with `Limits::BROWSER`, not `Limits::DEFAULT`. A file the defaults admit and the
-//! browser preset refuses is refused by `Runtime::open` and by the ranged open, and a plain file still opens.
-//! `docs/WASM_ABI.md` and `docs/MIGRATION.md` carry the before and after values.
-
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecReader, PvecWriter};
 use pvec_container::limits::Limits;
 use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};
@@ -29,9 +25,6 @@ fn plain() -> Vec<u8> {
     w.finish().unwrap()
 }
 
-/// `base` plus an optional block of a kind nobody owns whose directory entry declares a decoded length 40 times
-/// its stored length: inside the default expansion ratio (64), outside the browser's (32). The block is skipped,
-/// so no byte of it is ever decoded; the directory is what decides.
 fn expanding(base: &[u8]) -> Vec<u8> {
     let r = ContainerReader::open(MemorySource::new(base.to_vec()), ReaderConfig::default()).unwrap();
     let mut blocks: Vec<RawBlock> = r
@@ -69,17 +62,18 @@ fn expanding(base: &[u8]) -> Vec<u8> {
 #[test]
 fn issue_217_the_file_is_admitted_by_the_defaults_and_refused_by_the_browser_preset() {
     let bytes = expanding(&plain());
-    let admitted = ContainerReader::open(
-        MemorySource::new(bytes.clone()),
-        ReaderConfig { limits: Limits::DEFAULT, ..ReaderConfig::default() },
-    );
+    let admitted = ContainerReader::open(MemorySource::new(bytes.clone()), {
+        let mut built = ReaderConfig::default();
+        built.limits = Limits::DEFAULT;
+        built
+    });
     assert!(admitted.is_ok(), "the defaults admit it: {:?}", admitted.err());
-    let refused = ContainerReader::open(
-        MemorySource::new(bytes.clone()),
-        ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() },
-    );
+    let refused = ContainerReader::open(MemorySource::new(bytes.clone()), {
+        let mut built = ReaderConfig::default();
+        built.limits = Limits::BROWSER;
+        built
+    });
     assert_eq!(refused.err().map(|e| e.rule()), Some("LIMIT-01".to_string()));
-    // and the facade call the module uses is the plain open, which is the default one
     assert!(PvecReader::open(bytes).is_ok());
 }
 

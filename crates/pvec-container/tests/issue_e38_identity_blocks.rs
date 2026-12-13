@@ -55,7 +55,12 @@ fn revisions(n: u32) -> ((IdentityTable, Vec<u8>), (IdentityTable, Vec<u8>)) {
 }
 
 fn open(bytes: Vec<u8>, caps: ReaderCapabilities, limits: Limits) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: caps, limits, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built.limits = limits;
+        built
+    };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
 

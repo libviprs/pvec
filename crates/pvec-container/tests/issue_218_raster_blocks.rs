@@ -1,8 +1,3 @@
-//! Issue #218 (R1.4): the raster index and tile blocks in a file, read back through the reader. Files are laid
-//! out by the assembler from the blocks `blocks::raster::build` makes, so a hostile one is the same blocks with
-//! a byte changed. A tile read is a range inside its chunk, checked against the index's XXH3-64 before the bytes
-//! leave the reader, through the reader's accounting and never through `read_stored`.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -22,7 +17,6 @@ use support::raster::{grid, placement, writer_with};
 
 const MAX: u64 = 1 << 20;
 
-/// One raster's tiles and how they are laid out.
 struct R {
     id: u32,
     grid: Vec<(u32, u32)>,
@@ -33,7 +27,6 @@ struct R {
 
 use support::raster::bytes_of;
 
-/// The bytes of a tile, and how many a chunk may hold: two tiles to a chunk.
 const LEN: usize = 100;
 const CHUNK: u32 = 250;
 
@@ -51,13 +44,10 @@ fn pyramid(id: u32, grid: &[(u32, u32)], len: usize, skip: impl Fn(u32, u32, u32
     out
 }
 
-/// The placements of the two rasters: 0 is 1000 by 600 (three levels, 4 by 3 at full size) and 1 is 1400 by 900 (four
-/// levels, 6 by 4 at full size).
 fn placements() -> Vec<Placement> {
     vec![placement(1000, 600, 256), placement(1400, 900, 256)]
 }
 
-/// Two rasters: 0 is sparse with its coarsest level inline, 1 has a level split into chunks.
 fn two() -> Vec<R> {
     let ps = placements();
     let (g0, g1) = (grid(&ps[0]), grid(&ps[1]));
@@ -106,13 +96,10 @@ fn block(
     }
 }
 
-/// A drawing with one line and the raster stream for the two placements, and no raster block yet.
 fn base() -> Art {
     Art::new(writer_with(&placements()).finish().unwrap())
 }
 
-/// `base` (which declares capability 21 with its stream) with `raster_blocks` after the geometry, in the canonical order:
-/// every kind 9 block by raster, then every kind 10 block by raster and subtype.
 fn with_blocks(base: &Art, integrity: Integrity, mut raster_blocks: Vec<RawBlock>) -> Art {
     raster_blocks.sort_by_key(|b| (b.kind, b.cell, b.subtype));
     rebuild(base, integrity, |_, blocks| blocks.extend(raster_blocks))
@@ -174,7 +161,6 @@ fn every_tile_of_two_rasters_reads_back_equal_by_digest() {
 fn a_tile_that_is_not_stored_returns_no_bytes_and_no_error() {
     let (art, _) = file(Integrity::Full);
     let reader = open(&art);
-    // (c + r) odd at level 2 of raster 0 is not stored
     assert_eq!(reader.read_raster_tile(0, 2, 1, 0).expect("not an error"), None);
     assert_eq!(reader.read_raster_tile(0, 2, 0, 1).expect("not an error"), None);
     assert!(reader.read_raster_tile(0, 2, 0, 0).unwrap().is_some());
@@ -198,14 +184,11 @@ fn the_index_is_read_lazily_and_a_tile_is_one_range_inside_its_chunk() {
     let (art, _) = file(Integrity::Full);
     let reader = open(&art);
     let index_entry = &art.entries[entry_of(&art, KIND_INDEX, 1, 0)];
-    // opening reads the first 4 KiB and the directory, which in a file this small can overlap a block, so the
-    // question is whether the index was asked for as a block
     let asked = |e: &pvec_container::directory::BlockEntry| {
         reader.source().requests().iter().any(|r| (r.offset, r.len) == (e.offset, e.stored_length))
     };
     assert!(!asked(index_entry), "opening does not read an index");
     let before = reader.source().requests().len();
-    // level 2 of raster 1 is 3 by 2 tiles of 40 bytes, 100 a chunk, so two to a chunk
     let got = reader.read_raster_tile(1, 2, 0, 0).unwrap().expect("stored");
     assert_eq!(got.as_slice(), &bytes_of(1, 2, 0, 0, LEN)[..]);
     let seen = reader.source().requests();
@@ -223,7 +206,6 @@ fn the_index_is_read_lazily_and_a_tile_is_one_range_inside_its_chunk() {
     );
     let tile = seen[before + 2];
     assert_eq!(tile.len as usize, LEN, "the range of the tile and not of its chunk");
-    // the request lies inside a chunk block of raster 1, level 2, and that chunk is longer than the request
     let chunk = art
         .entries
         .iter()
@@ -235,7 +217,6 @@ fn the_index_is_read_lazily_and_a_tile_is_one_range_inside_its_chunk() {
         })
         .expect("inside a chunk");
     assert!(chunk.stored_length as usize > LEN);
-    // the second read of the same raster does not read the index again
     reader.read_raster_tile(1, 2, 1, 0).unwrap();
     assert_eq!(reader.source().requests().len() - before, 4, "one more range, the tile");
 }
@@ -274,7 +255,6 @@ fn an_inline_tile_costs_the_index_block_and_nothing_else() {
 #[test]
 fn a_flipped_byte_inside_a_tile_fails_the_tile_check_and_the_file_still_opens() {
     let (art, rasters) = file(Integrity::Full);
-    // a byte of the tile (3, 0, 0) of raster 1
     let tile = rasters[1].tiles.iter().find(|t| (t.level, t.col, t.row) == (3, 0, 0)).unwrap();
     let index = RasterIndex::parse(
         &art.bytes[art.entries[entry_of(&art, KIND_INDEX, 1, 0)].offset as usize..]
@@ -288,18 +268,17 @@ fn a_flipped_byte_inside_a_tile_fails_the_tile_check_and_the_file_still_opens() 
     let mut bytes = art.bytes.clone();
     bytes[at] ^= 0x10;
     assert_ne!(bytes[at], art.bytes[at]);
-    let reader = ContainerReader::open(
-        MemorySource::new(bytes),
-        ReaderConfig { require_integrity: false, ..ReaderConfig::default() },
-    )
+    let reader = ContainerReader::open(MemorySource::new(bytes), {
+        let mut built = ReaderConfig::default();
+        built.require_integrity = false;
+        built
+    })
     .expect("the file opens: the flip is in a payload");
     let e = reader.read_raster_tile(1, 3, 0, 0).expect_err("the tile check fails");
     assert_eq!(e.rule(), "INTEGRITY-05", "{e}");
-    // the neighbours in the same chunk, the other chunks and the geometry are fine
     assert!(reader.read_raster_tile(1, 3, 1, 0).is_ok());
     assert!(reader.read_raster_tile(1, 1, 0, 0).is_ok());
     let _ = tile;
-    // full validation fails the chunk, by the whole-block checksum
     let e = reader.validate().expect_err("full validation");
     assert_eq!(e.rule(), "INTEGRITY-03", "{e}");
     let e = reader.validate_raster(1).expect_err("the raster does not validate");
@@ -336,8 +315,6 @@ fn the_async_reader_reads_the_same_tiles() {
     block_on(reader.validate_raster(1)).unwrap();
 }
 
-// RASTER-02 and RASTER-06 in a file: each refuses the raster and not the file
-
 fn refused_raster(art: &Art, raster: u32) -> ReadError {
     let reader = open(art);
     reader.validate().ok();
@@ -354,7 +331,6 @@ fn edit(raster_blocks: Vec<RawBlock>, f: impl FnOnce(&mut Vec<RawBlock>)) -> Vec
 fn raster_02_an_index_that_lies_about_its_size_is_refused_and_the_other_raster_still_reads() {
     let rasters = two();
     let mut all: Vec<RawBlock> = rasters.iter().flat_map(blocks_of).collect();
-    // raster 0's index: the header claims one more tile than the table holds (the offset of tile_total)
     let at = all.iter().position(|b| b.kind == KIND_INDEX && b.cell == 0).unwrap();
     let total = u32::from_le_bytes(all[at].stored[8..12].try_into().unwrap());
     all[at].stored[8..12].copy_from_slice(&(total + 1).to_le_bytes());
@@ -462,9 +438,7 @@ fn raster_06_a_count_in_the_directory_that_is_not_the_tiles_is_refused() {
 #[test]
 fn raster_06_a_kind_9_or_10_entry_with_another_capability_or_none_refuses_the_file() {
     let rasters = two();
-    // 0 names nothing, 22 is a capability nobody registered, and 14 owns no kinds
     let base = base();
-    // 14 is a component capability, which owns no block kinds
     for capability in [0u16, 22, 14] {
         let mut blocks = edit(rasters.iter().flat_map(blocks_of).collect(), |b| b[0].capability = capability);
         blocks.sort_by_key(|b| (b.kind, b.cell, b.subtype));
@@ -488,7 +462,6 @@ fn raster_06_a_kind_9_or_10_entry_with_another_capability_or_none_refuses_the_fi
 
 #[test]
 fn the_default_ceiling_admits_the_index_of_a_pyramid_and_refuses_one_over_it() {
-    // LIMIT-14 on the entries of one tile table: more than 2^20 is refused before the table is sized
     let mut header = vec![0u8; 32];
     header[..4].copy_from_slice(b"PVX1");
     header[4] = 1;
@@ -514,11 +487,11 @@ fn raster_06_an_index_block_stored_with_a_codec_is_refused() {
 
 #[test]
 fn limit_14_holds_over_the_artifact_when_two_threads_read_two_rasters_at_once() {
-    // 17 tiles in raster 0 and 33 in raster 1: either fits a ceiling of 40, both do not
     let art = file(Integrity::Full).0;
-    let config = ReaderConfig {
-        limits: pvec_container::Limits { max_raster_tiles: 40, ..pvec_container::Limits::DEFAULT },
-        ..ReaderConfig::default()
+    let config = {
+        let mut built = ReaderConfig::default();
+        built.limits = pvec_container::Limits { max_raster_tiles: 40, ..pvec_container::Limits::DEFAULT };
+        built
     };
     for _ in 0..40 {
         let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), config.clone()).unwrap();

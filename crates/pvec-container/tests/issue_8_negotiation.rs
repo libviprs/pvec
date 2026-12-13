@@ -1,8 +1,3 @@
-//! Capability negotiation and unknown-block skipping (issue P4.7): a reader that meets a block or a
-//! capability it has never heard of either skips it correctly, without reading its payload, or refuses the
-//! file and says which capability and version it was missing. Every optional capability is additive,
-//! because of this, and nothing optional can change what the geometry says.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -26,13 +21,11 @@ fn declared(id: u32, requirement: Requirement, major: u16, minor: u16) -> Declar
     Declared { id: cap(id), requirement, version: Version::new(major, minor, 0) }
 }
 
-/// The artifact with its capability list replaced (the list has to stay ascending by id).
 fn with_caps(art: &Art, integrity: Integrity, mut caps: Vec<Declared>) -> Art {
     caps.sort_by_key(|d| d.id);
     rebuild(art, integrity, |m, _| m.capabilities = caps)
 }
 
-/// A block of a kind no reader has heard of, optional, belonging to capability `capability`.
 fn unknown_block(kind: u16, capability: u16) -> RawBlock {
     RawBlock {
         kind,
@@ -48,8 +41,6 @@ fn unknown_block(kind: u16, capability: u16) -> RawBlock {
     }
 }
 
-/// `art` plus an optional block of kind 99 (no capability owns it: 9 and 10 are the raster's) that belongs to capability 99, which the manifest declares
-/// optional. Where the block goes in the order of the directory is the assembler's canonical order.
 fn with_unknown_optional_block(art: &Art, integrity: Integrity) -> Art {
     rebuild(art, integrity, |m, blocks| {
         m.capabilities.push(declared(99, Requirement::Optional, 3, 1));
@@ -61,11 +52,14 @@ fn open_with(
     bytes: Vec<u8>,
     caps: ReaderCapabilities,
 ) -> Result<ContainerReader<Recording<MemorySource<Vec<u8>>>>, ReadError> {
-    let cfg = ReaderConfig { capabilities: caps, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built
+    };
     ContainerReader::open(Recording::new(MemorySource::new(bytes)), cfg)
 }
 
-/// Every geometry block, decoded: kind, subtype, cell and the bytes. Components are not geometry and are left out.
 fn geometry(reader: &ContainerReader<Recording<MemorySource<Vec<u8>>>>) -> Vec<(u16, u16, u32, Vec<u8>)> {
     let mut out = Vec::new();
     for (i, e) in reader.entries().iter().enumerate() {
@@ -76,8 +70,6 @@ fn geometry(reader: &ContainerReader<Recording<MemorySource<Vec<u8>>>>) -> Vec<(
     }
     out
 }
-
-// ---------------------------------------------------------------- the three outcomes
 
 #[test]
 fn a_file_whose_capabilities_are_all_supported_opens_with_nothing_skipped() {
@@ -235,8 +227,6 @@ fn a_reader_that_implements_fewer_component_capabilities_degrades_and_says_what_
     assert!(sentence.contains("14") && sentence.to_lowercase().contains("style"), "{sentence}");
 }
 
-// ---------------------------------------------------------------- skipping a block
-
 #[test]
 fn an_unknown_optional_block_is_skipped_its_capability_is_reported_and_the_geometry_is_bit_identical() {
     let base = art::from_input_with(&fixtures()[2], SEALED);
@@ -284,7 +274,6 @@ fn skipping_a_block_reads_zero_bytes_of_its_payload() {
     assert!(!r.source().touched(offset, len));
 }
 
-/// A source that fails if anything in `lo..hi` is asked for.
 struct Poisoned {
     inner: MemorySource<Vec<u8>>,
     lo: u64,
@@ -339,7 +328,6 @@ fn an_unknown_block_that_must_be_understood_and_one_that_names_a_capability_nobo
         b.flags = 1;
         blocks.push(b);
     });
-    // the directory parser refuses it before negotiation is asked
     assert!(open_with(required, ReaderCapabilities::v1()).err().expect("refused").rule() == "DIR-04");
     let undeclared = rebuild(&base, Integrity::Full, |_, blocks| blocks.push(unknown_block(99, 77)));
     let e = open_with(undeclared.bytes.clone(), ReaderCapabilities::v1()).err().expect("refused");
@@ -358,8 +346,6 @@ fn the_descriptor_names_a_capability_only_on_a_block_of_a_kind_the_format_does_n
     assert_eq!(unknown.entries.iter().filter(|e| e.capability == 99).count(), 1);
 }
 
-// ---------------------------------------------------------------- re-writing what was not understood
-
 #[test]
 fn rewriting_a_file_whose_optional_blocks_were_not_understood_is_refused_by_the_semantic_path_and_exact_by_the_raw_one()
  {
@@ -367,9 +353,7 @@ fn rewriting_a_file_whose_optional_blocks_were_not_understood_is_refused_by_the_
     let art = with_unknown_optional_block(&base, Integrity::Full);
     let r = open_with(art.bytes.clone(), ReaderCapabilities::v1()).unwrap();
     let partial: &PartialOpen = r.partial_open().unwrap();
-    // decision: a rewrite from the decoded model cannot carry what it did not decode, so it refuses
     assert_eq!(partial.ensure_lossless_rewrite(), Err(RewriteRefused { skipped: vec![99] }));
-    // and a tool that copies blocks as they are (the assembler) preserves the unknown block byte for byte
     let blocks: Vec<RawBlock> = art
         .entries
         .iter()
@@ -389,13 +373,10 @@ fn rewriting_a_file_whose_optional_blocks_were_not_understood_is_refused_by_the_
         .collect();
     let again = assemble(art.manifest.clone(), &blocks, Integrity::Full).unwrap();
     assert_eq!(again, art.bytes, "copied raw, the file comes back byte for byte, the unknown block included");
-    // a file that skipped nothing can be rewritten
     let plain = open_with(base.bytes.clone(), ReaderCapabilities::v1()).unwrap();
     assert!(plain.partial_open().is_none());
     assert!(PartialOpen::default().ensure_lossless_rewrite().is_ok());
 }
-
-// ---------------------------------------------------------------- what optional capabilities may change
 
 #[test]
 fn the_geometry_is_identical_whatever_optional_component_capabilities_the_file_has_or_the_reader_supports() {
@@ -466,9 +447,6 @@ fn chapter_5_of_the_container_document_states_the_skip_contract_and_what_a_new_c
 
 #[test]
 fn a_coalesced_request_never_reads_across_a_skipped_block() {
-    // a block of a known kind that is optional and has a codec nobody knows, between two live blocks that
-    // touch it: with a gap threshold that would otherwise merge all three into one request
-    // blocks of 8 KB, so the first 4 KiB the open reads is the first block only
     let base = art::lines_with(200, 3, SEALED);
     let art = rebuild(&base, Integrity::Full, |_, blocks| {
         blocks[1].flags = 0;

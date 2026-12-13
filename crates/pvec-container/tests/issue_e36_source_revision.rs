@@ -1,7 +1,3 @@
-//! Issue #346 (E3.6, EPIC E): a source revision record in the artifact. Kind 12 is owned by capability 29, one block
-//! read at open and held to LIMIT-19 (1 KiB) before it is fetched. A reader without 29 skips it and keeps the
-//! geometry, a hostile record is refused by rule and never a panic, and a file without one is what it was.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, FORMAT_VERSION, Requirement, Version};
@@ -24,13 +20,13 @@ fn cap(id: u32) -> CapabilityId {
 }
 
 fn revision(seed: u8) -> SourceRevision {
-    SourceRevision {
-        source_digest: [seed; 32],
-        source_length: 4_096 + u64::from(seed),
-        producer_params: [seed.wrapping_add(1); 32],
-        source_kind: 3,
-        label: format!("plan-{seed}.dwg"),
-    }
+    SourceRevision::new(
+        [seed; 32],
+        4_096 + u64::from(seed),
+        [seed.wrapping_add(1); 32],
+        3,
+        format!("plan-{seed}.dwg"),
+    )
 }
 
 fn writer(r: &SourceRevision) -> ContainerWriter {
@@ -40,11 +36,15 @@ fn writer(r: &SourceRevision) -> ContainerWriter {
 }
 
 fn open(bytes: Vec<u8>, caps: ReaderCapabilities, limits: Limits) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: caps, limits, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built.limits = limits;
+        built
+    };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
 
-/// `mixed` plus one opaque kind 12 block naming `capability`, with 29 declared at `requirement`.
 fn with_block(requirement: Requirement, capability: u16, stored: Vec<u8>) -> Art {
     let base = art::from_input_with(&mixed(), SEALED);
     rebuild(&base, Integrity::Full, |m, blocks| {
@@ -106,7 +106,11 @@ fn the_record_round_trips_through_the_file_and_the_file_validates() {
 #[test]
 fn an_empty_label_and_a_255_byte_label_round_trip() {
     for label in [String::new(), "x".repeat(255)] {
-        let rev = SourceRevision { label, ..revision(2) };
+        let rev = {
+            let mut built = revision(2);
+            built.label = label;
+            built
+        };
         let bytes = encode_source_revision(&rev).unwrap();
         assert_eq!(decode_source_revision(&bytes).unwrap(), rev);
     }
@@ -191,7 +195,6 @@ fn a_hostile_payload_is_refused_by_rule_and_never_panics() {
     bad_utf8[n - 1] = 0xff;
     assert_eq!(rule(&bad_utf8), "SRC-04");
     assert_eq!(rule(&vec![0u8; MAX_SOURCE_REVISION_BYTES as usize + 1]), "LIMIT-19");
-    // every prefix and every single-byte change of a good record: a value or an error, never a panic
     for n in 0..good.len() {
         let _ = decode_source_revision(&good[..n]);
         let mut b = good.clone();
@@ -203,7 +206,11 @@ fn a_hostile_payload_is_refused_by_rule_and_never_panics() {
 #[test]
 fn the_writer_refuses_a_label_a_reader_would_refuse() {
     let mut w = mixed().load(&[]).unwrap();
-    let rev = SourceRevision { label: "x".repeat(256), ..revision(1) };
+    let rev = {
+        let mut built = revision(1);
+        built.label = "x".repeat(256);
+        built
+    };
     let e = w.source_revision(&rev).unwrap_err();
     assert!(matches!(e, WriteError::SourceRevision { rule: "SRC-03" }), "{e:?}");
     assert_eq!(e.rule(), "WRT-19");
@@ -220,7 +227,6 @@ fn limit_18_is_held_from_the_directory_before_the_block_is_fetched() {
     let r = open(file.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     let e = r.source_revision().unwrap_err();
     assert_eq!(e.rule(), "LIMIT-19");
-    // the record is refused, the file is not: the geometry still reads
     assert!(r.entries().iter().any(|e| e.kind < 9));
     let lowered = Limits { max_source_revision_bytes: 64, ..Limits::DEFAULT };
     let good = writer(&revision(1)).finish().unwrap();
@@ -233,7 +239,6 @@ fn two_records_or_a_record_with_a_subtype_are_a_directory_fault_for_the_record_o
     let one = encode_source_revision(&revision(1)).unwrap();
     let base = with_block(Requirement::Optional, 29, one.clone());
     let twice = rebuild(&base, Integrity::Full, |_, blocks| {
-        // LAYOUT-04 makes the keys unique, so a second kind 12 block differs from the first in its subtype
         let mut again = blocks.last().unwrap().clone();
         again.subtype = 1;
         blocks.push(again);

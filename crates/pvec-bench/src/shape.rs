@@ -206,10 +206,10 @@ pub fn artifact_with_rasters(
     let mut capacity = CELL_CAPACITY;
     loop {
         let bytes = artifact_at(shapes, unit, producer, options, tier0_max_error, capacity, rasters)?;
-        // opened with the block ceiling off, so that a file whose blocks are far over it is measured, not refused
-        let config = ReaderConfig {
-            limits: Limits { max_block_bytes: u32::MAX, ..Limits::DEFAULT },
-            ..ReaderConfig::default()
+        let config = {
+            let mut built = ReaderConfig::default();
+            built.limits = Limits { max_block_bytes: u32::MAX, ..Limits::DEFAULT };
+            built
         };
         let r =
             ContainerReader::open(MemorySource::new(bytes.as_slice()), config).map_err(|e| e.to_string())?;

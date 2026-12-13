@@ -1,7 +1,3 @@
-//! Issue #267 (#263 slice 3, ADR 0019): the writer puts the calibration in one kind 11 block at the very end, the
-//! reader hands it back, a reader without capability 22 skips it and keeps the geometry, LIMIT-17 is held from the
-//! directory before a byte is fetched, and a refused calibration refuses the calibration and never the file.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Requirement, Version};
@@ -50,7 +46,12 @@ fn calibrated_writer() -> ContainerWriter {
 }
 
 fn open(bytes: Vec<u8>, caps: ReaderCapabilities, limits: Limits) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: caps, limits, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built.limits = limits;
+        built
+    };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
 
@@ -147,8 +148,6 @@ fn a_damaged_or_misplaced_block_refuses_the_calibration_and_not_the_file() {
     let misplaced = rebuild(&good, Integrity::Full, |_, blocks| blocks.last_mut().unwrap().subtype = 1);
     let r = open(misplaced.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     assert_eq!(r.calibration().unwrap_err().rule(), "CAL-12");
-    // LAYOUT-04 makes the keys unique, so a second kind 11 block always differs from the first in its cell or
-    // subtype; the reader names it CAL-12 for being a second block before it looks at either
     let two = rebuild(&good, Integrity::Full, |_, blocks| {
         let mut second = blocks.last().unwrap().clone();
         second.subtype = 1;

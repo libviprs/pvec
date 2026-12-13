@@ -1,8 +1,3 @@
-//! Capability-owned block kinds (issue 216, EPIC R, ADR 0018): kinds 9 and 10 are reserved for capability 21
-//! and are not in `BlockKind::ALL`, so a reader that does not implement 21 skips them from the directory
-//! entry alone, a reader that does is handed them, and a block of a reserved kind that names any other
-//! capability (or none) is refused. DIR-02 is not touched: a kind the format defines still names none.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -22,7 +17,6 @@ fn cap(id: u32) -> CapabilityId {
     CapabilityId::new(id)
 }
 
-/// An opaque block of `kind` that names `capability`: the payload is never read at this stage.
 fn block(kind: u16, capability: u16, fill: u8) -> RawBlock {
     RawBlock {
         kind,
@@ -38,7 +32,6 @@ fn block(kind: u16, capability: u16, fill: u8) -> RawBlock {
     }
 }
 
-/// `base` plus kind 9 and kind 10 entries naming capability 21, which the manifest declares optional at 1.0.
 fn raster_file(base: &Art) -> Art {
     rebuild(base, Integrity::Full, |m, blocks| {
         m.capabilities.push(Declared {
@@ -63,7 +56,11 @@ fn with_21() -> ReaderCapabilities {
 type Reader = ContainerReader<Recording<MemorySource<Vec<u8>>>>;
 
 fn open_with(bytes: Vec<u8>, caps: ReaderCapabilities) -> Result<Reader, ReadError> {
-    let cfg = ReaderConfig { capabilities: caps, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built
+    };
     ContainerReader::open(Recording::new(MemorySource::new(bytes)), cfg)
 }
 
@@ -218,7 +215,6 @@ fn dir_02_still_refuses_capability_21_on_a_kind_the_format_defines() {
 
 #[test]
 fn the_raster_capability_declared_required_is_refused_whatever_the_reader() {
-    // the Raster class is never required, by its own rule and not by inheriting the component one
     let base = art::from_input_with(&fixtures()[2], SEALED);
     let art = rebuild(&base, Integrity::Full, |m, _| {
         m.capabilities.push(Declared {
@@ -247,7 +243,6 @@ fn the_checked_in_degraded_file_is_the_one_the_builder_makes_and_opens_degraded_
     }
     let checked_in = std::fs::read(fixture_path()).expect("tests/compat/raster-degraded.pvec is checked in");
     assert!(checked_in == made.bytes, "regenerate it with PVEC_BLESS_COMPAT=1 cargo test -p pvec-container");
-    // read as the 1.0.0 reader of the matrix: no component streams, no raster
     let mut old = (14..=21).fold(ReaderCapabilities::v1(), |r, id| r.without(cap(id)));
     old.version = Version::new(1, 0, 0);
     assert_eq!(made.manifest.min_reader, Version::new(1, 0, 0), "the file does not ask for more than 1.0.0");

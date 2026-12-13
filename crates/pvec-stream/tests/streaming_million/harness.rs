@@ -1,16 +1,3 @@
-//! The harness behind `streaming_million.rs`: the three fixtures, the viewport driver and the
-//! load-shed scenario.
-//!
-//! The fixtures are rooms of plan-like entities (the shape of `rooms-1m` in the P5.5 tests) on a grid
-//! whose room size and per-room density do not change with N, so a viewport of a given size holds the
-//! same number of entities in the 100,000 and in the 1,000,000 artifact. That is what makes "resident
-//! bytes do not grow with N" a statement about the runtime and not about the viewport.
-//!
-//! - mixed: every entity a line, ids in room order.
-//! - spline-heavy: one entity in four a cubic B-spline (the advanced set, cell 0), the rest lines.
-//! - straddler-heavy: lines plus drawing-spanning lines, `LONG_PER_BAND` per row and per column of
-//!   rooms, so a viewport meets a number of them that depends on its size and not on N.
-
 use pvec_container::BlockId;
 use pvec_container::blocks::advanced::SplineSpec;
 use pvec_container::directory::{BlockKind, STRADDLER_CELL_FIRST};
@@ -29,11 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-/// The leaf size these fixtures are built for (the 64 of P1.6). The shipped default is `CELL_CAPACITY`.
 const LEAF: u32 = 64;
 
-/// The advanced chunk size these fixtures are built for (the 64 KiB of P5.7), which the selectivity thresholds
-/// of this test were declared against. The shipped default is `ADVANCED_CHUNK_BYTES`, 256 KiB since P8.6.
 const CHUNK: u32 = 64 * 1024;
 
 pub const SMALL: u32 = 100_000;
@@ -42,7 +26,6 @@ pub const MILLION: u32 = 1_000_000;
 const ROOM: f64 = 2000.0;
 const PER_ROOM: u32 = 400;
 const LONG_PER_BAND: u32 = 60;
-/// Window sides in rooms, wide to tight.
 const SIDES: [u32; 3] = [10, 4, 1];
 const SEED: u64 = 17;
 
@@ -84,8 +67,6 @@ impl Scale {
     }
 }
 
-// ---------------------------------------------------------------- the generator
-
 struct Rng(u64);
 
 impl Rng {
@@ -117,14 +98,12 @@ fn to_bounds(b: Aabb) -> Bounds {
     Bounds { min: b.min(), max: b.max() }
 }
 
-/// The grid for `entities`: columns and rows of rooms, both at least the largest window plus its offset.
 fn grid(entities: u32) -> (u32, u32) {
     let rooms = entities.div_ceil(PER_ROOM);
     let nx = (f64::from(rooms).sqrt().ceil() as u32).max(12);
     (nx, rooms.div_ceil(nx).max(12))
 }
 
-/// `count` plan-like boxes, room by room, in the order a drawing is made.
 fn rooms(seed: u64, count: u32, nx: u32) -> Vec<Aabb> {
     let mut rng = Rng(seed);
     let mut out = Vec::with_capacity(count as usize);
@@ -148,7 +127,6 @@ fn rooms(seed: u64, count: u32, nx: u32) -> Vec<Aabb> {
     out
 }
 
-/// Drawing-spanning lines: `LONG_PER_BAND` across every row of rooms and down every column.
 fn spanning(seed: u64, nx: u32, ny: u32) -> Vec<Aabb> {
     let mut rng = Rng(seed);
     let (wx, wy) = (f64::from(nx) * ROOM, f64::from(ny) * ROOM);
@@ -198,13 +176,11 @@ fn push_spline(w: &mut ContainerWriter, id: EntityId, b: Aabb) {
     w.push_spline(meta, spec).expect("a spline");
 }
 
-/// The artifact of `kind` with `entities` entities, from `seed`.
 pub fn generate(kind: Kind, entities: u32, seed: u64) -> Vec<u8> {
     let (nx, ny) = grid(entities);
     match kind {
         Kind::Mixed | Kind::SplineHeavy => {
             let boxes = rooms(seed, entities, nx);
-            // The directory covers the hot entities; the splines are in the advanced set, cell 0.
             let is_spline = |i: usize| kind == Kind::SplineHeavy && i % 4 == 0;
             let hot: Vec<EntityBox> = boxes
                 .iter()
@@ -246,9 +222,6 @@ pub fn generate(kind: Kind, entities: u32, seed: u64) -> Vec<u8> {
     }
 }
 
-/// The writer order of P5.3b: classify, build the directory over the local entities, write the local
-/// entities and the straddlers' payloads in the cells `payload_cells` names, learn the block ids from
-/// that layout, build the lists over them and write the file again with the lists.
 fn straddler_artifact(seed: u64, all: &[EntityBox]) -> Vec<u8> {
     let c = classify(all, STRADDLER_FACTOR, LEAF).expect("classified");
     let built = build_directory(&c.local, LEAF).expect("directory");
@@ -298,8 +271,6 @@ fn straddler_artifact(seed: u64, all: &[EntityBox]) -> Vec<u8> {
     lay_out(Some((lists.entries, lists.bytes)))
 }
 
-/// The artifact, built once per process. The lock is held while one is built, so two big artifacts are
-/// never in construction at once.
 pub fn artifact(kind: Kind, entities: u32) -> Arc<[u8]> {
     static CACHE: Mutex<Vec<(u64, Arc<[u8]>)>> = Mutex::new(Vec::new());
     let key = ((kind as u64) << 32) | u64::from(entities);
@@ -336,8 +307,6 @@ pub fn counts(bytes: &[u8]) -> Counts {
     Counts { entities: hot + advanced, advanced, long }
 }
 
-// ---------------------------------------------------------------- the viewport driver
-
 fn query(window: Aabb) -> ViewportQuery {
     ViewportQuery::new(window, 1000.0 / (window.max()[0] - window.min()[0]))
 }
@@ -350,46 +319,30 @@ pub struct Measured {
     pub directory_ready: Duration,
     pub first_drawing: Duration,
     pub ranges: u64,
-    /// Of those, the ranges that read the advanced chunks (one per chunk, or fewer when chunks are adjacent).
     pub advanced_ranges: u64,
-    /// How many chunks the viewport read, and how many the file has.
     pub advanced_chunks_read: u64,
     pub advanced_chunks: u64,
-    /// Bytes asked of the source for the viewport (the advanced set included, when it is read).
     pub bytes: u64,
     pub blocks: u64,
-    /// Decode work for the viewport: bytes stored plus bytes decoded.
     pub decode_work: u64,
-    /// The reader's peak of live decoded bytes, plus the parsed directory and the straddler index.
     pub peak_resident: u64,
-    /// What the resident indexes cost: the cached directory block, its parsed copy and the straddler
-    /// index. It grows with N (about one cell per 64 entities) and is budgeted per entity.
     pub index_bytes: u64,
-    /// What reading the advanced set added to the peak: the six blocks and the coalesced request they
-    /// arrive in. Zero when the viewport does not touch the advanced curves.
     pub advanced_set_bytes: u64,
-    /// The six advanced blocks as stored and as decoded.
     pub advanced_stored: u64,
     pub advanced_decoded: u64,
-    /// Bytes the viewport pins once its blocks are read, besides the indexes and before the advanced set
-    /// is read: the part of the resident bytes that is the viewport's own.
     pub held: u64,
 }
 
 impl Measured {
-    /// The panel's quantity (Q11): resident bytes with the advanced set taken out.
     pub fn resident_without_advanced(&self) -> u64 {
         self.peak_resident - self.advanced_set_bytes
     }
-    /// Range requests besides the advanced chunks, the number the old single-set read was added to.
     pub fn ranges_without_advanced(&self) -> u64 {
         self.ranges - self.advanced_ranges
     }
-    /// Bytes the viewport asked for besides the advanced set.
     pub fn bytes_without_advanced(&self) -> u64 {
         self.bytes.saturating_sub(self.advanced_stored)
     }
-    /// Decode work besides the advanced set.
     pub fn work_without_advanced(&self) -> u64 {
         self.decode_work.saturating_sub(self.advanced_stored + self.advanced_decoded)
     }
@@ -414,9 +367,6 @@ impl Measured {
     }
 }
 
-/// One viewport the way the runtime serves it, on a cold reader: directory ready, then plan, read the
-/// planned blocks, read the straddler pages and payloads the viewport touches, and read the advanced
-/// chunks that touch the viewport (STREAMING 2.8).
 pub fn measure(kind: Kind, entities: u32, scale: Scale) -> Measured {
     let bytes = artifact(kind, entities);
     let t0 = Instant::now();
@@ -444,10 +394,7 @@ pub fn measure(kind: Kind, entities: u32, scale: Scale) -> Measured {
     let drawn: usize = blocks.iter().map(|b| b.hot().map_or(0, |h| h.len())).sum();
     let (peak_before, live_before) = (acct.peak(), acct.live());
 
-    // The chunks that touch the viewport are read, and no others.
     let requests_before_advanced = r.source().requests().len();
-    // Only the chunks whose curves touch the viewport: a chunk's record block carries the union of its
-    // curves' bounds, and `advanced_record_blocks` numbers the chunks the way `advanced` does.
     let record_blocks = r.advanced_record_blocks().expect("record blocks");
     let touching: Vec<usize> = if plan.advanced_in_view {
         let entries = r.entries();
@@ -474,7 +421,6 @@ pub fn measure(kind: Kind, entities: u32, scale: Scale) -> Measured {
     let first_drawing = t1.elapsed();
     assert!(drawn > 0 || !sets.is_empty(), "the viewport drew nothing");
 
-    // The blocks of the chunks that were read: a chunk's six blocks share its cell.
     let cells: Vec<u32> = touching.iter().map(|c| r.entries()[record_blocks[*c].0 as usize].cell).collect();
     let advanced: Vec<_> = r
         .entries()
@@ -518,13 +464,9 @@ pub fn measure(kind: Kind, entities: u32, scale: Scale) -> Measured {
     }
 }
 
-// ---------------------------------------------------------------- the load-shed scenario
-
-/// What the throttled source charges per range: a latency and a bandwidth.
 const SHED_LATENCY: Duration = Duration::from_millis(8);
 const SHED_BYTES_PER_SEC: u64 = 100 << 20;
 
-/// A source that answers like a slow link: a fixed latency and a bandwidth, per range.
 struct Throttled<S> {
     inner: S,
     latency: Duration,
@@ -580,23 +522,16 @@ impl Shed {
     }
 }
 
-/// What the worker should do next: the newest job only. A job still waiting here when the next change
-/// arrives is replaced, not queued behind it.
 struct Slot {
     job: Option<(pvec_stream::CancelToken, Vec<BlockId>)>,
     closed: bool,
 }
 
-/// The scene: the blocks of the newest generation that finished. `apply` is the barrier: a result of
-/// an older generation is refused.
 struct Scene {
     generation: u64,
     blocks: Vec<BlockId>,
 }
 
-/// `changes` viewport changes spread over `seconds`, on a throttled source: each change advances the
-/// generation (cancelling the one before), plans the new viewport and hands the job to the one worker.
-/// A unit is one block read. Viewports are 3 x 3 rooms, one room further along a diagonal each time.
 pub fn load_shed(changes: u32, seconds: u64) -> Shed {
     let bytes = artifact(Kind::Mixed, MILLION);
     let source = Throttled {
@@ -607,10 +542,12 @@ pub fn load_shed(changes: u32, seconds: u64) -> Shed {
     load_shed_over(source, changes, seconds)
 }
 
-/// The scenario over `source`, which has to charge for every range itself.
 fn load_shed_over<S: BlockSource + Send + Sync + 'static>(source: S, changes: u32, seconds: u64) -> Shed {
-    // No cache: every unit is a range read, so a unit is what the throttle charges for.
-    let cfg = ReaderConfig { cache_bytes: 0, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 0;
+        built
+    };
     let reader = Arc::new(ContainerReader::open(source, cfg).expect("opens"));
     let dir = SpatialDirectory::open(&reader).expect("directory").expect("a directory");
 
@@ -650,7 +587,6 @@ fn load_shed_over<S: BlockSource + Send + Sync + 'static>(source: S, changes: u3
                 let outcome = run_job(&token, units.clone(), |id| {
                     started.fetch_add(1, Ordering::Relaxed);
                     let block = reader.read_block(id);
-                    // The unit was in flight when its generation was superseded.
                     if token.is_cancelled() {
                         superseded.fetch_add(1, Ordering::Relaxed);
                     }
@@ -683,7 +619,6 @@ fn load_shed_over<S: BlockSource + Send + Sync + 'static>(source: S, changes: u3
         lock.lock().unwrap_or_else(|e| e.into_inner()).job = Some((token, units));
         cv.notify_one();
     }
-    // The last viewport is left to finish; nothing supersedes it.
     let deadline = Instant::now() + Duration::from_secs(60);
     let want = units_of(changes - 1);
     let final_matches = loop {
@@ -718,16 +653,9 @@ fn load_shed_over<S: BlockSource + Send + Sync + 'static>(source: S, changes: u3
     }
 }
 
-// ---------------------------------------------------------------- the hermetic range source
-
-/// The image the range source runs in: the multi-platform index of `python:3.12-slim` (CPython 3.12.15),
-/// pinned by digest as `pvec-interchange`'s STEP reader test pins it. The server is `range_server.py`,
-/// mounted read-only beside the artifact.
 const RANGE_SOURCE_IMAGE: &str =
     "python@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1";
 
-/// The pipes of the one `docker exec -i` that talks to `range_server.py`, and the artifact's length.
-/// Cloning is cheap; the helper is killed when the last clone is dropped.
 #[derive(Clone)]
 pub struct HermeticSource {
     inner: Arc<Pipes>,
@@ -751,7 +679,6 @@ fn io_err(e: impl std::fmt::Display) -> SourceError {
     SourceError::Io(e.to_string())
 }
 
-/// One request line and its answer: `OK <n>` then `n` bytes, or `ERR <reason>`.
 fn ask(
     io: &mut (std::process::ChildStdin, std::io::BufReader<std::process::ChildStdout>),
     request: &str,
@@ -791,20 +718,14 @@ impl BlockSource for HermeticSource {
     }
 }
 
-/// The scratch directory the container mounts, removed on drop.
 struct Scratch(std::path::PathBuf);
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // The test's own scratch, named in full.
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
-/// Runs `f` with a range source whose throttle runs inside a hermetic container (`pvec-hermetic`: no
-/// network, a read-only root, the artifact mounted read-only), and gives it the container's name. The
-/// container is removed when `f` returns or panics. `None` when Docker is not there and this is a
-/// developer run (`PVEC_DEV_RUN`); anywhere else a container that cannot start fails.
 pub fn with_hermetic_source<R>(
     bytes: &[u8],
     latency: Duration,
@@ -823,7 +744,6 @@ pub fn with_hermetic_source<R>(
     std::fs::write(scratch.0.join("artifact"), bytes).expect("artifact");
     std::fs::write(scratch.0.join("range_server.py"), include_str!("range_server.py")).expect("script");
     let cfg = Config { image: RANGE_SOURCE_IMAGE.to_string(), mount: scratch.0.clone(), search_path: None };
-    // `sleep` keeps the container alive; the server is one `exec -i` into it.
     let container = match Container::start_with_command(&cfg, &["sleep", "3600"]) {
         Ok(c) => c,
         Err(e) => match Policy::from_env().decide(e) {
@@ -852,15 +772,12 @@ pub fn with_hermetic_source<R>(
     Some(r)
 }
 
-/// As [`load_shed`], with the throttle in a hermetic container. `None` when the run is skipped.
 pub fn load_shed_hermetic(changes: u32, seconds: u64) -> Option<Shed> {
     let bytes = artifact(Kind::Mixed, MILLION);
     with_hermetic_source(&bytes, SHED_LATENCY, SHED_BYTES_PER_SEC, |source, _| {
         load_shed_over(source.clone(), changes, seconds)
     })
 }
-
-// ---------------------------------------------------------------- the results file
 
 fn host_label() -> &'static str {
     if cfg!(target_arch = "x86_64") {
@@ -872,8 +789,6 @@ fn host_label() -> &'static str {
     }
 }
 
-/// The measurements as a Markdown section for the host the test runs on. The host is named by
-/// `PVEC_RESULTS_HOST` (mars, nas, mercury); the architecture comes from the build.
 pub fn results_markdown(changes: u32, seconds: u64) -> String {
     let host = std::env::var("PVEC_RESULTS_HOST").unwrap_or_else(|_| "unnamed host".into());
     let profile = if cfg!(debug_assertions) { "debug" } else { "release" };

@@ -1,4 +1,3 @@
-//! Issue 428.
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -49,10 +48,11 @@ fn big(t: &IdentityTable) -> Vec<u8> {
 }
 
 fn open(bytes: Vec<u8>) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig {
-        capabilities: ReaderCapabilities::v1(),
-        limits: Limits::DEFAULT,
-        ..ReaderConfig::default()
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1();
+        built.limits = Limits::DEFAULT;
+        built
     };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
@@ -246,10 +246,11 @@ fn issue_428_a_revision_that_carries_every_id_opens_under_the_browser_ratio() {
     )
     .unwrap();
     t.header.page_encoding = 1;
-    let cfg = ReaderConfig {
-        capabilities: ReaderCapabilities::v1(),
-        limits: Limits::BROWSER,
-        ..ReaderConfig::default()
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1();
+        built.limits = Limits::BROWSER;
+        built
     };
     let r = ContainerReader::open(MemorySource::new(big(&t)), cfg).expect("the file opens");
     assert_eq!(r.identity_table().unwrap().unwrap(), t);

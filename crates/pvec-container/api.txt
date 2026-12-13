@@ -526,6 +526,7 @@ identity.rs: pub const IDENTITY_INDEX_KIND: u16
 identity.rs: pub const MAX_IDENTITY_HEADER_BYTES: u32
 identity.rs: pub const IDS_PER_PAGE: u32
 identity.rs: pub const MAX_KEY_BYTES: usize
+identity.rs: pub const CARRY_BYTES_PER_ENTITY: u64
 identity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum IdentityError
 identity.rs: IdentityError::TooLarge { declared: u64 }
 identity.rs: IdentityError::Contradiction
@@ -558,15 +559,18 @@ identity.rs: Resolution::Changed(EntityId)
 identity.rs: Resolution::Successor(StableId)
 identity.rs: Resolution::Gone
 identity.rs: Resolution::Unknown
-identity.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct IdentityTable
+identity.rs: #[derive(Debug)] pub struct IdentityTable
 identity.rs: IdentityTable.header: IdentityHeader
+identity.rs: impl Clone for IdentityTable
+identity.rs: impl PartialEq for IdentityTable
+identity.rs: impl Eq for IdentityTable {}
 identity.rs: IdentityTable::new(header: IdentityHeader, ids: Vec<StableId>, changed_at: Vec<u32>) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::first(header: IdentityHeader, count: u32) -> Result<IdentityTable, IdentityError>
+identity.rs: IdentityTable::with_successors(mut self, records: Vec<(StableId, StableId)>) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::len(&self) -> usize
 identity.rs: IdentityTable::is_empty(&self) -> bool
 identity.rs: IdentityTable::stable_id(&self, entity: EntityId) -> Option<StableId>
 identity.rs: IdentityTable::changed_at(&self, entity: EntityId) -> Option<u32>
-identity.rs: IdentityTable::with_successors(mut self, records: Vec<(StableId, StableId)>) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Resolution
 identity.rs: #[derive(Clone, Copy, Debug)] pub struct Keyed<'a>
 identity.rs: Keyed.key: &'a [u8]
@@ -590,8 +594,8 @@ identity.rs: #[derive(Clone, Copy, Debug)] pub struct Previous<'a>
 identity.rs: Previous.header: &'a IdentityHeader
 identity.rs: Previous.artifact_digest: [u8; 32]
 identity.rs: Previous.map: &'a [u8]
-identity.rs: pub fn prove_successors(previous: &[u8], current: &[u8], links: &[(&[u8], &[u8])]) -> Result<Vec<(StableId, StableId)>, IdentityError>
 identity.rs: pub fn carry(scheme: u16, seed: &[u8], previous: Option<Previous<'_>>, entities: &[Keyed<'_>]) -> Result<(IdentityTable, Vec<u8>), IdentityError>
+identity.rs: pub fn prove_successors(previous: &[u8], current: &[u8], links: &[(&[u8], &[u8])]) -> Result<Vec<(StableId, StableId)>, IdentityError>
 integrity.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Integrity
 integrity.rs: Integrity::None
 integrity.rs: Integrity::Checksums
@@ -845,7 +849,7 @@ reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct RangeRequest
 reader.rs: RangeRequest.offset: u64
 reader.rs: RangeRequest.len: u32
 reader.rs: RangeRequest.blocks: Vec<BlockId>
-reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct ReaderConfig
+reader.rs: #[derive(Clone, Debug, PartialEq, Eq)] #[non_exhaustive] pub struct ReaderConfig
 reader.rs: ReaderConfig.limits: Limits
 reader.rs: ReaderConfig.cache_bytes: u64
 reader.rs: ReaderConfig.gap_threshold: u32
@@ -880,6 +884,7 @@ reader.rs: ReadError::limit(&self) -> Option<&LimitExceeded>
 reader.rs: impl fmt::Display for ReadError
 reader.rs: impl std::error::Error for ReadError {}
 reader.rs: impl From<SourceError> for ReadError
+reader.rs: impl From<IdentityError> for ReadError
 reader.rs: impl From<LimitExceeded> for ReadError
 reader.rs: #[derive(Debug)] pub struct DecodedBlock
 reader.rs: DecodedBlock::id(&self) -> BlockId
@@ -926,8 +931,8 @@ reader.rs: ContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>, ReadError>
 reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
 reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
-reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
 reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
+reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
 reader.rs: ContainerReader<S>::block_checksum(&self, block: u32) -> Option<u64>
 reader.rs: ContainerReader<S>::raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>
 reader.rs: ContainerReader<S>::raster_placements(&self) -> Result<Arc<Vec<Placement>>, ReadError>
@@ -1139,7 +1144,7 @@ spill_writer.rs: SpillWriter::new(config: WriterConfig, store: Store, budget: us
 spill_writer.rs: SpillWriter::with_options(config: WriterConfig, options: WriterOptions, store: Store, budget: usize) -> SpillResult<SpillWriter>
 spill_writer.rs: SpillWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), FinishError>
-spill_writer.rs: SpillWriter::identity(&mut self, table: &IdentityTable) -> Result<(), FinishError>
+spill_writer.rs: SpillWriter::identity(&mut self, table: IdentityTable) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::store(&self) -> Store
 spill_writer.rs: SpillWriter::budget(&self) -> usize
 spill_writer.rs: SpillWriter::hot_count(&self) -> u64
@@ -1216,6 +1221,7 @@ writer.rs: WriteError::Tile { raster: u32, level: u32, col: u32, row: u32, refus
 writer.rs: WriteError::Calibration { rule: &'static str }
 writer.rs: WriteError::SourceRevision { rule: &'static str }
 writer.rs: WriteError::Identity { rule: &'static str }
+writer.rs: WriteError::IdentityBudget { entities: u64, estimate: u64, budget: u64 }
 writer.rs: WriteError::rule(&self) -> &'static str
 writer.rs: pub const WRITE_RULES: &[(&str, &str)]
 writer.rs: impl fmt::Display for WriteError
@@ -1257,7 +1263,7 @@ writer.rs: ContainerWriter::skip_tile_checks(&mut self)
 writer.rs: ContainerWriter::push_raster_tiles(&mut self, raster: RasterId, tiles: Vec<TileIn>) -> Result<(), WriteError>
 writer.rs: ContainerWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), WriteError>
 writer.rs: ContainerWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), WriteError>
-writer.rs: ContainerWriter::identity(&mut self, table: &IdentityTable) -> Result<(), WriteError>
+writer.rs: ContainerWriter::identity(&mut self, table: IdentityTable) -> Result<(), WriteError>
 writer.rs: ContainerWriter::finish(mut self) -> Result<Vec<u8>, WriteError>
 writer.rs: impl<E> From<WriteError> for RasterFail<E>
 writer.rs: pub fn calibration_block(calibration: &Calibration) -> Result<RawBlock, WriteError>

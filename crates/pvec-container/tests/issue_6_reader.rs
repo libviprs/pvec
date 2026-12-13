@@ -1,6 +1,3 @@
-//! The safe range-readable reader (issue P4.5): what it costs to open, how it plans reads, that the
-//! blocking and the async reader are one body of checks, and that a source that answers wrong is an error.
-
 #[path = "support/counting_alloc.rs"]
 mod counting_alloc;
 mod support;
@@ -38,10 +35,6 @@ fn open(art: &Art) -> ContainerReader<MemorySource<Vec<u8>>> {
     ContainerReader::open(MemorySource::new(art.bytes.clone()), ReaderConfig::default()).expect("opens")
 }
 
-// ---------------------------------------------------------------- opening a 1 GiB artifact
-
-/// An artifact of `total` bytes that is the real one with a gap of zeros between its blocks and its
-/// directory, so a reader that fetched the file would need a gigabyte. Nothing is allocated for the gap.
 struct Sparse {
     prefix: Vec<u8>,
     tail_at: u64,
@@ -103,14 +96,11 @@ fn the_requests_of_an_open_are_the_header_prefix_the_directory_and_the_block_and
     let sparse = Recording::new(Sparse::new(&art, total));
     let reader = ContainerReader::open(sparse, ReaderConfig::default()).unwrap();
     reader.read_block(BlockId(0)).unwrap();
-    // the reader owns the recording source; the counters it keeps are the same numbers
     let s = reader.stats();
     assert_eq!(s.requests, 3);
     let dir_len = art.manifest.directories[0].length;
     assert_eq!(s.bytes, 4096 + dir_len + u64::from(art.entries[0].stored_length));
 }
-
-// ---------------------------------------------------------------- the read plan
 
 fn gapped(gaps: [usize; 2]) -> Art {
     with_gaps(&art::lines(4, 2), &gaps)
@@ -155,12 +145,20 @@ fn reading_two_close_blocks_costs_one_request_after_the_open() {
 #[test]
 fn the_gap_threshold_and_the_request_size_are_configuration() {
     let art = gapped([0, 8 << 20]);
-    let wide =
-        ReaderConfig { gap_threshold: 16 << 20, max_request_bytes: 64 << 20, ..ReaderConfig::default() };
+    let wide = {
+        let mut built = ReaderConfig::default();
+        built.gap_threshold = 16 << 20;
+        built.max_request_bytes = 64 << 20;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), wide).unwrap();
     assert_eq!(reader.plan(&[BlockId(0), BlockId(1)]).unwrap().len(), 1);
-    let capped =
-        ReaderConfig { gap_threshold: 16 << 20, max_request_bytes: 1 << 20, ..ReaderConfig::default() };
+    let capped = {
+        let mut built = ReaderConfig::default();
+        built.gap_threshold = 16 << 20;
+        built.max_request_bytes = 1 << 20;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), capped).unwrap();
     assert_eq!(
         reader.plan(&[BlockId(0), BlockId(1)]).unwrap().len(),
@@ -218,13 +216,17 @@ fn a_plan_covers_each_wanted_block_once_in_ordered_disjoint_requests_whatever_th
         let (gap, max) =
             [(0, 1 << 20), (512, 1 << 20), (64 << 10, 1 << 20), (64 << 10, 700), (1 << 20, 4096)]
                 [(rng.next() % 5) as usize];
-        let config = ReaderConfig { gap_threshold: gap, max_request_bytes: max, ..ReaderConfig::default() };
+        let config = {
+            let mut built = ReaderConfig::default();
+            built.gap_threshold = gap;
+            built.max_request_bytes = max;
+            built
+        };
         let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), config).unwrap();
         let mut wanted: Vec<u32> = (0..n).filter(|_| rng.next() % 3 != 0).collect();
         if wanted.is_empty() {
             wanted.push(0);
         }
-        // in any order, with repeats
         rng.shuffle(&mut wanted);
         let again = wanted[0];
         wanted.push(again);
@@ -235,9 +237,6 @@ fn a_plan_covers_each_wanted_block_once_in_ordered_disjoint_requests_whatever_th
     }
 }
 
-// ---------------------------------------------------------------- one body of checks, two readers
-
-/// What either reader gives back for a fixture.
 #[derive(Debug, PartialEq)]
 struct Outcome {
     validated: Result<Validated, String>,
@@ -303,7 +302,6 @@ fn asynchronous(bytes: &[u8]) -> Result<Async, ReadError> {
     block_on(AsyncContainerReader::open(source, ReaderConfig::default())).map(Async)
 }
 
-/// The one body: everything a caller can ask of a reader, whichever reader it is.
 fn exercise(open: Result<impl Drive, ReadError>) -> Result<Outcome, String> {
     let d = open.map_err(|e| e.to_string())?;
     let n = d.block_count() as u32;
@@ -349,8 +347,6 @@ fn sync_and_async_refuse_hostile_files_in_the_same_way() {
     cut.truncate(cut.len() - 5);
     same_outcome("hostile-truncated", &cut);
 }
-
-// ---------------------------------------------------------------- sources that answer wrong
 
 struct Fake {
     data: Vec<u8>,
@@ -427,12 +423,10 @@ fn a_server_that_ignores_the_range_or_answers_for_another_is_an_error() {
         let e = block_on(AsyncBlockSource::read_range(&http(&art, mode), 0, 64)).unwrap_err();
         assert!(matches!(e, SourceError::RangeNotHonoured { .. }), "{e:?}");
     }
-    // and an honest server is read
     let ok = block_on(AsyncBlockSource::read_range(&http(&art, Mode::Honest), 0, 64)).unwrap();
     assert_eq!(&ok[..], &art.bytes[..64]);
 }
 
-/// A source whose contract is broken: it says Ok and returns the wrong number of bytes.
 struct Lying(Vec<u8>);
 
 impl BlockSource for Lying {
@@ -451,8 +445,6 @@ fn the_reader_does_not_trust_a_source_to_honour_its_own_contract() {
     let e = ContainerReader::open(Lying(art.bytes.clone()), ReaderConfig::default()).err().expect("refused");
     assert!(matches!(e, ReadError::Source(SourceError::Short { .. })), "{e:?}");
 }
-
-// ---------------------------------------------------------------- the sources
 
 #[test]
 fn a_positional_read_and_memory_give_the_same_artifact() {
@@ -480,13 +472,15 @@ fn a_range_past_the_end_of_a_source_is_refused_by_every_source() {
     assert!(matches!(BlockSource::read_range(&m, u64::MAX, 8), Err(SourceError::OutOfRange { .. })));
 }
 
-// ---------------------------------------------------------------- the cache
-
 #[test]
 fn the_cache_keeps_the_least_recently_used_block_out_last_and_counts_what_it_does() {
     let art = art::lines(100, 4);
     let one = u64::from(art.entries[0].uncompressed_length);
-    let cfg = ReaderConfig { cache_bytes: 2 * one, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 2 * one;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), cfg).unwrap();
     let read = |i: u32| drop(reader.read_block(BlockId(i)).unwrap());
     read(0);
@@ -504,12 +498,20 @@ fn the_cache_keeps_the_least_recently_used_block_out_last_and_counts_what_it_doe
 #[test]
 fn a_cache_budget_of_zero_caches_nothing_and_a_block_larger_than_the_budget_is_not_kept() {
     let art = art::lines(100, 2);
-    let none = ReaderConfig { cache_bytes: 0, ..ReaderConfig::default() };
+    let none = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 0;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), none).unwrap();
     reader.read_block(BlockId(0)).unwrap();
     reader.read_block(BlockId(0)).unwrap();
     assert_eq!(reader.stats().cache_hits, 0);
-    let small = ReaderConfig { cache_bytes: 100, ..ReaderConfig::default() };
+    let small = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 100;
+        built
+    };
     let reader = ContainerReader::open(MemorySource::new(art.bytes.clone()), small).unwrap();
     reader.read_block(BlockId(0)).unwrap();
     reader.read_block(BlockId(0)).unwrap();
@@ -526,8 +528,6 @@ fn a_cached_block_is_the_same_bytes_and_costs_no_request() {
     assert!(Arc::ptr_eq(&first, &second));
     assert_eq!(reader.stats().requests, requests);
 }
-
-// ---------------------------------------------------------------- the whole file
 
 #[test]
 fn the_decoded_curves_of_a_file_come_out_through_the_reader() {
@@ -555,8 +555,6 @@ fn validation_checks_the_whole_file_and_reports_what_it_found() {
     assert!(v.entities >= 140);
     assert!(!v.stream_capabilities.is_empty());
 }
-
-// ---------------------------------------------------------------- never a panic
 
 fn mutate(rng: &mut Rng, bytes: &[u8]) -> Vec<u8> {
     let mut v = bytes.to_vec();
@@ -674,7 +672,11 @@ fn limits_are_not_a_way_to_make_the_reader_panic() {
             max_source_revision_bytes: (rng.next() % 2048) as u32,
             max_identity_header_bytes: (rng.next() % 2048) as u32,
         };
-        let cfg = ReaderConfig { limits: l, ..ReaderConfig::default() };
+        let cfg = {
+            let mut built = ReaderConfig::default();
+            built.limits = l;
+            built
+        };
         let source = MemorySource::new(art.bytes.clone());
         let r =
             catch_unwind(AssertUnwindSafe(|| ContainerReader::open(source, cfg).and_then(|r| r.validate())));

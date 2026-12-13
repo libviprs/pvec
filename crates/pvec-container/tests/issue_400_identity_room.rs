@@ -1,5 +1,3 @@
-//! Issue #400: the identity format room before the 0.2.0 freeze.
-
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -46,7 +44,12 @@ fn noise() -> IdentityTable {
 }
 
 fn open(bytes: Vec<u8>, caps: ReaderCapabilities) -> ContainerReader<MemorySource<Vec<u8>>> {
-    let cfg = ReaderConfig { capabilities: caps, limits: Limits::DEFAULT, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = caps;
+        built.limits = Limits::DEFAULT;
+        built
+    };
     ContainerReader::open(MemorySource::new(bytes), cfg).expect("the file opens")
 }
 

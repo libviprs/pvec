@@ -30,6 +30,11 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 * `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
 * Issue 347 does the same again: `Limits` gains `max_identity_header_bytes` (LIMIT-20), `LimitKind` gains `IdentityHeaderBytes` (`ALL` is 20 long), and `ReadError` gains `Identity` and `WriteError` gains `Identity`. Issue 400 widens the identity header to 128 bytes (`IdentityHeader` gains `page_encoding` and `flags`), deflates id pages when that is smaller, and reserves kinds 15 and 16 (`CAPABILITY_OWNED_KINDS` is 8 long, `IDENTITY_LOOKUP_KIND` and `IDENTITY_INDEX_KIND` are public), all before the first release that carries capability 30.
 
+## Non-exhaustive configuration and record types (issue 407)
+
+* `pvec_container::reader::ReaderConfig` is `#[non_exhaustive]`. A struct literal, including `ReaderConfig { cache_bytes: 0, ..ReaderConfig::default() }`, stops compiling in another crate: write `let mut config = ReaderConfig::default(); config.cache_bytes = 0;`.
+* `pvec_components::SourceRevision` (also `pvec::SourceRevision`) is `#[non_exhaustive]`. Build one with `SourceRevision::new(source_digest, source_length, producer_params, source_kind, label)`, and change a field of an existing record by cloning it and assigning. A field added later is no longer a break. The identity items that rely on capability 30 stay provisional, as the section on promotions below says.
+
 ## Promotions in issue 348 (additive)
 
 * `ArtifactDescriptor` and `SourceRevision` move from `pvec::unstable` to the root of `pvec`. `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` stay as re-exports, so nothing needs to change, and `descriptor()` and `block_checksum()` no longer need the `unstable-stream` feature.

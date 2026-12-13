@@ -15,13 +15,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn guard(kv: &Path, keys: &[&str]) -> bool {
-    Command::new("sh")
-        .arg(root().join("tools/require-kv.sh"))
-        .arg(kv)
-        .args(keys)
-        .status()
-        .unwrap()
-        .success()
+    Command::new("sh").arg(root().join("tools/require-kv.sh")).arg(kv).args(keys).status().unwrap().success()
 }
 
 #[test]
@@ -41,7 +35,8 @@ fn the_wasm_standin_spike_compiles() {
 fn the_guard_refuses_an_empty_or_zero_size() {
     let d = scratch("guard-bad");
     let kv = d.join("artefact.kv");
-    fs::write(&kv, "pvec_wasm_bytes=\npvec_wasm_gz_bytes=0\nhdf_wasm_bytes=482547\nhdf_wasm_gz_bytes=1\n").unwrap();
+    fs::write(&kv, "pvec_wasm_bytes=\npvec_wasm_gz_bytes=0\nhdf_wasm_bytes=482547\nhdf_wasm_gz_bytes=1\n")
+        .unwrap();
     assert!(!guard(&kv, &["pvec_wasm_bytes"]));
     assert!(!guard(&kv, &["pvec_wasm_gz_bytes"]));
     assert!(!guard(&kv, &["absent_key"]));
@@ -52,7 +47,11 @@ fn the_guard_refuses_an_empty_or_zero_size() {
 fn the_guard_accepts_real_sizes() {
     let d = scratch("guard-good");
     let kv = d.join("artefact.kv");
-    fs::write(&kv, "pvec_wasm_bytes=123456\npvec_wasm_gz_bytes=54321\nhdf_wasm_bytes=482547\nhdf_wasm_gz_bytes=100\n").unwrap();
+    fs::write(
+        &kv,
+        "pvec_wasm_bytes=123456\npvec_wasm_gz_bytes=54321\nhdf_wasm_bytes=482547\nhdf_wasm_gz_bytes=100\n",
+    )
+    .unwrap();
     assert!(guard(&kv, &["pvec_wasm_bytes", "pvec_wasm_gz_bytes", "hdf_wasm_bytes", "hdf_wasm_gz_bytes"]));
 }
 

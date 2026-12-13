@@ -128,7 +128,11 @@ fn artifact(entities: &[EntityBox], tier0: bool, identity: bool) -> Vec<u8> {
 type Mem = Recording<MemorySource<Vec<u8>>>;
 
 fn open(bytes: Vec<u8>) -> (ContainerReader<Mem>, SpatialDirectory, Tier0Leaves) {
-    let cfg = ReaderConfig { cache_bytes: 1 << 30, ..ReaderConfig::default() };
+    let cfg = {
+        let mut built = ReaderConfig::default();
+        built.cache_bytes = 1 << 30;
+        built
+    };
     let r = ContainerReader::open(Recording::new(MemorySource::new(bytes)), cfg).unwrap();
     let dir = SpatialDirectory::open(&r).unwrap().expect("a directory");
     let leaves = Tier0Leaves::new(r.entries(), &dir).unwrap();

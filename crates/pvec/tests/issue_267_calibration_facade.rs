@@ -1,6 +1,3 @@
-//! Issue #267 (#263 slice 3): the facade writes a calibration and reads it back through `pvec::unstable`, and
-//! `effective_scale` never gives a bare number: the calibration's scale with its provenance when there is one,
-//! the manifest's unit otherwise.
 #![cfg(feature = "unstable-stream")]
 
 use pvec::unstable::{
@@ -106,9 +103,10 @@ fn the_indexed_writer_keeps_the_calibration_and_a_reader_without_22_does_not_see
     let bytes = write(PvecWriter::new_indexed(manifest(), 4, None).unwrap(), Some(&calibration()));
     let r = PvecReader::open(bytes.clone()).unwrap();
     assert_eq!(r.calibration().unwrap(), Some(calibration()));
-    let config = ReaderConfig {
-        capabilities: ReaderCapabilities::v1().without(CapabilityId::new(22)),
-        ..ReaderConfig::default()
+    let config = {
+        let mut built = ReaderConfig::default();
+        built.capabilities = ReaderCapabilities::v1().without(CapabilityId::new(22));
+        built
     };
     let old = PvecReader::open_with_config(bytes, config).unwrap();
     assert_eq!(old.calibration().unwrap(), None);

@@ -678,12 +678,14 @@ fn spill_inputs() -> Vec<Vec<u8>> {
 
 fn source_revision_inputs() -> Vec<Vec<u8>> {
     use pvec_components::{SourceRevision, encode_source_revision};
-    let record = |seed: u8, label: &str| SourceRevision {
-        source_digest: [seed; 32],
-        source_length: u64::from(seed) * 4_096,
-        producer_params: [seed ^ 0x55; 32],
-        source_kind: u16::from(seed),
-        label: label.to_string(),
+    let record = |seed: u8, label: &str| {
+        SourceRevision::new(
+            [seed; 32],
+            u64::from(seed) * 4_096,
+            [seed ^ 0x55; 32],
+            u16::from(seed),
+            label.to_string(),
+        )
     };
     let valid = [
         record(1, "plan-r1.dwg"),
