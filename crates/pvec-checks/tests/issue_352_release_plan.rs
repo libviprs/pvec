@@ -1,7 +1,3 @@
-//! Issue E4.5 (pvec#352): the release plan in `docs/RELEASE-0.2.0.md` says the same thing the manifests do. The nine
-//! published crates are the ones that say `publish = true`, they share one version, every `=` pin between them names
-//! that version, and the publish order of the plan is an order in which each crate comes after the crates it needs.
-//! Nothing here bumps, tags or publishes anything.
 #![allow(missing_docs)]
 
 use pvec_checks::repo_root;
@@ -24,7 +20,6 @@ struct Manifest {
     name: String,
     version: String,
     publish: bool,
-    /// [dependencies] entries (not dev) as (crate, exact pin if any)
     deps: Vec<(String, Option<String>)>,
 }
 
