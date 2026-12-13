@@ -52,6 +52,7 @@ unstable.rs: pub fn recalibrate_file(path: &std::path::Path, calibration: Option
 unstable.rs: impl std::fmt::Debug for Keys
 unstable.rs: PvecWriter::identity(&mut self, scheme: u16, seed: &[u8], previous: Option<Previous<'_>>) -> Result<(), PvecError>
 unstable.rs: PvecWriter::identity_streamed(&mut self, scheme: u16, seed: &[u8], previous: Option<PreviousStream>) -> Result<(), PvecError>
+unstable.rs: PvecWriter::successors(&mut self, links: &[(&[u8], &[u8])]) -> Result<(), PvecError>
 unstable.rs: PvecWriter::identity_embed_map(&mut self)
 unstable.rs: PvecWriter::push_keyed(&mut self, id: EntityId, key: &[u8], curve: &Curve) -> Result<(), PvecError>
 unstable.rs: PvecWriter::finish_with_id_map(mut self) -> Result<(Vec<u8>, Vec<u8>), PvecError>

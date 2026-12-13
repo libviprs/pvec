@@ -55,7 +55,9 @@ pub use pvec_components::{
 };
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::identity::Previous;
-use pvec_container::identity::{IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry};
+use pvec_container::identity::{
+    IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry, prove_successors,
+};
 use pvec_container::identity_spill::{CarryError, MapRead, SpillCarry};
 use pvec_container::integrity::sha256;
 pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
@@ -632,6 +634,9 @@ impl PvecWriter {
         if self.touched || self.spill.is_some() {
             return Err(write_error("SPILL-01"));
         }
+        if !self.keys.links.is_empty() {
+            return Err(write_error("IDENT-08"));
+        }
         let budget = usize::try_from(budget).unwrap_or(usize::MAX);
         let store = FsStore::create(root).map_err(|e| io_error("spill", e))?;
         let writer = SpillWriter::new(self.config.clone(), std::sync::Arc::new(store), budget)
@@ -937,6 +942,7 @@ pub(crate) struct Keys {
     rows: Vec<(u32, Vec<u8>, u64)>,
     spilled: Option<SpillCarry>,
     embed: bool,
+    links: Vec<(Vec<u8>, Vec<u8>)>,
     pub(crate) pushed: u32,
 }
 
@@ -958,7 +964,11 @@ fn carry_error(e: CarryError) -> PvecError {
 impl Keys {
     fn table(&self) -> Result<Option<(IdentityTable, Vec<u8>)>, PvecError> {
         let Some(lineage) = &self.lineage else {
-            return if self.rows.is_empty() { Ok(None) } else { Err(write_error("IDENT-08")) };
+            return if self.rows.is_empty() && self.links.is_empty() {
+                Ok(None)
+            } else {
+                Err(write_error("IDENT-08"))
+            };
         };
         let mut rows: Vec<&(u32, Vec<u8>, u64)> = self.rows.iter().collect();
         rows.sort_by_key(|r| r.0);
@@ -971,7 +981,19 @@ impl Keys {
             artifact_digest: *artifact_digest,
             map,
         });
-        carry(lineage.scheme, &lineage.seed, previous, &keyed).map(Some).map_err(|e| write_error(e.rule()))
+        let (table, map) =
+            carry(lineage.scheme, &lineage.seed, previous, &keyed).map_err(|e| write_error(e.rule()))?;
+        if self.links.is_empty() {
+            return Ok(Some((table, map)));
+        }
+        let Some((_, _, parent_map)) = &lineage.previous else {
+            return Err(write_error(IdentityError::Successor.rule()));
+        };
+        let links: Vec<(&[u8], &[u8])> =
+            self.links.iter().map(|(old, new)| (old.as_slice(), new.as_slice())).collect();
+        let records = prove_successors(parent_map, &map, &links).map_err(|e| write_error(e.rule()))?;
+        let table = table.with_successors(records).map_err(|e| write_error(e.rule()))?;
+        Ok(Some((table, map)))
     }
 }
 
@@ -1016,6 +1038,15 @@ impl PvecWriter {
         let PreviousStream { header, artifact_digest, map: mut reader } = p;
         reader.read_to_end(&mut map).map_err(|e| io_error("id map", e))?;
         self.identity(scheme, seed, Some(Previous { header: &header, artifact_digest, map: &map }))
+    }
+
+    /// Names the keys whose entity went away and the key that took its place; the seal proves each link against the maps (IDENT-05).
+    pub fn successors(&mut self, links: &[(&[u8], &[u8])]) -> Result<(), PvecError> {
+        if self.spill.is_some() {
+            return Err(write_error("IDENT-08"));
+        }
+        self.keys.links = links.iter().map(|(old, new)| (old.to_vec(), new.to_vec())).collect();
+        Ok(())
     }
 
     /// Keeps the id map in the file as well as returning it (kind 17, bit 3 of the identity header, `docs/IDENTITY.md` section 10), so the next revision can be compiled from the artifact alone. Call it before the first [`PvecWriter::push_keyed`].

@@ -88,7 +88,7 @@ Reader rules refuse the section as a whole, never the file: every id of the arti
 | IDENT-05 | a successor record whose retired id is live, at or above `next_id` or repeated, whose successor is not held by a live entity, or that is out of order in a table |
 | IDENT-06 | (writer) a key given twice in one compile, an empty key, or one over 1,024 bytes |
 | IDENT-07 | (writer) a previous map of another lineage or scheme, or one whose digest is not the one the parent's header names |
-| IDENT-08 | (writer) some entities pushed with a key and some without, a key with no `identity` call, entity ids that do not run from 0 to n-1, |
+| IDENT-08 | (writer) some entities pushed with a key and some without, a key with no `identity` call, entity ids that do not run from 0 to n-1, successor links (`PvecWriter::successors`) on a writer with no `identity` call, or on a spilling writer in either call order |
 | IDENT-09 | bytes that end early, a version this reader does not know, a header that is not 128 bytes, a page encoding above 1, or bytes after the end |
 | IDENT-10 | a second kind 13 block, or a kind 13 to 16 entry with a `subtype` or flag set, or a kind 13 or 16 entry with a `cell` |
 | IDENT-10 (index) | a header that sets flag bit 1 with no kind 16 entry |
@@ -107,6 +107,8 @@ The facade writer calls are behind `unstable-stream`: `PvecWriter::identity(sche
 The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case, the fuzz runs and the timed cost rows (issues 405 and 406), and the 1e8 write on MERCURY (issue 404).
 
 ## 8. Kinds 15 and 16, the lookup
+
+`PvecWriter::successors` is the facade entry point for kind 16 successor records: it takes the (old key, new key) pairs, and the seal proves them against the parent map and this revision's map (IDENT-05). A second call replaces the first.
 
 Capability 30 owns kinds 15 and 16. A reader that does not implement 30 skips them as unknown kinds naming 30. A table whose header sets flag bit 0 writes them from the second revision on (the first revision has no pages: the id is the entity id); a table whose header leaves the bit clear writes the artifact it always did, and no payload block differs either way.
 
