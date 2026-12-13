@@ -11,9 +11,9 @@ use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
-    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDS_PER_PAGE,
-    IdentityError, IdentityHeader, IdentityTable, decode_header, decode_index, decode_lookup_page,
-    entity_count,
+    IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
+    IDS_PER_PAGE, IdentityError, IdentityHeader, IdentityTable, assemble_map, decode_header, decode_index,
+    decode_lookup_page, entity_count,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
@@ -1281,6 +1281,44 @@ impl<S: BlockSource> ContainerReader<S> {
             }
         }
         Ok(Some(out))
+    }
+
+    /// Writes the id map kept in the artifact (kind 17, bit 3 of the identity header) to `out` one page at a time and returns its length in bytes, or `None` when the artifact keeps none. The bytes are the map the header names by its SHA-256 (IDENT-12 when they are not), and `out` gets nothing from a page before that page's cell, count and length are checked. A failure of `out` is returned as it came.
+    pub fn identity_map_to(&self, out: &mut dyn std::io::Write) -> Result<Option<u64>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let entries = self.entries();
+        let bad = |e: IdentityError| ReadError::Identity(e);
+        let pages: Vec<(usize, &BlockEntry)> =
+            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_MAP_KIND).collect();
+        if header.flags & 8 == 0 {
+            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
+        }
+        if pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0) {
+            return Err(bad(IdentityError::Directory));
+        }
+        let entities = entity_count(entries);
+        let mut written = 0u64;
+        let mut failed = None;
+        let rows = pages.iter().map(|(i, e)| -> Result<(u32, u32, Vec<u8>), IdentityError> {
+            let block = self.read_block(BlockId(*i as u32)).map_err(|_| IdentityError::EmbeddedMap)?;
+            Ok((e.cell, e.count, block.as_bytes().to_vec()))
+        });
+        assemble_map(&header, entities, rows, |bytes| match out.write_all(bytes) {
+            Ok(()) => {
+                written += bytes.len() as u64;
+                Ok(())
+            }
+            Err(e) => {
+                failed = Some(e);
+                Err(IdentityError::EmbeddedMap)
+            }
+        })
+        .map_err(|e| {
+            failed.take().map_or_else(|| bad(e), |io| ReadError::Source(SourceError::Io(io.to_string())))
+        })?;
+        Ok(Some(written))
     }
 
     /// The stored checksum (XXH3-64) of block `block` from the checksum table: one range of eight bytes, issued
