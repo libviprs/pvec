@@ -100,6 +100,8 @@ What each item is after the promotion, and the semver rule it carries.
 | `ViewportQuery`, `ReadPlan`, `PlannedRequest`, `GenerationClock`, `CancelToken` | `pvec::unstable` | stays unstable: the freeze record still has tiers and index as not frozen |
 
 `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` still resolve and name the same types as the root ones.
+
+`SourceRevision` is not `#[non_exhaustive]`: all five fields are `pub`, so a consumer can build one by struct literal (the container tests do). Its fields are the kind 12 record's, so they change only with a format version, and adding one is a major version of the facade. It is not on the 0.2.0 `#[non_exhaustive]` list with `ReaderConfig`.
 The viewer links `pvec-stream` and `pvec-container` at one exact revision, so it plans and reads without the `unstable-stream`
 feature; `crates/pvec-conformance/tests/issue_e41_consumer.rs` is the test that fails here when those shapes change.
 
