@@ -120,13 +120,13 @@ These are counts, not timings, so any host gives the same numbers. The rows are 
 
 **Viewport reads: +0 bytes and +0 ranges.** `crates/pvec-stream/tests/issue_e38_not_planned.rs` writes one drawing with and without a second-revision identity section (a 6,400 entity drawing with and without Tier 0, and the 1,000,000 entity `rooms-1m`), plans the zoom script with and without a prefetch margin, tiered and untiered, and executes every plan. Every payload block has the same stored length, decoded length and checksum, the plans are equal request for request, the ranges fetched after the open are equal in number, length and (up to the directory growth) offset, and none of them touches a kind 13 or kind 14 block. What identity does cost at the open is the directory: 64 bytes for each of the 1 + one per 32,768 ids entries.
 
-**Bytes per entity of the id pages**, second and later revisions, on the committed `two-revisions` and `revision-chain` corpora (the real keys of the generator, a content digest of the shape bounds). Codec 0 is what is written today. Deflate is the container's own deflate (level 6) over each page, stored raw when it is not smaller. Delta is a zigzag LEB128 delta of the ids against the previous entity and a LEB128 `changed_at`, and delta+deflate is deflate over that. Page encoding 1 is not specified yet, so the delta rows are a count of one reasonable layout, not a promise.
+**Bytes per entity of the id pages**, second and later revisions, on the committed `two-revisions` and `revision-chain` corpora (the real keys of the generator, a content digest of the shape bounds). Codec 0 is what is written today. Deflate is the container's own deflate (level 6) over each page, stored raw when it is not smaller. Delta is page encoding 1 as the writer stores it: runs of equal differences, each a zigzag LEB128 difference and a LEB128 run length, first over the ids and then over `changed_at`, and delta+deflate is deflate over that. The bench test rebuilds that layout byte for byte beside the codec 0 and deflate rows, and `crates/pvec-container/tests/issue_428_identity_delta.rs` pins the layout itself.
 
 | entry | entities | artifact B/entity (identity off) | codec 0 B/entity | deflate B/entity | delta B/entity | delta+deflate B/entity | codec 0 share | deflate share | delta+deflate share |
 |---|---|---|---|---|---|---|---|---|---|
-| two-revisions@r1 | 100000 | 18.63 | 12.00 | 1.68 | 2.00 | 0.10 | 64.4% | 9.0% | 0.5% |
-| revision-chain@r1 | 77969 | 14.83 | 12.00 | 1.54 | 2.00 | 0.02 | 80.9% | 10.4% | 0.2% |
-| revision-chain@r2 | 79085 | 14.81 | 12.00 | 1.59 | 2.03 | 0.09 | 81.0% | 10.7% | 0.6% |
+| two-revisions@r1 | 100000 | 18.63 | 12.00 | 1.68 | 0.54 | 0.11 | 64.4% | 9.0% | 0.6% |
+| revision-chain@r1 | 77969 | 14.83 | 12.00 | 1.54 | 0.05 | 0.02 | 80.9% | 10.4% | 0.2% |
+| revision-chain@r2 | 79085 | 14.81 | 12.00 | 1.59 | 0.16 | 0.08 | 81.0% | 10.7% | 0.6% |
 
 **Pages touched per viewport box selection.** The 200 recorded viewports of each corpus entry (the first is the whole drawing and is listed apart), every entity whose bounds meet the box counts as selected, and a page is touched when any selected entity has its id on it. `entity_order` is the layout of today (pages follow `EntityId`, which is conversion order, here the generator's order). `hilbert_order` is the alternative of assigning ids in Hilbert order of the entity centre. The cells are the mean fraction of the id pages touched.
 

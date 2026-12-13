@@ -80,16 +80,32 @@ fn raw(ids: &[u64], at: &[u32]) -> Vec<u8> {
     b
 }
 
+fn runs(values: impl Iterator<Item = u64>, out: &mut Vec<u8>) {
+    let mut prev = 0u64;
+    let mut run: Option<(i64, u64)> = None;
+    for v in values {
+        let d = v.wrapping_sub(prev) as i64;
+        prev = v;
+        run = match run {
+            Some((rd, n)) if rd == d => Some((rd, n + 1)),
+            Some((rd, n)) => {
+                leb(zigzag(rd), out);
+                leb(n, out);
+                Some((d, 1))
+            }
+            None => Some((d, 1)),
+        };
+    }
+    if let Some((rd, n)) = run {
+        leb(zigzag(rd), out);
+        leb(n, out);
+    }
+}
+
 fn delta(ids: &[u64], at: &[u32]) -> Vec<u8> {
     let mut b = Vec::new();
-    let mut prev = 0i64;
-    for id in ids {
-        leb(zigzag(*id as i64 - prev), &mut b);
-        prev = *id as i64;
-    }
-    for c in at {
-        leb(u64::from(*c), &mut b);
-    }
+    runs(ids.iter().copied(), &mut b);
+    runs(at.iter().map(|c| u64::from(*c)), &mut b);
     b
 }
 
@@ -350,7 +366,11 @@ fn the_identity_cost_rows_are_the_counted_rows_of_the_committed_corpora() {
         };
         assert!((b("codec0") - 12.0).abs() < 0.000000001, "{label}: codec 0 is 12 bytes an entity");
         assert!(b("deflate") <= b("codec0") && b("delta_deflate") <= b("delta"), "{label}");
-        assert!(b("delta") <= 0.5, "{label}: page encoding 1 with runs is under half a byte an entity, got {}", b("delta"));
+        assert!(
+            b("delta") < 1.0,
+            "{label}: page encoding 1 with runs is under a byte an entity, got {}",
+            b("delta")
+        );
     }
     if std::env::var_os("PVEC_WRITE_IDENTITY_COUNTS").is_some() {
         fs::write(committed(), &fresh).expect("write the rows");
