@@ -21,7 +21,13 @@ fn snapshot_of(file: &str) -> String {
 }
 
 #[test]
-#[ignore = "deferred: #[non_exhaustive] on ReaderConfig is a break, so it ships with 0.2.0 (box 4 of the #348 checklist)"]
+fn issue_407_source_revision_is_non_exhaustive() {
+    let snap = snapshot_of("pvec-components/src/source_revision.rs");
+    let line = snap.lines().find(|l| l.contains("pub struct SourceRevision")).expect("SourceRevision");
+    assert!(line.contains("#[non_exhaustive]"), "{line}");
+}
+
+#[test]
 fn issue_348_reader_config_and_read_stats_are_non_exhaustive() {
     let snap = snapshot_of("pvec-container/src/reader.rs");
     for name in ["ReaderConfig", "ReadStats"] {

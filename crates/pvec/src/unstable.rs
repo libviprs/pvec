@@ -334,6 +334,13 @@ impl PvecReader {
     /// and the rest of the container's reader configuration. This is how a host checks what an older build
     /// would show (a capability the reader lacks is skipped and not refused when the file declares it
     /// optional, see [`PvecReader::skipped_effects`]) and how it applies the browser limits.
+    ///
+    /// `ReaderConfig` is `#[non_exhaustive]`, so a struct literal does not compile outside the crate that defines it:
+    ///
+    /// ```compile_fail
+    /// use pvec::unstable::{Limits, ReaderConfig};
+    /// let config = ReaderConfig { limits: Limits::BROWSER, ..ReaderConfig::default() };
+    /// ```
     pub fn open_with_config(bytes: Vec<u8>, config: ReaderConfig) -> Result<PvecReader, PvecError> {
         PvecReader::from_source(crate::reader::Source::Memory(MemorySource::new(bytes)), config)
     }
