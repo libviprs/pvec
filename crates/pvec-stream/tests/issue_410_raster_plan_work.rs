@@ -1,3 +1,5 @@
+//! Issue #410: tile lookups of one raster plan, counted.
+
 use pvec_container::BlockId;
 use pvec_stream::{Aabb, RasterGrid, TileSlot, ViewportQuery, plan_raster};
 use std::cell::Cell;
@@ -24,7 +26,8 @@ fn stored(level: u32, col: u32, row: u32) -> TileSlot {
 
 #[test]
 fn the_fuzz_input_of_410_makes_the_plan_look_at_most_the_work_limit_of_tiles() {
-    let grid = RasterGrid { width: 4_294_967_295, height: 4_294_967_076, tile_edge: 256, levels: 32, channels: 4 };
+    let grid =
+        RasterGrid { width: 4_294_967_295, height: 4_294_967_076, tile_edge: 256, levels: 32, channels: 4 };
     let map = [1.0, 5.562684646268003e-309, -2.4178516392292583e24, 1.0, 0.0, 0.0];
     let bounds = Aabb::new([8.487983163861089e-305, -1e9], [1_004_194_304.0, 1e9]).unwrap();
     let query = ViewportQuery::new(bounds, 1e-9);
