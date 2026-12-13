@@ -7,3 +7,5 @@ A crash is fixed by adding or correcting a bounds check or a limit check in the 
 To add one: take the input libFuzzer wrote (`fuzz/artifacts/<target>/crash-...`), put it in `tests/regressions/<target>/`, and note in the pull request which check now refuses it.
 
 `fuzz_raster_plan/slow-quadratic-range-check-*` is the one finding of the plan target so far, and it was in the target and not in the plan: the smoke driver ran 215 seconds on it because the target's own check of the ranges was quadratic in the tiles of a window of a million. The check is a binary search now, and the file replays in milliseconds.
+
+`fuzz_raster_plan/slow-plan-window-walk-9ba3541d` is the second one, and this one was in the plan: a placement with a huge shear and a pyramid of 32 levels made the plan walk a window of almost a million cells (about 0.9 s in a debug build, over the 10 s libFuzzer limit under instrumentation). The plan now refuses to walk a window over `MAX_WINDOW_CELLS` (65,536) and goes coarser instead; `crates/pvec-stream/tests/issue_410_raster_plan_work.rs` counts the lookups.
