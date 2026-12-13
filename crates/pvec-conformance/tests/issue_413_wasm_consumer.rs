@@ -21,14 +21,17 @@ fn obs(path: &std::path::Path) -> BTreeMap<String, String> {
 #[test]
 #[ignore = "needs PVEC_E413_DIR from tools/e413-consumer-wasm.sh"]
 fn issue_413_consumer_outputs_are_bit_identical_native_and_wasm32() {
-    let dir = PathBuf::from(std::env::var_os("PVEC_E413_DIR").expect("PVEC_E413_DIR: run tools/e413-consumer-wasm.sh"));
+    let dir = PathBuf::from(
+        std::env::var_os("PVEC_E413_DIR").expect("PVEC_E413_DIR: run tools/e413-consumer-wasm.sh"),
+    );
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|x| x == "txt"))
         .collect();
     files.sort();
-    let names: Vec<String> = files.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> =
+        files.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
     assert!(names.iter().any(|n| n.starts_with("native-")), "no native run in {names:?}");
     assert!(names.iter().any(|n| n.starts_with("wasm-")), "no wasm32 run in {names:?}");
     let first = obs(&files[0]);
