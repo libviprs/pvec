@@ -75,6 +75,8 @@ pub enum IdentityError {
     Directory,
     /// IDENT-11: more ids than a u64 holds, or more revisions than a u32 counts.
     Overflow,
+    /// IDENT-05: a successor record that names a live id as retired, an id the table does not hold as its successor, or that is out of order.
+    Successor,
 }
 
 impl IdentityError {
@@ -91,6 +93,7 @@ impl IdentityError {
             IdentityError::Malformed => "IDENT-09",
             IdentityError::Directory => "IDENT-10",
             IdentityError::Overflow => "IDENT-11",
+            IdentityError::Successor => "IDENT-05",
         }
     }
 }
@@ -122,6 +125,9 @@ impl fmt::Display for IdentityError {
                 write!(f, "the identity blocks are duplicated or have a field set that must be zero ({r})")
             }
             IdentityError::Overflow => write!(f, "the lineage ran out of ids or revisions ({r})"),
+            IdentityError::Successor => {
+                write!(f, "a successor record names a live id as retired or an id no entity holds ({r})")
+            }
         }
     }
 }
@@ -216,6 +222,7 @@ pub struct IdentityTable {
     changed_at: Vec<u32>,
     /// (id, entity) ascending by id: what answers "which entity holds this id" without a scan.
     by_id: Vec<(u64, u32)>,
+    successors: Vec<(u64, u64)>,
 }
 
 impl IdentityTable {
@@ -257,7 +264,7 @@ impl IdentityTable {
         {
             return Err(IdentityError::Pages);
         }
-        Ok(IdentityTable { header, ids, changed_at, by_id })
+        Ok(IdentityTable { header, ids, changed_at, by_id, successors: Vec::new() })
     }
 
     /// The table of a first revision of `count` entities: no page is written for it, the id is the entity id.
@@ -267,6 +274,30 @@ impl IdentityTable {
             (0..u64::from(count)).map(StableId::new).collect(),
             vec![0; count as usize],
         )
+    }
+
+    /// The table with successor records: each names a retired id and the live id that took its place, ascending by the retired id (IDENT-05).
+    pub fn with_successors(
+        mut self,
+        records: Vec<(StableId, StableId)>,
+    ) -> Result<IdentityTable, IdentityError> {
+        if self.header.ordinal == 0 {
+            return Err(IdentityError::Contradiction);
+        }
+        let mut out: Vec<(u64, u64)> = Vec::with_capacity(records.len());
+        for (retired, live) in records {
+            let (r, l) = (retired.get(), live.get());
+            let ordered = out.last().is_none_or(|p| p.0 < r);
+            let retired_ok = r < self.header.next_id && self.by_id.binary_search_by_key(&r, |p| p.0).is_err();
+            let live_ok = self.by_id.binary_search_by_key(&l, |p| p.0).is_ok();
+            if !(ordered && retired_ok && live_ok) {
+                return Err(IdentityError::Successor);
+            }
+            out.push((r, l));
+        }
+        self.successors = out;
+        self.header.flags |= 3;
+        Ok(self)
     }
 
     /// The number of entities.
@@ -304,7 +335,10 @@ impl IdentityTable {
                     Resolution::Changed(e)
                 }
             }
-            Err(_) => Resolution::Gone,
+            Err(_) => match self.successors.binary_search_by_key(&id.get(), |p| p.0) {
+                Ok(i) => Resolution::Successor(StableId::new(self.successors[i].1)),
+                Err(_) => Resolution::Gone,
+            },
         }
     }
 
@@ -351,7 +385,12 @@ impl IdentityTable {
                         .collect();
                     out.push(packed(raw(IDENTITY_LOOKUP_KIND, page as u32, rows.len() as u32, b)));
                 }
-                firsts.extend_from_slice(&[0; 8]);
+                firsts.extend_from_slice(&(self.successors.len() as u32).to_le_bytes());
+                for (retired, live) in &self.successors {
+                    firsts.extend_from_slice(&retired.to_le_bytes());
+                    firsts.extend_from_slice(&live.to_le_bytes());
+                }
+                firsts.extend_from_slice(&0u32.to_le_bytes());
                 out.push(packed(raw(IDENTITY_INDEX_KIND, 0, 1, firsts)));
             }
         }
@@ -658,17 +697,39 @@ pub fn carry(
     Ok((IdentityTable::new(header, ids, changed)?, map))
 }
 
-pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Vec<u64>, IdentityError> {
-    let at = pages.checked_mul(8).ok_or(IdentityError::Malformed)?;
-    if b.len() != at + 8 || b[at..] != [0; 8] {
-        return Err(IdentityError::Malformed);
-    }
-    let firsts: Vec<u64> =
-        b[..at].chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().expect("eight bytes"))).collect();
+pub(crate) struct Index {
+    pub(crate) firsts: Vec<u64>,
+    pub(crate) successors: Vec<(u64, u64)>,
+}
+
+pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
+    use IdentityError::Malformed;
+    let word = |at: usize| -> Result<usize, IdentityError> {
+        let w = b.get(at..at + 4).ok_or(Malformed)?;
+        Ok(u32::from_le_bytes(w.try_into().expect("four bytes")) as usize)
+    };
+    let at = pages.checked_mul(8).ok_or(Malformed)?;
+    let u64s = |s: &[u8]| u64::from_le_bytes(s.try_into().expect("eight bytes"));
+    let firsts: Vec<u64> = b.get(..at).ok_or(Malformed)?.chunks_exact(8).map(u64s).collect();
     if firsts.windows(2).any(|w| w[0] >= w[1]) {
-        return Err(IdentityError::Malformed);
+        return Err(Malformed);
     }
-    Ok(firsts)
+    let count = word(at)?;
+    let end = count.checked_mul(16).and_then(|n| n.checked_add(at + 4)).ok_or(Malformed)?;
+    let successors: Vec<(u64, u64)> = b
+        .get(at + 4..end)
+        .ok_or(Malformed)?
+        .chunks_exact(16)
+        .map(|c| (u64s(&c[..8]), u64s(&c[8..])))
+        .collect();
+    if successors.windows(2).any(|w| w[0].0 >= w[1].0) {
+        return Err(Malformed);
+    }
+    let weak = word(end)?;
+    if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
+        return Err(Malformed);
+    }
+    Ok(Index { firsts, successors })
 }
 
 pub(crate) fn decode_lookup_page(
@@ -697,6 +758,34 @@ pub(crate) fn decode_lookup_page(
         return Err(IdentityError::Pages);
     }
     Ok(rows)
+}
+
+/// The successor records the keys prove: for each (old key, new key), the id the old key held in `previous` (the map of the parent revision) and the id the new key holds in `current`. Both keys must be in their maps, and the old key must be gone from `current` (IDENT-05).
+pub fn prove_successors(
+    previous: &[u8],
+    current: &[u8],
+    links: &[(&[u8], &[u8])],
+) -> Result<Vec<(StableId, StableId)>, IdentityError> {
+    let p = IdMap::decode(previous).map_err(|_| IdentityError::WrongMap)?;
+    let c = IdMap::decode(current).map_err(|_| IdentityError::WrongMap)?;
+    if p.lineage != c.lineage || p.scheme != c.scheme || p.ordinal.checked_add(1) != Some(c.ordinal) {
+        return Err(IdentityError::WrongMap);
+    }
+    let mut out = Vec::with_capacity(links.len());
+    for (old, new) in links {
+        let (Some(o), Some(n)) = (p.get(old), c.get(new)) else {
+            return Err(IdentityError::Successor);
+        };
+        if c.get(old).is_some() {
+            return Err(IdentityError::Successor);
+        }
+        out.push((o.id, n.id));
+    }
+    out.sort_unstable_by_key(|r| r.0.get());
+    if out.windows(2).any(|w| w[0].0 == w[1].0) {
+        return Err(IdentityError::Successor);
+    }
+    Ok(out)
 }
 
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {

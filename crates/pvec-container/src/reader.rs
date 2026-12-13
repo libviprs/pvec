@@ -1208,7 +1208,19 @@ impl<S: BlockSource> ContainerReader<S> {
             pages.push((e.cell, e.count, self.read_block(BlockId(i as u32))?));
         }
         let views: Vec<(u32, u32, &[u8])> = pages.iter().map(|(c, n, b)| (*c, *n, b.as_bytes())).collect();
-        IdentityTable::from_pages(header, count, &views).map(Some).map_err(ReadError::Identity)
+        let table = IdentityTable::from_pages(header, count, &views).map_err(ReadError::Identity)?;
+        if table.header.flags & 2 == 0 {
+            return Ok(Some(table));
+        }
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(ReadError::Identity(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(ReadError::Identity)?
+            .successors;
+        let records = records.into_iter().map(|(r, l)| (StableId::new(r), StableId::new(l))).collect();
+        table.with_successors(records).map(Some).map_err(ReadError::Identity)
     }
 
     /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
@@ -1252,7 +1264,7 @@ impl<S: BlockSource> ContainerReader<S> {
         if ids.is_empty() {
             return Ok(Some(Vec::new()));
         }
-        let firsts = decode_index(self.read_block(index_id)?.as_bytes(), pages.len()).map_err(bad)?;
+        let firsts = decode_index(self.read_block(index_id)?.as_bytes(), pages.len()).map_err(bad)?.firsts;
         let mut wanted: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for (n, id) in ids.iter().enumerate() {
             if let Some(p) = firsts.partition_point(|f| *f <= id.get()).checked_sub(1) {
