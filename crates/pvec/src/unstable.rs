@@ -47,8 +47,8 @@ pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool {
     crate::hit::curve_meets_box(curve, min, max)
 }
 pub use crate::reader::LoadedEntity;
-pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use crate::{ArtifactDescriptor, SourceRevision};
+pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec};
 pub use pvec_components::{
     Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance,
     ScaleClaim,

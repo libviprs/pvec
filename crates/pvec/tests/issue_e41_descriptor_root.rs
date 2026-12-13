@@ -1,7 +1,9 @@
 //! Issue #348 (E4.1, EPIC E): the descriptor and the source revision record are stable. They resolve from the
 //! facade root with the default features, and the old path under `unstable` names the same types.
 
-use pvec::{ArtifactDescriptor, Bounds2, Curve, EntityId, Manifest, Point2, PvecReader, PvecWriter, SourceRevision};
+use pvec::{
+    ArtifactDescriptor, Bounds2, Curve, EntityId, Manifest, Point2, PvecReader, PvecWriter, SourceRevision,
+};
 use pvec_geometry::Polyline;
 
 fn artifact() -> Vec<u8> {

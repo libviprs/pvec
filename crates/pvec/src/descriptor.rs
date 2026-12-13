@@ -38,7 +38,11 @@ impl PvecReader {
             source: self.inner.source_revision().map_err(|e| PvecError::Read { rule: e.rule() })?,
             format: (header.major, header.minor, 0),
             capabilities: self.manifest().capabilities.clone(),
-            skipped: self.inner.partial_open().map(|p| p.capabilities.iter().map(|c| c.id).collect()).unwrap_or_default(),
+            skipped: self
+                .inner
+                .partial_open()
+                .map(|p| p.capabilities.iter().map(|c| c.id).collect())
+                .unwrap_or_default(),
             metres_per_unit: self.manifest().metres_per_unit,
             calibrated: matches!(self.inner.calibration(), Ok(Some(_))),
         })

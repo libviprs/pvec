@@ -6,7 +6,9 @@
 //! `cfg(any())` and that step switches it on.
 #![cfg(any())]
 
-use pvec::{Bounds2, Curve, EntityId, IdentityHeader, Manifest, Point2, PvecReader, PvecWriter, Resolution, StableId};
+use pvec::{
+    Bounds2, Curve, EntityId, IdentityHeader, Manifest, Point2, PvecReader, PvecWriter, Resolution, StableId,
+};
 use pvec_geometry::Polyline;
 
 fn artifact() -> Vec<u8> {

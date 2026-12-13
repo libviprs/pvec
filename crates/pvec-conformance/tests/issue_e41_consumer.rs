@@ -15,7 +15,8 @@
 
 use pvec::unstable::{ByteClass, HostBudget};
 use pvec::{
-    Bounds2, Curve, EntityId, Manifest, PickIndex, PickTolerance, Point2, PvecReader, PvecWriter, Tessellate, TessellationContext, Transform2,
+    Bounds2, Curve, EntityId, Manifest, PickIndex, PickTolerance, Point2, PvecReader, PvecWriter, Tessellate,
+    TessellationContext, Transform2,
 };
 use pvec_container::limits::{Accountant, Limits};
 use pvec_container::reader::{ContainerReader, ReaderConfig};
@@ -166,7 +167,10 @@ fn issue_348_a_viewer_written_against_the_contract_plans_reads_draws_and_picks()
     // host's books, and it is no more than at open. Closing the container takes the books to zero.
     drop(held);
     container.set_cache_bytes(0);
-    assert!(host.total() <= at_open, "a finished read leaves nothing on the host's books beyond what the open file held");
+    assert!(
+        host.total() <= at_open,
+        "a finished read leaves nothing on the host's books beyond what the open file held"
+    );
     drop(tier0);
     drop(dir);
     drop(container);
@@ -188,7 +192,8 @@ mod identity_half {
         let mut next = 0;
         for n in (0..LINES).filter(|n| !(second && *n == 5)) {
             let shift = if second && n == 7 { 4.0 } else { 0.0 };
-            w.push_keyed(EntityId::new(next).unwrap(), &line(n, shift), format!("k{n}").as_bytes(), false).unwrap();
+            w.push_keyed(EntityId::new(next).unwrap(), &line(n, shift), format!("k{n}").as_bytes(), false)
+                .unwrap();
             next += 1;
         }
         (w.finish().unwrap(), map)
@@ -205,10 +210,19 @@ mod identity_half {
         let (e7, e5, e9) = (EntityId::new(7).unwrap(), EntityId::new(5).unwrap(), EntityId::new(9).unwrap());
         facade.stable_ids(&[e7, e5, e9], &mut ids).unwrap();
         // Line 9 was entity 9 and is entity 8 now (line 5 is gone), and nothing about it changed: exact.
-        assert_eq!(second.resolve(&lineage, 0, ids[2]).unwrap(), Resolution::Exact(EntityId::new(8).unwrap()));
+        assert_eq!(
+            second.resolve(&lineage, 0, ids[2]).unwrap(),
+            Resolution::Exact(EntityId::new(8).unwrap())
+        );
         // Line 7 moved at revision 1: changed for a reader that saw revision 0, exact for one that saw revision 1.
-        assert_eq!(second.resolve(&lineage, 0, ids[0]).unwrap(), Resolution::Changed(EntityId::new(6).unwrap()));
-        assert_eq!(second.resolve(&lineage, 1, ids[0]).unwrap(), Resolution::Exact(EntityId::new(6).unwrap()));
+        assert_eq!(
+            second.resolve(&lineage, 0, ids[0]).unwrap(),
+            Resolution::Changed(EntityId::new(6).unwrap())
+        );
+        assert_eq!(
+            second.resolve(&lineage, 1, ids[0]).unwrap(),
+            Resolution::Exact(EntityId::new(6).unwrap())
+        );
         // Line 5 was dropped: gone, and never handed out again.
         assert_eq!(second.resolve(&lineage, 0, ids[1]).unwrap(), Resolution::Gone);
     }

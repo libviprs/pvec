@@ -30,6 +30,9 @@ fn issue_348_reader_config_and_read_stats_are_non_exhaustive() {
     }
 }
 
+// Assigning the field after `default()` is the form under test: it is the only one an outside caller has once
+// ReaderConfig is non-exhaustive (0.2.0), so the lint that asks for a struct expression is switched off here.
+#[allow(clippy::field_reassign_with_default)]
 #[test]
 fn issue_348_a_reader_config_is_built_from_default_and_its_fields_are_set() {
     use pvec::unstable::ReaderConfig;
