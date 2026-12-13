@@ -45,7 +45,12 @@ fn every_capability_of_the_entry_gets_its_own_arm_with_the_timing_summary() {
     arms.sort_unstable();
     assert_eq!(arms, want, "one arm per capability the entry draws");
     for arm in &want {
-        for m in ["tier0_ns_per_curve", "tier0_ns_per_curve_p95", "tier0_ns_per_curve_p99", "tier0_ns_per_curve_spread"] {
+        for m in [
+            "tier0_ns_per_curve",
+            "tier0_ns_per_curve_p95",
+            "tier0_ns_per_curve_p99",
+            "tier0_ns_per_curve_spread",
+        ] {
             metric(&r, arm, m);
         }
         assert!(metric(&r, arm, "tier0_ns_per_curve") > 0.0, "{arm}: a classification takes time");
@@ -57,7 +62,8 @@ fn the_outcomes_of_the_sample_add_up_and_the_sample_is_capped() {
     let r = rows("synthetic", "test", &shapes(), 0.05, 3);
     for arm in r.iter().map(|x| x.arm.clone()).collect::<std::collections::BTreeSet<_>>() {
         let sample = metric(&r, &arm, "sample");
-        let sum: f64 = ["exact", "preview", "infeasible", "bad_bound"].iter().map(|m| metric(&r, &arm, m)).sum();
+        let sum: f64 =
+            ["exact", "preview", "infeasible", "bad_bound"].iter().map(|m| metric(&r, &arm, m)).sum();
         assert_eq!(sum, sample, "{arm}: every sampled curve has one outcome");
         assert_eq!(metric(&r, &arm, "curves"), 6.0);
         assert!(sample <= 3.0, "{arm}: the sample is capped");
