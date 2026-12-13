@@ -83,6 +83,8 @@ pub(crate) struct Indexing {
     capacity: u32,
     tier0_max_error: Option<f64>,
     pub(crate) log: Vec<Op>,
+    accepted: std::sync::Mutex<Option<(Curve, Vec<u8>)>>,
+    outcomes: HashMap<u32, Vec<u8>>,
 }
 
 fn write_error(rule: &'static str) -> PvecError {
@@ -94,6 +96,13 @@ fn read_error(rule: &'static str) -> PvecError {
 }
 
 impl Indexing {
+    pub(crate) fn keep_accepted(&mut self, id: EntityId, curve: &Curve) {
+        let held = self.accepted.get_mut().ok().and_then(|h| h.take());
+        if let Some((_, bytes)) = held.filter(|(c, _)| c == curve) {
+            self.outcomes.insert(id.index(), bytes);
+        }
+    }
+
     fn tier0_plan(&self, max_error: f64) -> Result<Tier0Plan, PvecError> {
         let count = self
             .log
@@ -108,7 +117,12 @@ impl Indexing {
             Tier0Builder::new(count, Tier0Params { max_error }).map_err(|e| write_error(e.rule()))?;
         for op in &self.log {
             match op {
-                Op::Curve(id, curve) => plan.add_curve(*id, curve),
+                Op::Curve(id, curve) => match self.outcomes.get(&id.index()) {
+                    Some(bytes) => {
+                        Tier0Outcome::from_bytes(*id, bytes).and_then(|o| plan.add_outcome(*id, o))
+                    }
+                    None => plan.add_curve(*id, curve),
+                },
                 Op::Composite { id, .. } => plan.add_exact(*id),
                 Op::Components(_) | Op::Raster(..) | Op::Calibration(_) | Op::SourceRevision(_) => Ok(()),
             }
@@ -196,7 +210,14 @@ impl PvecWriter {
     ) -> Result<PvecWriter, PvecError> {
         let config = manifest.config()?;
         let mut writer = PvecWriter::new(manifest)?;
-        writer.index = Some(Indexing { config, capacity: cell_capacity, tier0_max_error, log: Vec::new() });
+        writer.index = Some(Indexing {
+            config,
+            capacity: cell_capacity,
+            tier0_max_error,
+            log: Vec::new(),
+            accepted: std::sync::Mutex::new(None),
+            outcomes: HashMap::new(),
+        });
         Ok(writer)
     }
 }
@@ -247,8 +268,13 @@ impl PvecWriter {
             None => None,
         };
         lone.finish().map(drop).map_err(refused)?;
-        if let (Some(outcome), Some(spill)) = (outcome, &self.spill)
-            && let Ok(mut held) = spill.accepted.lock()
+        let slot = match (&self.spill, &self.index) {
+            (Some(spill), _) => Some(&spill.accepted),
+            (None, Some(index)) => Some(&index.accepted),
+            (None, None) => None,
+        };
+        if let (Some(outcome), Some(slot)) = (outcome, slot)
+            && let Ok(mut held) = slot.lock()
         {
             *held = Some((curve.clone(), outcome.to_bytes()));
         }

@@ -68,6 +68,7 @@ impl PvecWriter {
         }
         #[cfg(feature = "unstable-stream")]
         if let Some(index) = &mut self.index {
+            index.keep_accepted(id, curve);
             index.log.push(crate::unstable::Op::Curve(id, curve.clone()));
         }
         Ok(())
