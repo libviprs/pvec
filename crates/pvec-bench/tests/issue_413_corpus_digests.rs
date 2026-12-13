@@ -1,13 +1,27 @@
 #![allow(missing_docs)]
 
-use pvec::{PvecReader, Tessellate, TessellationContext, Transform2};
+use pvec::{
+    Curve, PickIndex, PickTolerance, Point2, PvecReader, Tessellate, TessellationContext, Transform2,
+};
 use pvec_bench::Spec;
+use pvec_container::source::MemorySource;
+use pvec_container::{ContainerReader, ReaderConfig};
+use pvec_stream::{SpatialDirectory, ViewportConfig, ViewportQuery};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const ENTRIES: [&str; 3] = ["architectural-1e5", "mep-1e5", "industrial-1e5"];
 const KINDS: [&str; 7] =
     ["artifact", "entities", "tessellated", "tessellated-exact", "tessellated-libm", "plan", "pick"];
+
+fn uses_libm(c: &Curve) -> bool {
+    match c {
+        Curve::Circle(_) | Curve::Ellipse(_) => true,
+        Curve::Trimmed(t) => uses_libm(t.basis()),
+        Curve::Composite(c) => c.segments().iter().any(uses_libm),
+        _ => false,
+    }
+}
 
 fn fnv(h: &mut u64, bytes: &[u8]) {
     for b in bytes {
@@ -33,28 +47,62 @@ fn issue_413_the_corpus_entries_up_to_1e5_print_their_digests() {
         let (mut head, mut tail) = (0xcbf2_9ce4_8422_2325u64, 0xcbf2_9ce4_8422_2325u64);
         fnv(&mut head, &bytes[..512]);
         fnv(&mut tail, &bytes[bytes.len() - 512..]);
-        let curves = PvecReader::open(bytes).unwrap().entities().unwrap();
+        let container = ContainerReader::open(MemorySource::new(bytes.clone()), ReaderConfig::default()).unwrap();
+        let dir = SpatialDirectory::open(&container).unwrap().expect("an indexed artifact");
+        let plan = ViewportQuery::new(dir.bounds(), 1.0)
+            .plan(&dir, &container, &ViewportConfig::default())
+            .unwrap();
+        assert!(!plan.requests.is_empty(), "{name}");
+        let mut planned = 0xcbf2_9ce4_8422_2325u64;
+        for r in &plan.requests {
+            fnv(&mut planned, &r.decoded_bytes.to_le_bytes());
+            fnv(&mut planned, format!("{:?}", r.request.blocks).as_bytes());
+        }
+        let facade = PvecReader::open(bytes).unwrap();
+        let curves = facade.entities().unwrap();
         assert!(!curves.is_empty(), "{name}");
-        let (mut entities, mut tessellated) = (0xcbf2_9ce4_8422_2325u64, 0xcbf2_9ce4_8422_2325u64);
-        for (id, curve) in &curves {
+        let basis = 0xcbf2_9ce4_8422_2325u64;
+        let (mut entities, mut tessellated, mut exact, mut libm) = (basis, basis, basis, basis);
+        let mut index = PickIndex::new(&facade).unwrap();
+        let mut probes = Vec::new();
+        for (n, (id, curve)) in curves.iter().enumerate() {
             fnv(&mut entities, &id.index().to_le_bytes());
             fnv(&mut entities, format!("{curve:?}").as_bytes());
+            index.insert_exact(*id, curve.clone()).unwrap();
+            let uses_libm = uses_libm(curve);
+            let mut bits = Vec::new();
             match curve.tessellate(&ctx) {
                 Ok(t) => {
-                    fnv(&mut tessellated, &(t.vertices.len() as u64).to_le_bytes());
+                    bits.extend_from_slice(&(t.vertices.len() as u64).to_le_bytes());
                     for v in &t.vertices {
-                        fnv(&mut tessellated, &v[0].to_bits().to_le_bytes());
-                        fnv(&mut tessellated, &v[1].to_bits().to_le_bytes());
+                        bits.extend_from_slice(&v[0].to_bits().to_le_bytes());
+                        bits.extend_from_slice(&v[1].to_bits().to_le_bytes());
+                    }
+                    if !uses_libm && n % 250 == 0 {
+                        probes.push(Point2 { x: t.vertices[0][0], y: t.vertices[0][1] });
                     }
                 }
-                Err(e) => fnv(&mut tessellated, format!("{e:?}").as_bytes()),
+                Err(e) => bits.extend_from_slice(format!("{e:?}").as_bytes()),
             }
+            fnv(&mut tessellated, &bits);
+            fnv(if uses_libm { &mut libm } else { &mut exact }, &bits);
+        }
+        assert!(!probes.is_empty(), "{name}");
+        let tolerance = PickTolerance::new(3.0, &Transform2::IDENTITY).unwrap();
+        let mut picked = basis;
+        for p in probes {
+            let hit = index.query_point(p, tolerance).map_or(u64::MAX, |h| u64::from(h.entity.index()));
+            fnv(&mut picked, &hit.to_le_bytes());
         }
         if std::env::var_os("PVEC_PRINT_CORPUS").is_some() {
             for (kind, value) in [
                 ("artifact", artifact),
                 ("entities", entities),
                 ("tessellated", tessellated),
+                ("tessellated-exact", exact),
+                ("tessellated-libm", libm),
+                ("plan", planned),
+                ("pick", picked),
                 ("length", len),
                 ("head", head),
                 ("tail", tail),
