@@ -94,7 +94,7 @@ What each item is after the promotion, and the semver rule it carries.
 | `Tessellate::tessellate_into`, `TessScratch`, `TessellationReport` | root | stable since E2.3, additive |
 | `curve_distance`, `curve_meets_box` | root | stable since E2.5, additive |
 | `ArtifactDescriptor`, `SourceRevision`, `PvecReader::descriptor`, `PvecReader::block_checksum` | root | stable, `ArtifactDescriptor` is `#[non_exhaustive]`: a field added later is a minor version |
-| `StableId`, `IdentityHeader`, `Resolution`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges` | root | stable, the read side of stable ids (issue 347); `IdentityHeader` and `Resolution` are `#[non_exhaustive]`. The writer side (`push_keyed`, `PvecWriter::identity`) is not here yet |
+| `StableId`, `IdentityHeader`, `Resolution`, `PvecReader::identity`, `stable_ids`, `resolve`, `identity_ranges` | root | stable, the read side of stable ids (issue 347); `IdentityHeader` and `Resolution` are `#[non_exhaustive]`. The identity items at the root follow the provisional status of capability 30, so they can change in a minor version until it is made stable. The writer side (`push_keyed`, `PvecWriter::identity`) is not here yet |
 | `HostBudget`, `ByteClass`, `Accountant` | `pvec::unstable` only | unstable: the facade names no container type as stable |
 | `ReaderConfig`, `ReadStats` | `pvec::unstable` | unchanged in this step; `#[non_exhaustive]` on `ReaderConfig` is a break and waits for 0.2.0 |
 | `BlockLease`, `PolylineSink`, `walk` | `pvec::unstable` | stays unstable one more release, if #339 builds them |
