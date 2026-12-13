@@ -34,9 +34,16 @@ impl PvecReader {
         entities: &[EntityId],
         ids: &[StableId],
     ) -> Result<Vec<Range<u64>>, PvecError> {
+        let mut cells: Vec<u32> = entities.iter().map(|e| e.index() / IDS_PER_PAGE).collect();
+        let lazy =
+            if ids.is_empty() { None } else { self.inner.identity_entities(ids).map_err(container)? };
+        if let Some(found) = &lazy {
+            cells.extend(found.iter().flatten().map(|e| e.index() / IDS_PER_PAGE));
+        }
+        let all = !ids.is_empty() && lazy.is_none();
         let pages = self.inner.entries().iter().filter(|e| e.kind == IDENTITY_IDS_KIND);
         let mut out: Vec<Range<u64>> = pages
-            .filter(|p| !ids.is_empty() || entities.iter().any(|e| e.index() / IDS_PER_PAGE == p.cell))
+            .filter(|p| all || cells.contains(&p.cell))
             .map(|p| p.offset..p.offset + u64::from(p.stored_length))
             .collect();
         out.sort_by_key(|r| r.start);
@@ -142,7 +149,12 @@ mod tests {
     #[test]
     fn issue_426_ids_find_their_one_id_page_through_the_lookup() {
         let r = PvecReader::open(big()).unwrap();
-        let all = r.identity_ranges(&[EntityId::new(0).unwrap(), EntityId::new(40_000).unwrap(), EntityId::new(65_540).unwrap()], &[]).unwrap();
+        let all = r
+            .identity_ranges(
+                &[EntityId::new(0).unwrap(), EntityId::new(40_000).unwrap(), EntityId::new(65_540).unwrap()],
+                &[],
+            )
+            .unwrap();
         assert_eq!(all.len(), 3);
         let by_id = |i: u64| r.identity_ranges(&[], &[StableId::new(i)]).unwrap();
         assert_eq!(by_id(0), vec![all[2].clone()]);
@@ -162,7 +174,8 @@ mod tests {
             r.inner.stats().cache_misses - before
         };
         assert_eq!(reads(&[7]), 2);
-        assert_eq!(reads(&[7, 8, 30_000]), 3);
+        assert_eq!(reads(&[7, 8, 30_000]), 2);
+        assert_eq!(reads(&[7, 40_000]), 3);
         assert_eq!(reads(&[]), 0);
     }
 }
