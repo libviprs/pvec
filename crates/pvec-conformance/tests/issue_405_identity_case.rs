@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 use pvec_conformance::exit;
 use pvec_container::compress::CodecPolicy;
 use pvec_container::identity::{IdentityHeader, IdentityTable, Keyed, Previous, carry, id_map};
@@ -115,10 +117,6 @@ fn check(dir: &Path, old: &Rev, new: &Rev, extra: &[&str]) -> (pvec_conformance:
 
 const R0: [(&[u8], u64); 3] = [(b"a", 1), (b"b", 1), (b"c", 1)];
 
-fn failed(outcome: &pvec_conformance::Outcome) -> String {
-    outcome.human.clone()
-}
-
 #[test]
 fn issue_405_a_producer_that_keeps_the_promises_conforms_across_a_chain() {
     let dir = scratch("chain");
@@ -127,7 +125,7 @@ fn issue_405_a_producer_that_keeps_the_promises_conforms_across_a_chain() {
     let r2 = next(&r1, &[(b"a", 1), (b"c", 2), (b"d", 1), (b"b", 1), (b"e", 1)]);
     for (old, new) in [(&r0, &r1), (&r1, &r2)] {
         let (outcome, as_json) = check(&dir, old, new, &["--format", "json"]);
-        assert_eq!(outcome.exit, exit::CONFORMS, "{}", failed(&outcome));
+        assert_eq!(outcome.exit, exit::CONFORMS, "{}", outcome.human);
         assert!(as_json);
         let text = outcome.report.render();
         assert!(text.contains("\"conforms\":true"), "{text}");
@@ -145,8 +143,8 @@ fn issue_405_reusing_a_retired_id_is_named() {
     let cheat = handmade(&r0, &keys, &[0, 2, 1], &[0, 0, 1], 3, r0.digest);
     let (outcome, _) = check(&dir, &r0, &cheat, &[]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("retired_ids_are_not_reused"), "{}", failed(&outcome));
-    assert!(failed(&outcome).contains("new_keys_get_the_next_ids"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("retired_ids_are_not_reused"), "{}", outcome.human);
+    assert!(outcome.human.contains("new_keys_get_the_next_ids"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -158,7 +156,7 @@ fn issue_405_renumbering_a_kept_key_is_named() {
     let cheat = handmade(&r0, &keys, &[3, 2, 4], &[0, 0, 1], 5, r0.digest);
     let (outcome, _) = check(&dir, &r0, &cheat, &[]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("kept_keys_keep_their_ids"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("kept_keys_keep_their_ids"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -170,7 +168,7 @@ fn issue_405_an_edit_that_does_not_move_changed_at_is_named() {
     let cheat = handmade(&r0, &keys, &[0, 2, 3], &[0, 0, 1], 4, r0.digest);
     let (outcome, _) = check(&dir, &r0, &cheat, &[]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("changed_at_follows_the_digest"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("changed_at_follows_the_digest"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -182,7 +180,7 @@ fn issue_405_a_revision_that_does_not_name_its_parent_is_named() {
     let cheat = handmade(&r0, &keys, &[0, 2, 3], &[0, 0, 1], 4, [7; 32]);
     let (outcome, _) = check(&dir, &r0, &cheat, &[]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("parent_is_the_old_artifact"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("parent_is_the_old_artifact"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -195,7 +193,7 @@ fn issue_405_a_map_that_is_not_the_one_the_header_names_is_named() {
     r1.map = other.map;
     let (outcome, _) = check(&dir, &r0, &r1, &[]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("new_map_is_the_one_named"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("new_map_is_the_one_named"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -205,11 +203,11 @@ fn issue_405_two_compiles_of_the_same_inputs_are_the_same_bytes_or_not() {
     let r0 = first(&R0);
     let again = first(&R0);
     let (outcome, _) = check(&dir, &r0, &again, &["--same-inputs"]);
-    assert_eq!(outcome.exit, exit::CONFORMS, "{}", failed(&outcome));
+    assert_eq!(outcome.exit, exit::CONFORMS, "{}", outcome.human);
     let other = first(&[(b"a", 1), (b"b", 1), (b"z", 1)]);
     let (outcome, _) = check(&dir, &r0, &other, &["--same-inputs"]);
     assert_eq!(outcome.exit, exit::NONCONFORMING);
-    assert!(failed(&outcome).contains("artifacts_are_the_same_bytes"), "{}", failed(&outcome));
+    assert!(outcome.human.contains("artifacts_are_the_same_bytes"), "{}", outcome.human);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -219,7 +217,7 @@ fn issue_405_a_file_with_no_identity_unreadable_files_and_a_wrong_command_line_a
     let r0 = first(&R0);
     let bare = Rev { bytes: sealed(None, 3), map: Vec::new(), table: r0.table.clone(), digest: [0; 32] };
     let (outcome, _) = check(&dir, &r0, &bare, &[]);
-    assert_eq!(outcome.exit, exit::REFUSED, "{}", failed(&outcome));
+    assert_eq!(outcome.exit, exit::REFUSED, "{}", outcome.human);
     let args: Vec<String> =
         ["identity", "check", "/nonexistent/a", "/nonexistent/b", "/nonexistent/c", "/nonexistent/d"]
             .iter()

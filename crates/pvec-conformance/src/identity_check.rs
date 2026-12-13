@@ -80,7 +80,8 @@ pub fn dispatch(positional: &[&str], same_inputs: bool, json: bool) -> (Outcome,
         let allocated = added.iter().enumerate().all(|(i, id)| *id == first + i as u64)
             && new.header.next_id == first + added.len() as u64;
         let live: BTreeSet<u64> = new.map.iter().map(|(_, r)| r.id.get()).collect();
-        let not_reused = retired.iter().all(|id| !live.contains(id)) && new.header.next_id >= old.header.next_id;
+        let not_reused =
+            retired.iter().all(|id| !live.contains(id)) && new.header.next_id >= old.header.next_id;
         vec![
             ("same_lineage", lineage),
             ("consecutive_ordinal", ordinal),
