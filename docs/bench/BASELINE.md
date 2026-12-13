@@ -1,0 +1,44 @@
+# E1.4 baseline rows and A/A runs (pvec#334)
+
+Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1) at the pinned commit `c7650a9461fdc03692659366e7140449bea94897`, taken from a clean tree through the bench queue (jobs `pvec-e14-aa-*` and `pvec-e14-baseline-*`, 2026-12-12 22:48Z to 2026-12-13 05:36Z). Every row carries the pin columns. The older reports (`layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and the Markdown next to them) stay as history and are not touched here.
+
+## Where the rows are
+
+| Run | Layout | Geometry | Progressive | Step |
+|---|---|---|---|---|
+| A/A, first | `e14/aa/linux-aarch64/layout.rows.csv` (1324) | `geometry.rows.csv` (921) | `progressive.rows.csv` (6414) | `e14/aa/step/linux-aarch64/rows.csv` (16) |
+| A/A, second | `e14/aa/linux-aarch64/run2/` | same names | same names | `e14/aa/step/linux-aarch64/run2/` |
+| Baseline | `e14/baseline/linux-aarch64/layout.rows.csv` (1324) | `geometry.rows.csv` (921) | not run | `e14/baseline/step/linux-aarch64/rows.csv` (16) |
+
+`rules.toml` is the hand-written `[adopt]` table of #365 followed by the `[spread]` table that `harness aa-rules` wrote from the two A/A runs (93 metrics). `prototype.kv` and `raw.txt` are the raw driver output next to the rows.
+
+## What is missing or wrong
+
+- **Baseline progressive was not run.** Its prepare step timed out (rc=124, `BH_TIMEOUT` 3000). The command to run it later is in the PR body. The three `issue_e14_baseline_rows` tests stay `#[ignore]`d because they read the regenerated five reports and the progressive baseline is part of them. #334 stays open for this.
+- **The baseline layout and geometry rows were disturbed.** Other workers ran one or two CPU-bound containers on MERCURY while they were measured (load up to 8 on 6 CPUs). Counts are exact and unaffected (bytes, ranges, allocations, index bytes: the A/A spread is 0). Times are not clean. Against the first A/A run, the median case of the layout `entities_per_s` differs by 77 percent, and `step` shows the same thing: the first A/A run reads 0.051 ms for the arc-seam viewport p95, the second 0.007 ms, the baseline 0.007 ms. A quiet rerun of the baseline layout (about 25 minutes) is the first thing to do before any before and after on a time.
+- **The baseline step window had a 30 second, 2 CPU container at about 05:05Z.** Its rows agree with the second A/A run, so I read them as inside the noise, but I did not prove it.
+- **`pvec_wasm_bytes` is empty and `pvec_wasm_gz_bytes` is 0 in every step row.** `spikes/pvec-wasm-standin` fails to compile at `c7650a9` (E0063, a missing field), so the wasm size was never measured. #433 fixes the compile error. Its rows need a rerun, and this PR does not claim a wasm number.
+- **Every `[spread]` value is the widest case.** `harness aa-rules` keys a row on the table, entry, platform, curve, transform, budget_px, arm, param and host (the geometry key was missing the curve, transform and budget_px until this PR, and `[spread]` is regenerated from the committed pairs with the fixed key). The value is the widest `|a - b| / mean` over all the cases of a metric, so the time metrics (layout `entities_per_s` and `pass_s_p95`, the progressive and step times) sit between 1.2 and 2.0 and no timing candidate can arm against `resolve = 3.0` until a quiet pair replaces them. The geometry timings are now 0.15 to 0.37 widest (their `_spread` columns stay at 1.6 to 1.9), and the per-case numbers below come straight from the CSVs.
+
+## A/A spread, per case, from the committed rows
+
+The relative difference `|a - b| / mean` of the two A/A runs per case, then the median, 90th percentile and widest over the cases of the metric.
+
+| Metric | Cases | Median | p90 | Widest |
+|---|---|---|---|---|
+| layout `entities_per_s` (decode) | 45 | 8.7% | 48% | 131% |
+| layout `pass_s_p95` | 45 | 15% | 69% | 159% |
+| layout `bytes_total`, `ranges_total`, `index_bytes` | 126, 117, 72 | 0% | 0% | 0% |
+| geometry `point_at_ns` | 53 | 8.2% | 19% | 34% |
+| geometry `derivative_ns` | 50 | 9.8% | 23% | 28% |
+| geometry `bounds_ns` | 50 | 7.0% | 14% | 19% |
+| geometry `ns_per_tess`, `ns_per_segment` | 40 | 4.7% | 12% | 15% |
+| geometry `allocs_per_tess` | 40 | 0% | 0% | 0% |
+
+The baseline against the first A/A run on the same cases: layout `entities_per_s` median 77%, geometry `point_at_ns` median 7.7%, `ns_per_tess` median 5.3% and widest 50%, byte and allocation counts identical.
+
+## What the baseline says, in short
+
+- Decode, baseline medians of one run per entry (million entities per second, layout `soa` / `aos` / `record`): architectural-1e3 449 / 258 / 46, architectural-1e5 223 / 165 / 39, spline-heavy-1e5 131 / 134 / 30, architectural-1e6 64 / 144 / 50, spline-heavy-1e6 52 / 134 / 39. Read these as disturbed.
+- Counts, exact: the shipped layout moves 962,507,059 bytes in 1238 ranges for the 200 viewports of architectural-1e6 and 3,500,230,923 bytes in 5184 ranges for spline-heavy-1e6. `allocs_per_tess` is 1 for every curve kind and budget, `facade_allocs_per_tess` is 4 for the simple kinds.
+- Step, pvec arm, viewport p95: architectural-1e3 0.135 ms, architectural-1e5 13.181 ms (step-hdf 1.733 and 30.330 ms).
