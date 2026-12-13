@@ -12,8 +12,8 @@ use crate::directory::{
 };
 use crate::error::ContainerError;
 use crate::header::{ChecksumAlgorithm, Header};
-use crate::identity::{IDENTITY_CAPABILITY, IdentityError, IdentityTable};
-use crate::integrity::{Integrity, artifact_digest, block_checksum};
+use crate::identity::{IDENTITY_CAPABILITY, IdentityError, IdentityTable, map_blocks};
+use crate::integrity::{Integrity, artifact_digest, block_checksum, sha256};
 use crate::limits::Limits;
 use crate::manifest::{Bounds, ByteRange, DirectoryPointer, LengthUnit, Manifest, Metadata};
 use crate::spec::{cap, dir};
@@ -432,7 +432,7 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
     ),
     (
         "WRT-21",
-        "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, until the spill-backed merge exists (`docs/IDENTITY.md`)",
+        "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, when it is handed over as a table (`docs/IDENTITY.md`)",
     ),
 ];
 
@@ -616,6 +616,7 @@ pub struct ContainerWriter {
     calibration: Option<RawBlock>,
     source_revision: Option<RawBlock>,
     identity: Option<IdentityTable>,
+    identity_map: Option<Vec<u8>>,
 }
 
 /// A stored number the caller did not hand over: the writer derived it, within `bound` of the exact
@@ -729,6 +730,7 @@ impl ContainerWriter {
             calibration: None,
             source_revision: None,
             identity: None,
+            identity_map: None,
         }
     }
 
@@ -1034,6 +1036,11 @@ impl ContainerWriter {
         Ok(())
     }
 
+    /// Keeps the id map in the artifact as kind 17 pages and sets bit 3 of the identity header (`docs/IDENTITY.md` section 10). The map must be the one the table's header names by its SHA-256, or `finish` refuses with `WRT-20` and `IDENT-07`; with no identity set it is `IDENT-08`.
+    pub fn identity_map(&mut self, map: Vec<u8>) {
+        self.identity_map = Some(map);
+    }
+
     fn declarations(&self, registry: &Registry) -> Result<(Vec<Declared>, Version), WriteError> {
         declare(
             &self.config.capabilities,
@@ -1241,11 +1248,28 @@ impl ContainerWriter {
         raw.extend(self.raster_blocks()?);
         raw.extend(self.calibration.take());
         raw.extend(self.source_revision.take());
-        if let Some(t) = self.identity.take() {
-            if t.len() != ids.len() || ids.last().is_some_and(|l| *l as usize + 1 != ids.len()) {
-                return Err(WriteError::Identity { rule: IdentityError::Pages.rule() });
+        match (self.identity.take(), self.identity_map.take()) {
+            (Some(mut t), map) => {
+                if t.len() != ids.len() || ids.last().is_some_and(|l| *l as usize + 1 != ids.len()) {
+                    return Err(WriteError::Identity { rule: IdentityError::Pages.rule() });
+                }
+                let kept = match map {
+                    Some(map) if sha256(&map) != t.header.id_map => {
+                        return Err(WriteError::Identity { rule: IdentityError::WrongMap.rule() });
+                    }
+                    Some(map) => {
+                        t.header.flags |= 8;
+                        map_blocks(&map).map_err(|e| WriteError::Identity { rule: e.rule() })?
+                    }
+                    None => Vec::new(),
+                };
+                raw.extend(t.blocks());
+                raw.extend(kept);
             }
-            raw.extend(t.blocks());
+            (None, Some(_)) => {
+                return Err(WriteError::Identity { rule: "IDENT-08" });
+            }
+            (None, None) => {}
         }
         let manifest = Manifest {
             unit: self.config.unit,
