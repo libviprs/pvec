@@ -53,6 +53,7 @@ const USAGE: &str = "usage: pvec <subcommand> [--format json|human] <args>
   compare-step <file.pvec> <file.step> --evaluator-report <report.txt> [--requests]
   tessellate <file.pvec> --error-px <n> [--units-per-pixel <n>]
   bench-open <file.pvec> [--iterations <n>]
+  migrate <in.pvec> <out.pvec> --layout old|new
   identity rebuild <file.pvec> <keys.txt> <id-map.bin>
   calibrate <file.pvec> (--remove | --block <calibration.bin> | --scale <m> [--provenance manual|declared_unit|georeference]
             | --plan-scale <n>:<d> --paper-unit <m> | --measured <x0,y0,x1,y1> --distance <m>) [--note <text>]
@@ -121,7 +122,7 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                 calibrate.insert("--remove", String::new());
                 Ok(())
             }
-            flag @ ("--block" | "--scale" | "--provenance" | "--plan-scale" | "--paper-unit"
+            flag @ ("--layout" | "--block" | "--scale" | "--provenance" | "--plan-scale" | "--paper-unit"
             | "--measured" | "--distance" | "--note") => value(flag).map(|v| {
                 calibrate.insert(flag, v.to_string());
             }),
@@ -139,7 +140,7 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
         return identity_rebuild::dispatch(&positional, json);
     }
     let wanted = match command.as_str() {
-        "compare-step" => 2,
+        "compare-step" | "migrate" => 2,
         "inspect" | "validate" | "dump-manifest" | "capabilities" | "tessellate" | "bench-open"
         | "calibrate" => 1,
         other => return usage(&format!("unknown subcommand {other}")),
@@ -260,6 +261,33 @@ pub fn run(args: &[String]) -> (Outcome, bool) {
                 if let Err(e) = done {
                     let _ = std::fs::remove_file(&temp);
                     return io(format!("pvec: cannot write {path}: {e}\n"));
+                }
+            }
+            outcome
+        }
+        "migrate" => {
+            let layout = match calibrate.get("--layout").map(String::as_str) {
+                Some(l @ ("old" | "new")) => l,
+                Some(other) => return usage(&format!("--layout is old or new, not {other}")),
+                None => return usage("migrate needs --layout old|new"),
+            };
+            let out = positional[1];
+            if out == path {
+                return usage("migrate writes a new file: the output is not the input");
+            }
+            let (outcome, written) = commands::migrate(&bytes, path, layout);
+            if let Some(new) = written {
+                use std::io::Write as _;
+                let temp = format!("{out}.migrate-{}.tmp", std::process::id());
+                let done = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&temp)
+                    .and_then(|mut f| f.write_all(&new).and_then(|()| f.sync_all()))
+                    .and_then(|()| std::fs::rename(&temp, out));
+                if let Err(e) = done {
+                    let _ = std::fs::remove_file(&temp);
+                    return io(format!("pvec: cannot write {out}: {e}\n"));
                 }
             }
             outcome

@@ -23,7 +23,9 @@ members = [
     "crates/pvec-testkit",
     "crates/pvec-wasm",
 ]
-exclude = ["spikes", "fuzz"]
+# Spikes are throwaway and carry their own dependency trees (serialization crates, HDF5 and so on),
+# so they are separate workspaces and never enter this lockfile.
+exclude = ["spikes", "fuzz", "tools/compat-old-reader"]
 
 [workspace.package]
 edition = "2024"

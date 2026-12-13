@@ -1,0 +1,11 @@
+[package]
+name = "compat-old-reader"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+pvec-container = "=0.1.0"
+sha2 = "0.10"

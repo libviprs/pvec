@@ -1269,3 +1269,4 @@ writer.rs: RecalibrateError::rule(&self) -> String
 writer.rs: impl fmt::Display for RecalibrateError
 writer.rs: impl std::error::Error for RecalibrateError {}
 writer.rs: pub fn recalibrate(bytes: &[u8], calibration: Option<&Calibration>) -> Result<Vec<u8>, RecalibrateError>
+writer.rs: pub fn rewrite(bytes: &[u8], calibration: Option<Option<&Calibration>>) -> Result<Vec<u8>, RecalibrateError>
