@@ -226,7 +226,7 @@ fn pins_zero(name: &str, entities: &[EntityBox], tier0: bool) {
     assert!(on.identity().unwrap().is_some() && off.identity().unwrap().is_none(), "{name}");
     assert_eq!(on.entries().len(), off.entries().len() + id_entries.len(), "{name}");
     assert!(
-        id_entries.iter().map(|e| u64::from(e.stored_length)).sum::<u64>() >= 12 * u64::from(n),
+        id_entries.iter().map(|e| u64::from(e.uncompressed_length)).sum::<u64>() >= 12 * u64::from(n),
         "{name}"
     );
     assert!(
