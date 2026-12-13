@@ -1,3 +1,4 @@
+//! Issue 428.
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -106,9 +107,18 @@ fn varint(mut v: u64, out: &mut Vec<u8>) {
 
 fn deltas(values: &[u64], out: &mut Vec<u8>) {
     let mut prev = 0u64;
+    let mut groups: Vec<(i64, u64)> = Vec::new();
     for v in values {
-        varint(zigzag(v.wrapping_sub(prev) as i64), out);
+        let d = v.wrapping_sub(prev) as i64;
         prev = *v;
+        match groups.last_mut() {
+            Some((g, n)) if *g == d => *n += 1,
+            _ => groups.push((d, 1)),
+        }
+    }
+    for (d, n) in groups {
+        varint(zigzag(d), out);
+        varint(n, out);
     }
 }
 
@@ -200,10 +210,18 @@ fn issue_428_a_delta_page_that_is_not_exactly_two_columns_of_count_values_is_ref
         .flat_map(|i| i.to_le_bytes())
         .chain(changed.iter().flat_map(|c| c.to_le_bytes()))
         .collect();
+    let mut past = Vec::new();
+    varint(zigzag(1), &mut past);
+    varint(143, &mut past);
+    let mut zero = Vec::new();
+    varint(zigzag(1), &mut zero);
+    varint(0, &mut zero);
     for (name, page) in [
         ("a byte too many", long),
         ("a byte too few", short),
         ("an overlong varint", overlong),
+        ("a run past the count", past),
+        ("a run of nothing", zero),
         ("row bytes", rows_bytes),
     ] {
         let r = open(crafted(&t, page));

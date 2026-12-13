@@ -358,7 +358,7 @@ impl IdentityTable {
         };
         let packed = |mut block: RawBlock| {
             let deflated = compress(Codec::Deflate, &block.stored);
-            if deflated.len() < block.stored.len() {
+            if deflated.len() < block.stored.len() && deflated.len() * 32 >= block.stored.len() {
                 block.codec = Codec::Deflate.id();
                 block.stored = deflated;
             }
@@ -718,49 +718,80 @@ pub fn carry(
     Ok((IdentityTable::new(header, ids, changed)?, map))
 }
 
+fn put_varint(mut v: u64, out: &mut Vec<u8>) {
+    while v >= 0x80 {
+        out.push((v as u8 & 0x7F) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+
+fn read_varint(b: &[u8], at: &mut usize) -> Option<u64> {
+    let mut v = 0u64;
+    let mut shift = 0;
+    loop {
+        let byte = *b.get(*at)?;
+        *at += 1;
+        if shift == 63 && byte > 1 {
+            return None;
+        }
+        v |= u64::from(byte & 0x7F) << shift;
+        if byte & 0x80 == 0 {
+            return Some(v);
+        }
+        shift += 7;
+        if shift > 63 {
+            return None;
+        }
+    }
+}
+
 fn put_deltas(values: impl Iterator<Item = u64>, out: &mut Vec<u8>) {
     let mut prev = 0u64;
+    let mut run: Option<(i64, u64)> = None;
     for v in values {
         let d = v.wrapping_sub(prev) as i64;
-        let mut z = ((d << 1) ^ (d >> 63)) as u64;
-        while z >= 0x80 {
-            out.push((z as u8 & 0x7F) | 0x80);
-            z >>= 7;
-        }
-        out.push(z as u8);
         prev = v;
+        run = match run {
+            Some((rd, n)) if rd == d => Some((rd, n + 1)),
+            Some((rd, n)) => {
+                put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+                put_varint(n, out);
+                Some((d, 1))
+            }
+            None => Some((d, 1)),
+        };
+    }
+    if let Some((rd, n)) = run {
+        put_varint(((rd << 1) ^ (rd >> 63)) as u64, out);
+        put_varint(n, out);
     }
 }
 
 fn read_deltas(b: &[u8], at: &mut usize, count: usize) -> Option<Vec<u64>> {
     let mut out = Vec::with_capacity(count);
     let mut prev = 0u64;
-    for _ in 0..count {
-        let mut z = 0u64;
-        let mut shift = 0;
-        loop {
-            let byte = *b.get(*at)?;
-            *at += 1;
-            if shift == 63 && byte > 1 {
-                return None;
-            }
-            z |= u64::from(byte & 0x7F) << shift;
-            if byte & 0x80 == 0 {
-                break;
-            }
-            shift += 7;
-            if shift > 63 {
-                return None;
-            }
+    while out.len() < count {
+        let z = read_varint(b, at)?;
+        let run = read_varint(b, at)?;
+        if run == 0 || run > (count - out.len()) as u64 {
+            return None;
         }
         let d = ((z >> 1) as i64) ^ -((z & 1) as i64);
-        prev = prev.wrapping_add(d as u64);
-        out.push(prev);
+        for _ in 0..run {
+            prev = prev.wrapping_add(d as u64);
+            out.push(prev);
+        }
     }
     Some(out)
 }
 
-pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<(Vec<u64>, Vec<(u64, u64)>), IdentityError> {
+pub(crate) struct Index {
+    pub(crate) firsts: Vec<u64>,
+    pub(crate) successors: Vec<(u64, u64)>,
+}
+
+pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
     use IdentityError::Malformed;
     let word = |at: usize| -> Result<usize, IdentityError> {
         let w = b.get(at..at + 4).ok_or(Malformed)?;
@@ -787,7 +818,7 @@ pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<(Vec<u64>, Vec<(u64
     if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
         return Err(Malformed);
     }
-    Ok((firsts, successors))
+    Ok(Index { firsts, successors })
 }
 
 pub(crate) fn decode_lookup_page(

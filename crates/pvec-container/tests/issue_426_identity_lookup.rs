@@ -1,3 +1,4 @@
+//! Issue 426.
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
