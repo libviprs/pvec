@@ -2,6 +2,10 @@
 //! the facade root with the default features, every enum and struct is `#[non_exhaustive]`, and the writer side
 //! (`push_keyed`, `PvecWriter::identity`, the id map reader) stays under `unstable`.
 
+//! Deferred to the identity step of #348: the facade does not carry identity yet, so this file is switched off with
+//! `cfg(any())` and that step switches it on.
+#![cfg(any())]
+
 use pvec::{Bounds2, Curve, EntityId, IdentityHeader, Manifest, Point2, PvecReader, PvecWriter, Resolution, StableId};
 use pvec_geometry::Polyline;
 

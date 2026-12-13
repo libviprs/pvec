@@ -30,6 +30,11 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 * `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
 * Issue 347 does the same again: `Limits` gains `max_identity_header_bytes` (LIMIT-20), `LimitKind` gains `IdentityHeaderBytes` (`ALL` is 20 long), and `ReadError` gains `Identity` and `WriteError` gains `Identity`.
 
+## Promotions in issue 348 (additive)
+
+* `ArtifactDescriptor` and `SourceRevision` move from `pvec::unstable` to the root of `pvec`. `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` stay as re-exports, so nothing needs to change, and `descriptor()` and `block_checksum()` no longer need the `unstable-stream` feature.
+* `pvec::unstable` re-exports `HostBudget`, `ByteClass` and `Accountant`, so a host that implements the budget no longer has to name `pvec-container` for them. They stay unstable.
+
 ## WASM exports that need a version 2 module
 
 Exports added at `wasm_abi_version` 2 without a bump (additive, probed by the consumer, which tests that the module
