@@ -77,14 +77,16 @@ fn the_table_is_sixteen_bytes_an_entity_not_twenty_eight() {
 #[test]
 fn the_reservation_lives_as_long_as_the_table_does() {
     let (_, second) = two_revisions(N);
-    let r = open(file_of(&second), 2_300_000);
-    let held = r.identity_table().unwrap().unwrap();
-    let again = r.identity_table();
+    let r = open(file_of(&second), 3_100_000);
+    let a = r.identity_table().unwrap().unwrap();
+    let b = r.identity_table().unwrap().unwrap();
+    let third = r.identity_table();
     assert!(
-        matches!(again, Err(ReadError::Limit(_))),
-        "a second table while the first is alive does not fit two million bytes: {again:?}"
+        matches!(third, Err(ReadError::Limit(_))),
+        "three live tables do not fit 3,100,000 bytes at 1,048,656 each: {third:?}"
     );
-    drop(held);
+    drop(a);
+    drop(b);
     assert!(r.identity_table().is_ok(), "the room comes back when the table is dropped");
 }
 
