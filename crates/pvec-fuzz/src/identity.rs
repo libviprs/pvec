@@ -217,6 +217,7 @@ pub fn identity_blocks_inputs() -> Vec<Vec<u8>> {
         b.extend_from_slice(&[7; 16]);
         b.extend_from_slice(&[parent; 32]);
         b.extend_from_slice(&[3; 32]);
+        b.extend_from_slice(&[0; 32]);
         b
     };
     let page = |ids: &[u64], changed: &[u32]| {
