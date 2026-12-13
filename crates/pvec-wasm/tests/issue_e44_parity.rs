@@ -3,7 +3,8 @@
 //! The inputs come from `tools/e44-parity.sh`, which runs the golden tests natively and under node's WASI on one
 //! host and leaves three files in `PVEC_E44_DIR`: `native.txt` and `wasm.txt` (the table each run prints with
 //! `PVEC_PRINT_GOLDEN`) and `pages.txt` (the wasm page count after warm-up, then after 10 more passes). Without the
-//! directory the comparison tests fail, on purpose: a parity claim with nothing compared is not a pass.
+//! directory the comparison test is `#[ignore]`d, so a plain `cargo test` stays green; ignored is not a pass, and the
+//! script runs it with `--ignored`, where a missing directory is a failure.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ fn issue_351_the_abi_stays_at_version_2() {
 }
 
 #[test]
+#[ignore = "needs PVEC_E44_DIR from tools/e44-parity.sh"]
 fn issue_351_native_and_wasm32_tessellate_to_the_same_bits() {
     let (native, wasm) = (table("native.txt"), table("wasm.txt"));
     assert_eq!(native.len(), wasm.len(), "the two runs cover different curves and contexts");
