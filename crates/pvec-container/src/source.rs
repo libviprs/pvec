@@ -1,32 +1,10 @@
-//! Where the bytes of an artifact come from (issue P4.5).
-//!
-//! A `.pvec` file arrives from object storage over HTTP ranges, from a browser cache, from a local file
-//! or from memory a caller has mapped. The reader is written against [`BlockSource`] (and its async twin
-//! [`AsyncBlockSource`]) and treats whatever a source returns as untrusted: a source that answers with
-//! fewer bytes than were asked for is an error here, and every offset and length the reader asks for was
-//! checked against the artifact length first.
-//!
-//! What is here: [`MemorySource`] (bytes already in memory, which is also how a caller's own memory map
-//! is used: the mapped bytes go through the same checks as any others), [`ReadAtSource`] (anything with
-//! a positional read) and [`HttpRangeSource`] (an async HTTP range client over a caller-supplied
-//! transport, so this crate opens no socket and needs no runtime). [`Recording`] wraps any of them and
-//! logs what was asked, which is how the tests count requests.
-//!
-//! This is an API crate, and an API crate does no file, network or process access
-//! (`crates/pvec-checks/tests/crate_boundaries.rs`), so the sources that touch `std::fs` (a local file,
-//! and a `ReadAt` over one) are in the `pvec-sources` crate, which depends on this one.
-//!
-//! There is no `MmapSource` here: mapping a file needs `unsafe`, and the only `unsafe` this crate allows is
-//! the confined casts in `blocks/aligned.rs`. The mapped source is the `pvec-mmap` crate (ADR 0016), which
-//! holds the one other `unsafe` block of the workspace. A caller who maps a file themselves passes the
-//! mapped slice to [`MemorySource`] and gets the same checks.
-
+//! Block sources.
 use std::fmt;
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 
-/// Bytes returned by a source: a shared buffer and the part of it that was asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// Bytes returned by a source: a shared buffer and the part of it that was asked for.
 pub struct Bytes {
     data: Arc<Vec<u8>>,
     start: usize,
@@ -67,9 +45,9 @@ impl From<Vec<u8>> for Bytes {
     }
 }
 
-/// Why a source could not supply a range.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+/// Why a source could not supply a range.
 pub enum SourceError {
     /// The range is not inside the source.
     OutOfRange {
@@ -158,9 +136,9 @@ fn check_range(offset: u64, len: u32, source_len: u64) -> Result<(), SourceError
     }
 }
 
+#[derive(Clone, Debug)]
 /// Bytes in memory: a `Vec`, a slice, or a caller's memory map. Every range is a copy, so what the
 /// reader decodes is never the caller's own buffer.
-#[derive(Clone, Debug)]
 pub struct MemorySource<T: AsRef<[u8]>> {
     data: T,
 }
@@ -180,7 +158,6 @@ impl<T: AsRef<[u8]>> BlockSource for MemorySource<T> {
     fn read_range(&self, offset: u64, len: u32) -> Result<Bytes, SourceError> {
         let all = self.data.as_ref();
         check_range(offset, len, all.len() as u64)?;
-        // in range by the check above, and `offset + len` fits `usize` because it is at most `all.len()`
         let start = offset as usize;
         Ok(Bytes::new(all[start..start + len as usize].to_vec()))
     }
@@ -218,8 +195,8 @@ impl<T: ReadAt + ?Sized> ReadAt for Arc<T> {
     }
 }
 
-/// A [`ReadAt`] with a known length.
 #[derive(Debug)]
+/// A [`ReadAt`] with a known length.
 pub struct ReadAtSource<R: ReadAt> {
     inner: R,
     len: u64,
@@ -239,7 +216,6 @@ impl<R: ReadAt> BlockSource for ReadAtSource<R> {
 
     fn read_range(&self, offset: u64, len: u32) -> Result<Bytes, SourceError> {
         check_range(offset, len, self.len)?;
-        // `len` is a `u32` the caller already bounded; the buffer is the size of the range asked for
         let mut buf = vec![0u8; len as usize];
         let mut done = 0usize;
         while done < buf.len() {
@@ -263,8 +239,8 @@ impl<R: ReadAt> AsyncBlockSource for ReadAtSource<R> {
     }
 }
 
-/// An HTTP range request: both ends inclusive, as in the `Range: bytes=start-end` header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// An HTTP range request: both ends inclusive, as in the `Range: bytes=start-end` header.
 pub struct HttpRange {
     /// First byte.
     pub start: u64,
@@ -272,8 +248,8 @@ pub struct HttpRange {
     pub end: u64,
 }
 
-/// What the transport got back.
 #[derive(Clone, Debug)]
+/// What the transport got back.
 pub struct HttpResponse {
     /// The status code.
     pub status: u16,
@@ -310,6 +286,7 @@ pub trait HttpTransport {
     }
 }
 
+#[derive(Debug)]
 /// An artifact behind HTTP range requests. The transport is the caller's (a `fetch` in a browser, a
 /// client over a socket in a service), which keeps this crate free of both.
 ///
@@ -322,7 +299,6 @@ pub trait HttpTransport {
 /// rewritten object with a `200`, which is [`SourceError::Changed`]. A `206` under another validator (a
 /// server that ignores `If-Range`) and a `Content-Range` total other than `len` are `Changed` as well. A
 /// weak `ETag` is never sent, because `If-Range` takes a strong validator only (RFC 9110 13.1.5).
-#[derive(Debug)]
 pub struct HttpRangeSource<T: HttpTransport> {
     transport: T,
     len: u64,
@@ -393,8 +369,8 @@ impl<T: HttpTransport> AsyncBlockSource for HttpRangeSource<T> {
     }
 }
 
-/// One request a [`Recording`] source saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One request a [`Recording`] source saw.
 pub struct Request {
     /// First byte asked for.
     pub offset: u64,
@@ -402,8 +378,8 @@ pub struct Request {
     pub len: u32,
 }
 
-/// Wraps a source and logs every range asked of it.
 #[derive(Debug)]
+/// Wraps a source and logs every range asked of it.
 pub struct Recording<S> {
     inner: S,
     log: Mutex<Vec<Request>>,

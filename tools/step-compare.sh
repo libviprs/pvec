@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Runs the PVec against STEP comparison (pvec#61, P8.2) for some corpus entries on MERCURY, in containers only,
-# through the bench queue, and collects the raw `key=value` files and the pinned CSV rows.
-#
-#   tools/step-compare.sh JOB OUTDIR ENTRY...      JOB starts with pvec-e, for example pvec-e14-baseline-step
-#   BH_REPEAT=2 reads every entry twice back to back (the A/A): OUT/<platform>/run2/ and up
-#
-# What runs where, per entry, each step in a process of its own so that a peak resident set is the step's:
-#   rust image, a build slot   build, `vs_step prepare`, the STEP-HDF spike's corpus-write, the wasm sizes
-#   rust image, the queue      vs_step pvec | part21 and the spike's corpus-read | corpus-merge
-#   tools/step-eval image, pinned by digest, --network none, read-only root, the queue
-#                              tools/step-eval/time_read.py (OCCT reads the Part 21 file), up to OCCT_MAX_ENTITIES
-# Then `vs_step assemble` writes the rows and `harness pin` the pin columns. The volume is removed afterwards.
-# Nothing runs on a host but ssh, docker and tar. The x64 columns of the committed report stay as history.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/tools/bench-host.sh" "${1:?job name}"
@@ -37,12 +24,13 @@ rust "uname -m; rustc --version
       done
       set -e
       export CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_STRIP=true CARGO_PROFILE_RELEASE_PANIC=abort CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-      (cd spikes/pvec-wasm-standin && CARGO_TARGET_DIR=/work/.target-wasm cargo build --release --target wasm32-unknown-unknown -q 2>&1 | tail -3)
-      (cd spikes/step-hdf-wasm && CARGO_TARGET_DIR=/work/.target-wasm-hdf cargo build --release --target wasm32-unknown-unknown -q 2>&1 | tail -3)
+      (cd spikes/pvec-wasm-standin && CARGO_TARGET_DIR=/work/.target-wasm cargo build --release --target wasm32-unknown-unknown -q || exit 1)
+      (cd spikes/step-hdf-wasm && CARGO_TARGET_DIR=/work/.target-wasm-hdf cargo build --release --target wasm32-unknown-unknown -q || exit 1)
       P=/work/.target-wasm/wasm32-unknown-unknown/release/pvec_wasm_standin.wasm
       H=/work/.target-wasm-hdf/wasm32-unknown-unknown/release/step_hdf_wasm.wasm
       { echo pvec_wasm_bytes=\$(wc -c < \$P); echo pvec_wasm_gz_bytes=\$(gzip -9 -c \$P | wc -c)
         echo hdf_wasm_bytes=\$(wc -c < \$H); echo hdf_wasm_gz_bytes=\$(gzip -9 -c \$H | wc -c); } > /work/out/artefact.kv
+      sh tools/require-kv.sh /work/out/artefact.kv pvec_wasm_bytes pvec_wasm_gz_bytes hdf_wasm_bytes hdf_wasm_gz_bytes
       cat /work/out/artefact.kv"
 for K in $(seq 1 "$REPEAT"); do
   O=/work/out/run$K

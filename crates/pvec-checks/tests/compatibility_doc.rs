@@ -1,5 +1,3 @@
-//! The compatibility rules and the registry snapshot (issue P7.6).
-
 use pvec_capabilities::{
     DEPRECATED_MIN_MINORS, Registry, Snapshot, WRITE_DISABLED_MIN_MINORS, lint_transition,
 };
@@ -27,7 +25,6 @@ fn the_committed_snapshot_is_exactly_the_generated_one() {
 
 #[test]
 fn the_committed_snapshot_passes_the_lint_against_the_base_branch() {
-    // CI hands the snapshot of the base branch in: git show origin/main:docs/capabilities.toml
     let committed = Snapshot::parse(&fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap())
         .expect("the committed snapshot parses");
     assert_eq!(lint_transition(&committed, &committed), vec![]);
@@ -111,6 +108,10 @@ fn the_document_and_the_matrix_agree_on_the_raster_row() {
         "twenty-one",
         "twenty-two",
         "twenty-three",
+        "twenty-four",
+        "twenty-five",
+        "twenty-six",
+        "twenty-seven",
     ];
     assert!(
         d.contains(&format!("outcome of {} reader and file pairs", words[pairs - 11])),

@@ -6,6 +6,7 @@
 //! can say how far past the first check its executions got.
 
 mod budget;
+mod identity;
 mod layout;
 pub mod mutate;
 pub mod seeds;
@@ -14,5 +15,6 @@ mod spill;
 mod targets;
 
 pub use budget::fuzz_budget_walk;
+pub use identity::{fuzz_id_map, fuzz_identity_blocks, fuzz_identity_carry};
 pub use spill::fuzz_spill_writer;
 pub use targets::*;
