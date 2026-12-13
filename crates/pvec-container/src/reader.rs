@@ -1283,8 +1283,7 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(Some(out))
     }
 
-    /// What became of `id` read at revision `seen` of `lineage`, answered from the header, the index block, the lookup
-    /// page of the id, and the one id page of its entity. `None` when the artifact has no lookup pages to answer from.
+    /// What became of `id` read at revision `seen` of `lineage`, from the header, the index, one lookup page and one id page; `None` when there are no lookup pages.
     pub fn identity_resolution(
         &self,
         lineage: &[u8; 16],
