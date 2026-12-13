@@ -56,8 +56,7 @@ pub use pvec_components::{
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::identity::Previous;
 use pvec_container::identity::{IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry};
-pub use pvec_container::identity_spill::PreviousStream;
-use pvec_container::identity_spill::{CarryError, SpillCarry};
+use pvec_container::identity_spill::{CarryError, MapRead, SpillCarry};
 use pvec_container::integrity::sha256;
 pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits};
 pub use pvec_container::negotiate::{Effect, ReaderCapabilities};
@@ -522,6 +521,29 @@ fn finish_error(e: FinishError) -> PvecError {
     }
 }
 
+/// The previous revision's id map as a stream: its header, its artifact digest and the map, read front to back once.
+pub struct PreviousStream {
+    /// The previous artifact's header.
+    pub header: IdentityHeader,
+    /// The previous artifact's digest, which becomes the parent of this one.
+    pub artifact_digest: [u8; 32],
+    /// The previous id map.
+    pub map: Box<dyn std::io::Read + Send>,
+}
+
+struct IoRead(Box<dyn std::io::Read + Send>);
+
+impl MapRead for IoRead {
+    fn read(&mut self, out: &mut [u8]) -> Result<usize, SpillError> {
+        loop {
+            match self.0.read(out) {
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                other => return other.map_err(SpillError::new),
+            }
+        }
+    }
+}
+
 struct IoSink<'a, W: std::io::Write>(&'a mut W);
 
 impl<W: std::io::Write> ByteSink for IoSink<'_, W> {
@@ -929,7 +951,7 @@ fn carry_error(e: CarryError) -> PvecError {
         CarryError::Identity(e) => write_error(e.rule()),
         CarryError::NotDense => write_error("IDENT-08"),
         CarryError::Spill(e) => spill_error("spill", e),
-        CarryError::Io(e) => io_error("id map", e),
+        CarryError::Map(e) => spill_error("id map", e),
     }
 }
 
@@ -1023,7 +1045,12 @@ impl PvecWriter {
                         artifact_digest,
                         map: Box::new(std::io::Cursor::new(map)),
                     }),
-                };
+                }
+                .map(|p| pvec_container::identity_spill::PreviousStream {
+                    header: p.header,
+                    artifact_digest: p.artifact_digest,
+                    map: Box::new(IoRead(p.map)),
+                });
                 self.keys.spilled = Some(SpillCarry::new(
                     spill.writer.store(),
                     spill.writer.budget(),
@@ -1072,7 +1099,7 @@ impl PvecWriter {
     pub fn finish_to_with_id_map(
         mut self,
         out: &mut impl std::io::Write,
-        map_out: &mut dyn std::io::Write,
+        mut map_out: &mut dyn std::io::Write,
     ) -> Result<u64, PvecError> {
         let Some(spill) = self.spill.as_mut() else {
             let (bytes, map) = self.finish_with_id_map()?;
@@ -1083,7 +1110,8 @@ impl PvecWriter {
         };
         match self.keys.spilled.take() {
             Some(carry) => {
-                let identity = carry.finish(map_out).map_err(carry_error)?;
+                let identity = carry.finish(&mut IoSink(&mut map_out)).map_err(carry_error)?;
+                map_out.flush().map_err(|e| io_error("id map", e))?;
                 if identity.entities != u64::from(self.keys.pushed) {
                     return Err(write_error("IDENT-08"));
                 }

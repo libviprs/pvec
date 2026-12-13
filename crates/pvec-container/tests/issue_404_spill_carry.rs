@@ -5,17 +5,25 @@ mod support;
 use pvec_container::identity::{
     IDS_PER_PAGE, IdentityError, IdentityHeader, IdentityTable, Keyed, Previous, carry,
 };
-use pvec_container::identity_spill::{CarryError, PreviousStream, SpillCarry, SpilledIdentity};
+use pvec_container::identity_spill::{CarryError, MapRead, PreviousStream, SpillCarry, SpilledIdentity};
 use pvec_container::integrity::sha256;
 use pvec_container::reader::{ContainerReader, ReaderConfig};
 use pvec_container::source::MemorySource;
-use pvec_container::spill::{KeySorter, Store};
+use pvec_container::spill::{KeySorter, SpillError, Store};
 use pvec_container::writer::ContainerWriter;
 use pvec_entity::EntityId;
 use std::io::Cursor;
 use std::path::PathBuf;
 use support::art::{self, SEALED};
 use support::{VecSink, config};
+
+struct Memory(Cursor<Vec<u8>>);
+
+impl MapRead for Memory {
+    fn read(&mut self, out: &mut [u8]) -> Result<usize, SpillError> {
+        Ok(std::io::Read::read(&mut self.0, out).unwrap())
+    }
+}
 
 const N: u32 = IDS_PER_PAGE + 300;
 const SCHEME: u16 = 7;
@@ -101,7 +109,7 @@ fn spill_carry(
     let previous = previous.map(|(h, digest, map)| PreviousStream {
         header: h.clone(),
         artifact_digest: digest,
-        map: Box::new(Cursor::new(map.to_vec())),
+        map: Box::new(Memory(Cursor::new(map.to_vec()))),
     });
     let mut c = SpillCarry::new(Store::clone(store), budget, SCHEME, b"lineage", previous, embed);
     for (i, (k, d)) in r.keys.iter().zip(&r.digests).enumerate() {
@@ -267,9 +275,9 @@ fn issue_404_a_previous_map_that_is_not_the_parents_is_ident_07() {
 #[test]
 fn issue_404_a_previous_map_that_fails_to_read_is_the_readers_error() {
     struct Failing;
-    impl std::io::Read for Failing {
-        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("the disk went"))
+    impl MapRead for Failing {
+        fn read(&mut self, _: &mut [u8]) -> Result<usize, SpillError> {
+            Err(SpillError::corrupt("the disk went"))
         }
     }
     let dir = root("io");
@@ -280,7 +288,7 @@ fn issue_404_a_previous_map_that_fails_to_read_is_the_readers_error() {
     let mut c = SpillCarry::new(Store::clone(&store), 1 << 20, SCHEME, b"s", Some(previous), false);
     c.push(EntityId::new(0).unwrap(), b"a", 1).unwrap();
     let err = c.finish(&mut Vec::new()).unwrap_err();
-    assert!(matches!(err, CarryError::Io(_)), "{err}");
+    assert!(matches!(err, CarryError::Map(_)), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
