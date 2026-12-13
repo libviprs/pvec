@@ -3,10 +3,10 @@ identity,two-revisions@r1,count,codec0,,page_bytes_per_entity,12,id pages of thi
 identity,two-revisions@r1,count,codec0,,share_of_artifact,0.6442441083876288,id pages of this revision as stored; ids and changed_at of the carried table
 identity,two-revisions@r1,count,deflate,,page_bytes_per_entity,1.67633,id pages of this revision as stored; ids and changed_at of the carried table
 identity,two-revisions@r1,count,deflate,,share_of_artifact,0.08999714385111948,id pages of this revision as stored; ids and changed_at of the carried table
-identity,two-revisions@r1,count,delta,,page_bytes_per_entity,2.00006,id pages of this revision as stored; ids and changed_at of the carried table
-identity,two-revisions@r1,count,delta,,share_of_artifact,0.10737723928514674,id pages of this revision as stored; ids and changed_at of the carried table
-identity,two-revisions@r1,count,delta_deflate,,page_bytes_per_entity,0.10005,id pages of this revision as stored; ids and changed_at of the carried table
-identity,two-revisions@r1,count,delta_deflate,,share_of_artifact,0.005371385253681855,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta,,page_bytes_per_entity,0.53969,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta,,share_of_artifact,0.02897434190464328,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta_deflate,,page_bytes_per_entity,0.10513,id pages of this revision as stored; ids and changed_at of the carried table
+identity,two-revisions@r1,count,delta_deflate,,share_of_artifact,0.005644115259565951,id pages of this revision as stored; ids and changed_at of the carried table
 identity,two-revisions@r1,count,,,entities,100000,
 identity,two-revisions@r1,count,,,artifact_bytes_per_entity,18.62648,the writer defaults; identity off
 identity,two-revisions@r1,count,,,unchanged_since_first_share,0.9003,entities whose changed_at is older than this revision
@@ -14,10 +14,10 @@ identity,revision-chain@r1,count,codec0,,page_bytes_per_entity,12,id pages of th
 identity,revision-chain@r1,count,codec0,,share_of_artifact,0.8092995737378211,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r1,count,deflate,,page_bytes_per_entity,1.5417152971052597,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r1,count,deflate,,share_of_artifact,0.10397579439769708,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r1,count,delta,,page_bytes_per_entity,2.000051302440714,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r1,count,delta,,share_of_artifact,0.1348867222099203,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r1,count,delta_deflate,,page_bytes_per_entity,0.024137798355756777,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r1,count,delta_deflate,,share_of_artifact,0.001627892493356953,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta,,page_bytes_per_entity,0.04615937103207685,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta,,share_of_artifact,0.0031130632750221436,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta_deflate,,page_bytes_per_entity,0.023150226372019647,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r1,count,delta_deflate,,share_of_artifact,0.0015612890279007971,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r1,count,,,entities,77969,
 identity,revision-chain@r1,count,,,artifact_bytes_per_entity,14.827636624812426,the writer defaults; identity off
 identity,revision-chain@r1,count,,,unchanged_since_first_share,0.9795431517654453,entities whose changed_at is older than this revision
@@ -25,10 +25,10 @@ identity,revision-chain@r2,count,codec0,,page_bytes_per_entity,12,id pages of th
 identity,revision-chain@r2,count,codec0,,share_of_artifact,0.8100315470337595,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r2,count,deflate,,page_bytes_per_entity,1.5895681861288486,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r2,count,deflate,,share_of_artifact,0.10730003141046651,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r2,count,delta,,page_bytes_per_entity,2.0286780046785107,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r2,count,delta,,share_of_artifact,0.13694109854692452,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r2,count,delta_deflate,,page_bytes_per_entity,0.08815831067838402,id pages of this revision as stored; ids and changed_at of the carried table
-identity,revision-chain@r2,count,delta_deflate,,share_of_artifact,0.005950917731891183,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta,,page_bytes_per_entity,0.15602200164380098,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta,,share_of_artifact,0.010531895280235988,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta_deflate,,page_bytes_per_entity,0.08323955238035026,id pages of this revision as stored; ids and changed_at of the carried table
+identity,revision-chain@r2,count,delta_deflate,,share_of_artifact,0.005618888615754398,id pages of this revision as stored; ids and changed_at of the carried table
 identity,revision-chain@r2,count,,,entities,79085,
 identity,revision-chain@r2,count,,,artifact_bytes_per_entity,14.814237845356262,the writer defaults; identity off
 identity,revision-chain@r2,count,,,unchanged_since_first_share,0.985888600872479,entities whose changed_at is older than this revision

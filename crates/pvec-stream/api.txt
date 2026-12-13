@@ -466,6 +466,7 @@ tiers.rs: Tier0Builder::new(entities: u32, params: Tier0Params) -> Result<Tier0B
 tiers.rs: Tier0Builder::add_exact(&mut self, id: EntityId) -> Result<(), Tier0Error>
 tiers.rs: Tier0Builder::add_preview(&mut self, preview: Preview) -> Result<(), Tier0Error>
 tiers.rs: Tier0Builder::add_curve(&mut self, id: EntityId, curve: &Curve) -> Result<(), Tier0Error>
+tiers.rs: Tier0Builder::add_outcome(&mut self, id: EntityId, outcome: Tier0Outcome) -> Result<(), Tier0Error>
 tiers.rs: Tier0Builder::finish(mut self) -> Result<Tier0Plan, Tier0Error>
 tiers.rs: #[derive(Clone, Debug, PartialEq)] pub enum Tier0Outcome
 tiers.rs: Tier0Outcome::Exact

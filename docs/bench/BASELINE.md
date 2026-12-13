@@ -8,13 +8,14 @@ Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M
 |---|---|---|---|---|
 | A/A, first | `e14/aa/linux-aarch64/layout.rows.csv` (1324) | `geometry.rows.csv` (921) | `progressive.rows.csv` (6414) | `e14/aa/step/linux-aarch64/rows.csv` (16) |
 | A/A, second | `e14/aa/linux-aarch64/run2/` | same names | same names | `e14/aa/step/linux-aarch64/run2/` |
-| Baseline | `e14/baseline/linux-aarch64/layout.rows.csv` (1324) | `geometry.rows.csv` (921) | not run | `e14/baseline/step/linux-aarch64/rows.csv` (16) |
+| Baseline | `e14/baseline-rerun/linux-aarch64/layout.rows.csv` (1324, authoritative, quiet rerun of 2026-12-13); `e14/baseline/linux-aarch64/layout.rows.csv` is the disturbed first run, kept as history | `geometry.rows.csv` (921) | not run | `e14/baseline/step/linux-aarch64/rows.csv` (16) |
 
 `rules.toml` is the hand-written `[adopt]` table of #365 followed by the `[spread]` table that `harness aa-rules` wrote from the two A/A runs (93 metrics). `prototype.kv` and `raw.txt` are the raw driver output next to the rows.
 
 ## What is missing or wrong
 
 - **Baseline progressive was not run.** Its prepare step timed out (rc=124, `BH_TIMEOUT` 3000). The command to run it later is in the PR body. The three `issue_e14_baseline_rows` tests stay `#[ignore]`d because they read the regenerated five reports and the progressive baseline is part of them. #334 stays open for this.
+- **The baseline layout rows were disturbed and are replaced.** `e14/baseline-rerun/linux-aarch64/layout.rows.csv` (job `pvec-e14-baseline-layout`, pin `c7650a9`, 09:07Z to 09:15Z 2026-12-13, quiet host) is the authoritative baseline layout for every A/B. The first layout file in `e14/baseline/` stays only as history. The geometry rows below are still the disturbed ones.
 - **The baseline layout and geometry rows were disturbed.** Other workers ran one or two CPU-bound containers on MERCURY while they were measured (load up to 8 on 6 CPUs). Counts are exact and unaffected (bytes, ranges, allocations, index bytes: the A/A spread is 0). Times are not clean. Against the first A/A run, the median case of the layout `entities_per_s` differs by 77 percent, and `step` shows the same thing: the first A/A run reads 0.051 ms for the arc-seam viewport p95, the second 0.007 ms, the baseline 0.007 ms. A quiet rerun of the baseline layout (about 25 minutes) is the first thing to do before any before and after on a time.
 - **The baseline step window had a 30 second, 2 CPU container at about 05:05Z.** Its rows agree with the second A/A run, so I read them as inside the noise, but I did not prove it.
 - **`pvec_wasm_bytes` is empty and `pvec_wasm_gz_bytes` is 0 in every step row.** `spikes/pvec-wasm-standin` fails to compile at `c7650a9` (E0063, a missing field), so the wasm size was never measured. #433 fixes the compile error. Its rows need a rerun, and this PR does not claim a wasm number.
@@ -39,6 +40,6 @@ The baseline against the first A/A run on the same cases: layout `entities_per_s
 
 ## What the baseline says, in short
 
-- Decode, baseline medians of one run per entry (million entities per second, layout `soa` / `aos` / `record`): architectural-1e3 449 / 258 / 46, architectural-1e5 223 / 165 / 39, spline-heavy-1e5 131 / 134 / 30, architectural-1e6 64 / 144 / 50, spline-heavy-1e6 52 / 134 / 39. Read these as disturbed.
+- Decode, baseline medians of one run per entry (million entities per second, layout `soa` / `aos` / `record`): architectural-1e3 449 / 258 / 46, architectural-1e5 223 / 165 / 39, spline-heavy-1e5 131 / 134 / 30, architectural-1e6 64 / 144 / 50, spline-heavy-1e6 52 / 134 / 39. Read these as disturbed, they come from the first layout file; the authoritative rerun is quieter (see `E21-DECODE.md`).
 - Counts, exact: the shipped layout moves 962,507,059 bytes in 1238 ranges for the 200 viewports of architectural-1e6 and 3,500,230,923 bytes in 5184 ranges for spline-heavy-1e6. `allocs_per_tess` is 1 for every curve kind and budget, `facade_allocs_per_tess` is 4 for the simple kinds.
 - Step, pvec arm, viewport p95: architectural-1e3 0.135 ms, architectural-1e5 13.181 ms (step-hdf 1.733 and 30.330 ms).

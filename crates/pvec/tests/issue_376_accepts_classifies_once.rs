@@ -140,15 +140,65 @@ fn issue_376_accepts_with_no_tier0_bound_classifies_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn issue_376_the_in_memory_writer_classifies_again_at_the_seal() {
-    let mut w = PvecWriter::new_indexed(manifest(), 16, Some(0.05)).unwrap();
+fn indexed() -> PvecWriter {
+    PvecWriter::new_indexed(manifest(), 16, Some(0.05)).unwrap()
+}
+
+fn run_indexed(curves: &[Curve], ask: bool) -> (Vec<u8>, u64) {
+    let mut w = indexed();
     let before = classifications();
-    for i in 0..20 {
-        let c = spline(f64::from(i) * 100.0);
-        w.accepts(&c).unwrap();
-        w.push(EntityId::new(i as u32).unwrap(), &c).unwrap();
+    for (i, c) in curves.iter().enumerate() {
+        if ask {
+            w.accepts(c).unwrap();
+        }
+        w.push(EntityId::new(i as u32).unwrap(), c).unwrap();
     }
+    let bytes = w.finish().unwrap();
+    (bytes, classifications() - before)
+}
+
+#[test]
+fn issue_376_the_in_memory_writer_classifies_each_curve_once_with_accepts() {
+    let curves: Vec<Curve> = (0..20).map(|i| spline(f64::from(i) * 100.0)).collect();
+    let (_, n) = run_indexed(&curves, true);
+    assert_eq!(n, 20);
+}
+
+#[test]
+fn issue_376_the_in_memory_writer_classifies_once_at_the_seal_without_accepts() {
+    let curves: Vec<Curve> = (0..20).map(|i| spline(f64::from(i) * 100.0)).collect();
+    let (_, n) = run_indexed(&curves, false);
+    assert_eq!(n, 20);
+}
+
+#[test]
+fn issue_376_the_in_memory_artifact_is_the_same_with_and_without_accepts() {
+    let curves: Vec<Curve> = (0..20).map(|i| spline(f64::from(i) * 100.0)).collect();
+    assert_eq!(run_indexed(&curves, true).0, run_indexed(&curves, false).0);
+}
+
+#[test]
+fn issue_376_the_in_memory_writer_does_not_reuse_an_outcome_for_a_different_curve() {
+    let (a, b) = (spline(0.0), spline(500.0));
+    let mut w = indexed();
+    let before = classifications();
+    w.accepts(&a).unwrap();
+    w.push(EntityId::new(0).unwrap(), &b).unwrap();
+    let bytes = w.finish().unwrap();
+    assert_eq!(classifications() - before, 2);
+    let mut plain = indexed();
+    plain.push(EntityId::new(0).unwrap(), &b).unwrap();
+    assert_eq!(bytes, plain.finish().unwrap());
+}
+
+#[test]
+fn issue_376_in_memory_one_accepts_serves_one_push() {
+    let a = spline(0.0);
+    let mut w = indexed();
+    let before = classifications();
+    w.accepts(&a).unwrap();
+    w.push(EntityId::new(0).unwrap(), &a).unwrap();
+    w.push(EntityId::new(1).unwrap(), &a).unwrap();
     w.finish().unwrap();
-    assert_eq!(classifications() - before, 40);
+    assert_eq!(classifications() - before, 2);
 }
