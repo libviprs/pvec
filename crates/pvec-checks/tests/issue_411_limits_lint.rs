@@ -23,7 +23,27 @@ const NEEDLES: &[&str] =
 const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "crates/pvec-container/src/identity.rs",
-        "ids.len()",
+        "records.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
+    ),
+    (
+        "crates/pvec-container/src/identity.rs",
+        "room",
+        "the entity count of the file, held to LIMIT-07 by the reader before any page is read and reserved from the accountant at 16 bytes an entity before the first page is fetched",
+    ),
+    (
+        "crates/pvec-container/src/identity.rs",
+        "room",
+        "the entity count of the file, held to LIMIT-07 by the reader before any page is read and reserved from the accountant at 16 bytes an entity before the first page is fetched",
+    ),
+    (
+        "crates/pvec-container/src/identity.rs",
+        "count",
+        "the row count of one id page, which the caller has held to IDS_PER_PAGE before any row is read",
+    ),
+    (
+        "crates/pvec-container/src/identity.rs",
+        "links.len()",
         "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
     ),
     (
@@ -108,6 +128,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "crates/pvec-container/src/reader.rs",
+        "ids.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
+    ),
+    (
+        "crates/pvec-container/src/reader.rs",
         "request.blocks.len()",
         "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
     ),
@@ -119,7 +144,7 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "crates/pvec-container/src/compress.rs",
         "declared",
-        "the public owned decode: the reader decodes through decompress_into into storage the accountant reserved, and the callers of this one (fuzz seeds and the reference decoder) pass a directory entry length",
+        "the public owned decode, which refuses a declared length above the default block limit before it allocates; the reader decodes through decompress_into into storage the accountant reserved",
     ),
     (
         "crates/pvec-container/src/blocks/aligned.rs",
@@ -130,6 +155,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "crates/pvec-components/src/source_revision.rs",
         "FIXED+r.label.len()",
         "the encoded size of a record whose label is held to 255 bytes by the SRC rules",
+    ),
+    (
+        "crates/pvec-stream/src/viewport.rs",
+        "first.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
     ),
     (
         "crates/pvec-codec/src/decode.rs",
