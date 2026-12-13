@@ -23,6 +23,9 @@ impl PvecReader {
     }
     /// What became of `id` read at revision `seen` of `lineage`.
     pub fn resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError> {
+        if let Some(answer) = self.inner.identity_resolution(lineage, seen, id).map_err(container)? {
+            return Ok(answer);
+        }
         Ok(match self.inner.identity_table().map_err(container)? {
             Some(table) => table.resolve(lineage, seen, id),
             None => Resolution::Unknown,

@@ -150,6 +150,12 @@ pub struct IdentityHeader {
     pub flags: u32,
 }
 
+impl IdentityHeader {
+    pub(crate) fn admits(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> bool {
+        *lineage == self.lineage && seen <= self.ordinal && id.get() < self.next_id
+    }
+}
+
 /// The bytes of a header: the version, scheme, ordinal, `next_id`, lineage, parent, id map digest, page encoding and flags, little-endian, with the reserved bytes zero.
 pub fn encode_header(h: &IdentityHeader) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN);
@@ -377,7 +383,7 @@ impl IdentityTable {
 
     /// What became of `id`, read at revision `seen` of `lineage`. Nothing is answered by position.
     pub fn resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Resolution {
-        if *lineage != self.header.lineage || seen > self.header.ordinal || id.get() >= self.header.next_id {
+        if !self.header.admits(lineage, seen, id) {
             return Resolution::Unknown;
         }
         let Some(h) = &self.held else {
@@ -498,30 +504,9 @@ impl IdentityTable {
                 return Err(IdentityError::Pages.into());
             }
             short = count != IDS_PER_PAGE;
-            let n = count as usize;
-            if header.page_encoding == 1 {
-                let mut at = 0;
-                let page_ids = read_deltas(raw, &mut at, n).ok_or(IdentityError::Pages)?;
-                let page_changed = read_deltas(raw, &mut at, n).ok_or(IdentityError::Pages)?;
-                if at != raw.len() {
-                    return Err(IdentityError::Pages.into());
-                }
-                ids.extend(page_ids.into_iter().map(StableId::new));
-                for c in page_changed {
-                    changed.push(u32::try_from(c).map_err(|_| IdentityError::Pages)?);
-                }
-            } else {
-                ids.extend(
-                    raw[..n * 8]
-                        .chunks_exact(8)
-                        .map(|c| StableId::new(u64::from_le_bytes(c.try_into().expect("eight bytes")))),
-                );
-                changed.extend(
-                    raw[n * 8..]
-                        .chunks_exact(4)
-                        .map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))),
-                );
-            }
+            let (page_ids, page_changed) = decode_ids_page(header.page_encoding, raw, count as usize)?;
+            ids.extend(page_ids.into_iter().map(StableId::new));
+            changed.extend(page_changed);
             total += u64::from(count);
             if total > entities {
                 return Err(IdentityError::Pages.into());
@@ -853,6 +838,36 @@ fn read_deltas(b: &[u8], at: &mut usize, count: usize) -> Option<Vec<u64>> {
         }
     }
     Some(out)
+}
+
+pub(crate) fn decode_ids_page(
+    page_encoding: u16,
+    raw: &[u8],
+    n: usize,
+) -> Result<(Vec<u64>, Vec<u32>), IdentityError> {
+    if page_encoding == 1 {
+        let mut at = 0;
+        let ids = read_deltas(raw, &mut at, n).ok_or(IdentityError::Pages)?;
+        let changed = read_deltas(raw, &mut at, n).ok_or(IdentityError::Pages)?;
+        if at != raw.len() {
+            return Err(IdentityError::Pages);
+        }
+        let changed = changed
+            .into_iter()
+            .map(|c| u32::try_from(c).map_err(|_| IdentityError::Pages))
+            .collect::<Result<_, _>>()?;
+        return Ok((ids, changed));
+    }
+    if raw.len() != n * ROW {
+        return Err(IdentityError::Pages);
+    }
+    let ids = raw[..n * 8]
+        .chunks_exact(8)
+        .map(|c| u64::from_le_bytes(c.try_into().expect("eight bytes")))
+        .collect();
+    let changed =
+        raw[n * 8..].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().expect("four bytes"))).collect();
+    Ok((ids, changed))
 }
 
 pub(crate) struct Index {
