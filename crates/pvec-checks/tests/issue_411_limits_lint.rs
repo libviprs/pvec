@@ -14,6 +14,7 @@ const MODULES: &[&str] = &[
     "crates/pvec-container/src/blocks/aligned.rs",
     "crates/pvec-components/src/source_revision.rs",
     "crates/pvec-codec/src/decode.rs",
+    "crates/pvec-stream/src/viewport.rs",
 ];
 
 const NEEDLES: &[&str] =
