@@ -157,8 +157,7 @@ pub struct SpilledIdentity {
     pub(crate) map_pages: Option<Log>,
 }
 
-/// The carry of identity over a spill store: keys go in as they arrive, and the join with the previous map, the ids, the
-/// id pages and the new map come out in passes over sorted runs, so what is held does not grow with the entities.
+/// The carry of identity over a spill store: keys go in as they arrive, and the join, the ids, the id pages and the new map come out in passes over sorted runs.
 pub struct SpillCarry {
     store: Store,
     budget: usize,
