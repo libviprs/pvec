@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 #![cfg(feature = "unstable-stream")]
 
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecWriter};
@@ -112,7 +113,6 @@ fn issue_376_one_accepts_serves_one_push() {
     assert_eq!(classifications() - before, 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
-
 
 #[test]
 fn issue_376_accepts_alone_classifies_each_curve_once() {
