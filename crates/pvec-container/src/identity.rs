@@ -270,6 +270,13 @@ impl IdentityTable {
         )
     }
 
+    pub fn with_successors(
+        self,
+        _records: Vec<(StableId, StableId)>,
+    ) -> Result<IdentityTable, IdentityError> {
+        Ok(self)
+    }
+
     /// The number of entities.
     pub fn len(&self) -> usize {
         self.ids.len()
@@ -697,6 +704,14 @@ pub(crate) fn decode_lookup_page(
         return Err(IdentityError::Pages);
     }
     Ok(rows)
+}
+
+pub fn prove_successors(
+    _previous: &[u8],
+    _current: &[u8],
+    _links: &[(&[u8], &[u8])],
+) -> Result<Vec<(StableId, StableId)>, IdentityError> {
+    Ok(Vec::new())
 }
 
 pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
