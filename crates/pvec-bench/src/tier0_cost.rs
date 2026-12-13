@@ -40,7 +40,7 @@ pub fn rows(entry: &str, platform: &str, shapes: &[Shape], max_error: f64, sampl
             for (i, c) in curves.iter().enumerate() {
                 black_box(tier0_outcome(id(i), black_box(c), &params).is_ok());
             }
-            start.elapsed().as_secs_f64() * 1e9 / curves.len() as f64
+            start.elapsed().as_secs_f64() * 1_000_000_000.0 / curves.len() as f64
         });
         let mut row = |metric: &str, value: f64| {
             out.push(Row {
