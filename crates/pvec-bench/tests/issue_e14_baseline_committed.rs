@@ -4,13 +4,17 @@ use pvec_bench::harness::PIN_COLUMNS;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const PIN: &str = "c7650a9461fdc03692659366e7140449bea94897";
-
 fn e14() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench/e14")
 }
 
-fn rows_files() -> Vec<PathBuf> {
+fn text(p: &Path) -> String {
+    fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+#[test]
+fn every_committed_row_has_the_pin_columns_filled_in_at_the_pinned_commit() {
+    let pin = "c7650a9461fdc03692659366e7140449bea94897";
     let p = |s: &str| e14().join(s);
     let mut v = Vec::new();
     for run in ["aa/linux-aarch64", "aa/linux-aarch64/run2", "baseline/linux-aarch64"] {
@@ -24,16 +28,7 @@ fn rows_files() -> Vec<PathBuf> {
     for run in ["aa/step/linux-aarch64", "aa/step/linux-aarch64/run2", "baseline/step/linux-aarch64"] {
         v.push(p(&format!("{run}/rows.csv")));
     }
-    v
-}
-
-fn text(p: &Path) -> String {
-    fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
-}
-
-#[test]
-fn every_committed_row_has_the_pin_columns_filled_in_at_the_pinned_commit() {
-    for p in rows_files() {
+    for p in v {
         let t = text(&p);
         let mut lines = t.lines();
         let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
@@ -51,7 +46,7 @@ fn every_committed_row_has_the_pin_columns_filled_in_at_the_pinned_commit() {
             for (c, i) in PIN_COLUMNS.iter().zip(&at) {
                 assert!(!f[*i].is_empty(), "{} line {} has an empty {c}", p.display(), n + 2);
             }
-            assert_eq!(f[commit], PIN, "{} line {}", p.display(), n + 2);
+            assert_eq!(f[commit], pin, "{} line {}", p.display(), n + 2);
             rows += 1;
         }
         assert!(rows > 0, "{} has no rows", p.display());
