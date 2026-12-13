@@ -28,7 +28,13 @@ container layout of [`CONTAINER.md`](CONTAINER.md) for someone who has to decide
 * `pvec_container::limits::Limits` gains the public field `max_source_revision_bytes` (LIMIT-19). `Limits` is not `non_exhaustive`, so a struct literal that names every field stops compiling: add the field, or build from `Limits::DEFAULT` with `..`.
 * `LimitKind` gains the variant `SourceRevisionBytes`, so an exhaustive `match` needs an arm and `LimitKind::ALL` is 18 long, not 17.
 * `pvec_container::reader::ReadError` and `pvec_container::writer::WriteError` gain the variants `SourceRevision`, for the same reason.
-* Issue 347 does the same again: `Limits` gains `max_identity_header_bytes` (LIMIT-20), `LimitKind` gains `IdentityHeaderBytes` (`ALL` is 20 long), and `ReadError` gains `Identity` and `WriteError` gains `Identity`.
+* Issue 347 does the same again: `Limits` gains `max_identity_header_bytes` (LIMIT-20), `LimitKind` gains `IdentityHeaderBytes` (`ALL` is 20 long), and `ReadError` gains `Identity` and `WriteError` gains `Identity`. Issue 400 widens the identity header to 128 bytes (`IdentityHeader` gains `page_encoding` and `flags`), deflates id pages when that is smaller, and reserves kinds 15 and 16 (`CAPABILITY_OWNED_KINDS` is 8 long, `IDENTITY_LOOKUP_KIND` and `IDENTITY_INDEX_KIND` are public), all before the first release that carries capability 30.
+
+## Promotions in issue 348 (additive)
+
+* `ArtifactDescriptor` and `SourceRevision` move from `pvec::unstable` to the root of `pvec`. `pvec::unstable::ArtifactDescriptor` and `pvec::unstable::SourceRevision` stay as re-exports, so nothing needs to change, and `descriptor()` and `block_checksum()` no longer need the `unstable-stream` feature.
+* The read side of stable ids reaches the root of `pvec`: `StableId`, `IdentityHeader` and `Resolution`, and the `PvecReader` calls `identity`, `stable_ids`, `resolve` and `identity_ranges`. Nothing moves and nothing breaks. A file without an identity section answers `None`, an empty list and `Resolution::Unknown`.
+* `pvec::unstable` re-exports `HostBudget`, `ByteClass` and `Accountant`, so a host that implements the budget no longer has to name `pvec-container` for them. They stay unstable.
 
 ## WASM exports that need a version 2 module
 

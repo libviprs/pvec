@@ -6,8 +6,6 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# Bench support, like pvec-testkit: crates of this workspace, plus the deflate crate the container already
-# uses (for the compressed sizes), and nothing in the corpus half starts a process or opens a socket.
 [dependencies]
 pvec-capabilities = { path = "../pvec-capabilities" }
 pvec-components = { path = "../pvec-components" }
@@ -16,7 +14,6 @@ pvec-corpus = { path = "../pvec-corpus" }
 pvec-entity = { path = "../pvec-entity" }
 pvec-geometry = { path = "../pvec-geometry" }
 pvec-interchange = { path = "../pvec-interchange" }
-pvec-mmap = { path = "../pvec-mmap" }
 pvec-numeric = { path = "../pvec-numeric" }
 pvec-stream = { path = "../pvec-stream" }
 pvec-testkit = { path = "../pvec-testkit" }
@@ -48,6 +45,10 @@ harness = false
 
 [[bench]]
 name = "vs_step"
+harness = false
+
+[[bench]]
+name = "tier0_cost"
 harness = false
 
 [[bench]]

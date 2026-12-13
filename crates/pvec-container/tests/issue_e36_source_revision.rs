@@ -73,7 +73,7 @@ fn with_block(requirement: Requirement, capability: u16, stored: Vec<u8>) -> Art
 }
 
 #[test]
-fn the_record_is_one_kind_12_block_before_the_calibration_slot_with_29_declared_optional() {
+fn the_record_is_one_kind_12_block_after_the_calibration_with_29_declared_optional() {
     let a = Art::new(writer(&revision(1)).finish().unwrap());
     let e = a.entries.iter().find(|e| e.kind == 12).expect("a kind 12 entry");
     assert_eq!((e.capability, e.cell, e.subtype, e.count, e.flags, e.codec), (29, 0, 0, 1, 0, 0));

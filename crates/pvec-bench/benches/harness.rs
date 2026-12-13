@@ -1,30 +1,15 @@
-//! The rules of the baseline, as commands (issue E1.4, pvec#334).
-//!
-//! ```text
-//! harness pin CSV              print CSV with the pin columns (PVEC_PIN_COMMIT, ..._CPU) appended to every row
-//! harness strip CSV            print CSV without them, for the parsers of the older report tests
-//! harness aa-rules A B [A B..] print the [spread] table of docs/bench/rules.toml from pairs of runs of one commit
-//! harness mmap ENTRY OUT PLATFORM   MmapSource against ReadAtSource on the viewport workload, cold and warm
-//! harness memory ENTRY OUT PLATFORM the accountant peak, the reader counters and the cgroup peak, side by side
-//! harness header               the CSV header of the rows above
-//! ```
-//!
-//! Rows are tidy (`table,entry,platform,arm,param,metric,value,note`), one number per row, on stdout. A timing is
-//! taken [`WARMUPS`] + [`RUNS`] times and written as a median with its p95, p99 and spread.
-
-use pvec_bench::harness::{PIN_COLUMNS, Pins, aa_rules, measure, pin_csv, strip_pins};
+//! The baseline harness commands.
+use pvec_bench::harness::{PIN_COLUMNS, Pins, aa_rules, pin_csv, strip_pins};
 use pvec_bench::layout_bench::{HEADER, Row};
 use pvec_bench::{bounds, viewports};
 use pvec_container::directory::BlockKind;
 use pvec_container::source::{BlockSource, ReadAt, ReadAtSource, SourceError};
 use pvec_container::{BlockId, ContainerReader, ReaderConfig};
-use pvec_mmap::MmapSource;
 use pvec_stream::{Aabb, SpatialDirectory, StraddlerIndex, ViewportConfig, ViewportQuery};
 use std::fs;
 use std::hint::black_box;
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 struct FileAt(fs::File);
 
@@ -64,7 +49,6 @@ fn artifact(dir: &Path, entry: &str) -> PathBuf {
     file
 }
 
-/// One recorded viewport over `r`: the plan, the blocks, the straddler payloads and the advanced chunks.
 fn viewport<S: BlockSource>(r: &ContainerReader<S>, window: [f64; 4]) {
     let dir = SpatialDirectory::open(r).expect("directory");
     let long = StraddlerIndex::open(r).expect("straddler index");
@@ -100,74 +84,6 @@ fn viewport<S: BlockSource>(r: &ContainerReader<S>, window: [f64; 4]) {
     black_box(pvec_bench::read_advanced(r, &chunks).expect("advanced chunks"));
 }
 
-/// The script over fresh readers (cold) or over `warm`, which has run it once already.
-fn script<S: BlockSource>(
-    open: &dyn Fn() -> ContainerReader<S>,
-    warm: Option<&ContainerReader<S>>,
-    wins: &[[f64; 4]],
-) -> f64 {
-    let t = Instant::now();
-    for w in wins {
-        match warm {
-            Some(r) => viewport(r, *w),
-            None => viewport(&open(), *w),
-        }
-    }
-    t.elapsed().as_secs_f64()
-}
-
-fn arm<S: BlockSource>(
-    o: &Out,
-    name: &str,
-    open: &dyn Fn() -> ContainerReader<S>,
-    wins: &[[f64; 4]],
-) -> [f64; 2] {
-    let mut medians = [0.0; 2];
-    for (i, state) in ["cold", "warm"].into_iter().enumerate() {
-        let reader = open();
-        let warm = (state == "warm").then(|| {
-            script(open, Some(&reader), wins);
-            &reader
-        });
-        let s = measure(|| script(open, warm, wins));
-        let note = format!(
-            "{} viewports a run, {} of the reader; the same script on both sources",
-            wins.len(),
-            state
-        );
-        for (metric, v) in s.metrics("script_s") {
-            o.row("mmap", name, state, &metric, v, &note);
-        }
-        medians[i] = s.median;
-    }
-    medians
-}
-
-fn mmap(entry: &str, dir: &Path, platform: &str) {
-    let o = Out { entry, platform };
-    let file = artifact(dir, entry);
-    let wins = viewports(entry, bounds(&fs::read(&file).expect("the file")).expect("bounds"));
-    let cfg = || ReaderConfig::default();
-    let positional = || {
-        let f = fs::File::open(&file).expect("open");
-        let len = f.metadata().expect("metadata").len();
-        ContainerReader::open(ReadAtSource::new(FileAt(f), len), cfg()).expect("opens")
-    };
-    let mapped = || ContainerReader::open(MmapSource::open(&file).expect("maps"), cfg()).expect("opens");
-    let read_at = arm(&o, "read-at", &positional, &wins);
-    let map = arm(&o, "mmap", &mapped, &wins);
-    for (i, state) in ["cold", "warm"].into_iter().enumerate() {
-        o.row(
-            "mmap",
-            "mmap-over-read-at",
-            state,
-            "script_s_ratio",
-            map[i] / read_at[i],
-            "ADR 0016: below 1 means the map is faster; #342 decides on it",
-        );
-    }
-}
-
 fn memory(entry: &str, dir: &Path, platform: &str) {
     let o = Out { entry, platform };
     let file = artifact(dir, entry);
@@ -197,7 +113,6 @@ fn memory(entry: &str, dir: &Path, platform: &str) {
             "the reader's own counters over the 200 viewports on one warm reader",
         );
     }
-    // the cgroup's own peak: memory.peak (v2) or memory.max_usage_in_bytes (v1); `max` and absent files are no number
     let cgroup = ["/sys/fs/cgroup/memory.peak", "/sys/fs/cgroup/memory/memory.max_usage_in_bytes"]
         .iter()
         .find_map(|p| fs::read_to_string(p).ok().and_then(|t| t.trim().parse::<u64>().ok()));
@@ -223,10 +138,22 @@ fn main() {
             let pairs: Vec<(&str, &str)> = texts.chunks(2).map(|p| (p[0].as_str(), p[1].as_str())).collect();
             print!("{}", aa_rules(&pairs).unwrap_or_else(|e| panic!("{e}")));
         }
-        Some("mmap") => mmap(&a[1], Path::new(&a[2]), &a[3]),
         Some("memory") => memory(&a[1], Path::new(&a[2]), &a[3]),
+        Some("prefetch") => {
+            let file = artifact(Path::new(&a[2]), &a[1]);
+            let wins = viewports(&a[1], bounds(&fs::read(&file).expect("the file")).expect("bounds"));
+            let f = fs::File::open(&file).expect("open");
+            let len = f.metadata().expect("metadata").len();
+            let r = ContainerReader::open(ReadAtSource::new(FileAt(f), len), ReaderConfig::default())
+                .expect("opens");
+            for row in
+                pvec_bench::prefetch_bench::rows(&a[1], &a[3], &r, &wins).unwrap_or_else(|e| panic!("{e}"))
+            {
+                println!("{}", row.line());
+            }
+        }
         _ => eprintln!(
-            "usage: harness pin|strip CSV | aa-rules A B | mmap|memory ENTRY OUT PLATFORM | header ({} pin columns)",
+            "usage: harness pin|strip CSV | aa-rules A B | memory|prefetch ENTRY OUT PLATFORM | header ({} pin columns)",
             PIN_COLUMNS.len()
         ),
     }

@@ -1,10 +1,11 @@
 unstable.rs: pub fn curve_distance(curve: &Curve, x: f64, y: f64) -> Option<f64>
 unstable.rs: pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> bool
 unstable.rs: pub use crate::reader::LoadedEntity
+unstable.rs: pub use crate::{ArtifactDescriptor, SourceRevision}
 unstable.rs: pub use pvec_components::{Band, PixelFormat, Placement, RasterId, TileCodec}
-unstable.rs: pub use pvec_components::{ Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim, SourceRevision, }
+unstable.rs: pub use pvec_components::{ Calibration, ControlPoint, CrsDefinition, CrsKind, DefinitionFormat, FitMethod, Georeference, Provenance, ScaleClaim, }
 unstable.rs: pub use pvec_container::blocks::raster::TileIn
-unstable.rs: pub use pvec_container::limits::Limits
+unstable.rs: pub use pvec_container::limits::{Accountant, ByteClass, HostBudget, Limits}
 unstable.rs: pub use pvec_container::negotiate::{Effect, ReaderCapabilities}
 unstable.rs: pub use pvec_container::reader::ReaderConfig
 unstable.rs: pub use pvec_stream::{ Aabb, BlockRange, CELL_CAPACITY, CancelToken, Cell, CellId, Fidelity, Generation, GenerationClock, InfeasibleReason, PREVIEW_BUDGET_PX, PlannedTile, Preview, PreviewForm, PreviewStyle, RasterPlan, RasterPlanError, ReadPlan, Scene, SpatialDirectory, Tier0Entry, Tier0Leaves, Tier0Plan, TileSlot, ViewportQuery, footprint, reported_extent, }
@@ -37,16 +38,6 @@ unstable.rs: EffectiveScale::Calibration { metres_per_source_unit: f64, provenan
 unstable.rs: EffectiveScale::Manifest { metres_per_unit: f64 }
 unstable.rs: PvecWriter::source_revision(&mut self, revision: &SourceRevision) -> Result<(), PvecError>
 unstable.rs: PvecWriter::calibration(&mut self, calibration: &Calibration) -> Result<(), PvecError>
-unstable.rs: #[derive(Clone, Debug, PartialEq)] #[non_exhaustive] pub struct ArtifactDescriptor
-unstable.rs: ArtifactDescriptor.artifact_digest: Option<[u8; 32]>
-unstable.rs: ArtifactDescriptor.source: Option<SourceRevision>
-unstable.rs: ArtifactDescriptor.format: (u16, u16, u16)
-unstable.rs: ArtifactDescriptor.capabilities: Vec<CapabilityId>
-unstable.rs: ArtifactDescriptor.skipped: Vec<CapabilityId>
-unstable.rs: ArtifactDescriptor.metres_per_unit: f64
-unstable.rs: ArtifactDescriptor.calibrated: bool
-unstable.rs: PvecReader::descriptor(&self) -> Result<ArtifactDescriptor, PvecError>
-unstable.rs: PvecReader::block_checksum(&self, block: u32) -> Option<u64>
 unstable.rs: PvecReader::calibration(&self) -> Result<Option<Calibration>, PvecError>
 unstable.rs: PvecReader::georeference(&self) -> Result<Option<Georeference>, PvecError>
 unstable.rs: PvecReader::effective_scale(&self) -> Result<EffectiveScale, PvecError>
