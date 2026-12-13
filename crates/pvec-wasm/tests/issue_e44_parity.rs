@@ -1,3 +1,4 @@
+//! Issue 351: native and wasm32 reads agree, and wasm32 linear memory stops growing.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
