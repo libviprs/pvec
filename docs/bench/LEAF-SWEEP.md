@@ -34,8 +34,7 @@ in every table. Deflate stands for the hot blocks, which is what `CodecPolicy::h
   block): pure-Rust decoders (lz4_flex, miniz_oxide, ruzstd), every block a viewport touches, mean seconds over the 200 viewports. A codec is not
   judged on bytes alone: zstd is only adopted if it wins by the rule's margin on bytes without losing decode time. On the shipped arm of
   architectural-1e6 the column reads lz4 0.013 s, deflate 0.074 s, zstd3 0.156 s, zstd9 0.138 s (ruzstd is the slow one here). The slow profile is still open.
-* The corpus is today's (`corpus.lock.json`, before #332). The sweep reruns on the refreshed corpus after #332 lands, and on the
-  bench queue for time. The bytes and ranges are host independent (an earlier NAS x86_64 run gave the same numbers); rustc 1.99.1.
+* The sweep was rerun untimed on the corpus refreshed by #332 (`corpus.lock.json` of 13 December): every column but `decode_s` came out identical to the first run, so the committed rows stand. The decode column is from the bench queue job `pvec-e344-sweep`. The bytes and ranges are host independent (an earlier NAS x86_64 run gave the same numbers); rustc 1.99.1.
 
 ## Result: total bytes of the 200 viewports
 
@@ -56,7 +55,7 @@ Shipped, then the best arm anywhere, the best with the leaf kept at 32,768 and s
 Sub-blocks of 64 to 128 KiB at the shipped leaf size recover almost all of what a smaller leaf recovers (within 1 to 3 percent of the best arm
 on every entry), without touching the directory or Tier 0, which is the cost the tuning log paid to get a leaf of 32,768. Smaller leaves alone
 recover about half of it. zstd 9 moves fewer bytes than deflate 6 on most entries (the exceptions are the entries where deflate wins), but its time is the bench queue's to say.
-This is a model result: the ADR (step 2) decides, and waits for the decode rows.
+This is a model result, and ADR 0024 (step 2) decides on it.
 
 ## Pareto tables
 
