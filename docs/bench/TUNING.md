@@ -142,6 +142,20 @@ Option B stays and Option A (the fourth `unsafe` block and the amendment to ADR 
 
 Not claimed: One run per side, so the spread of the arena arm is not measured and I used the layout median. The wasm high-water mark, the bomb and the fault walk of the acceptance are tests of #368 and are not read here. The disturbed 02:34Z baseline and the first #336 run (`336-bench-out`) are not used for any number above.
 
+## E3.4 leaf sub-blocks (pvec#344, pvec#430)
+
+Capability 31 with 64 KiB sub-blocks (ADR 0024, option A) is measured, not adopted as the default (built, experimental): it is off by default, and the two leaf gates are still red on files written with it. The thresholds did not move. One MERCURY turn, job `pvec-e344-rejudge`, linux-aarch64, tree `cbb4bae`, 513 pinned rows, in `LEAF-REJUDGE.md` and `leaf-rejudge.csv`. Bytes and ranges are exact counts, so I read them as they are. One turn, so no spread is claimed for the viewport times.
+
+| measure | before (one block a leaf) | with 64 KiB sub-blocks | the line |
+|---|---|---|---|
+| index-vs-best-alternative | FAIL 7 of 7 | FAIL 7 of 7 | no more ranges than the best alternative, at most 1.25x its bytes |
+| mid-zoom bytes against the best alternative | 3.3x to 10.3x | 1.6x to 4.0x | 1.25x |
+| mid-zoom ranges | 2.56 to 17.82 | 6.4 to 28.48 | best alternative: 4.06 to 8.78 |
+| block-size-within-10pct, 10^5 | 287.4% over | 118.1% over | 10% |
+| block-size-within-10pct, 10^6 | 141.9% over | 49.0% over | 10% |
+
+Bytes fell by 22% to 65%, and the ranges half went from 5 of 7 entries under the best alternative to none. The model of ADR 0024 was optimistic: it priced 99,851,628 bytes for the 200 viewports of architectural-1e5 and the reader moved 356,510,472. A smaller sub-block buys bytes with ranges and a wider merge gap buys ranges with bytes, so the ADR table suggests no point on that line passes both halves. Packing order is the writer's choice and is not on that line, which is what #488 sweeps by count, with the model reconciled against the CSV first. Not claimed: the planner and the async reader do not read kind 18 yet (#489), so the 200 viewports were planned on a twin file written without the option, and the progressive thresholds were not measured on a file with the option.
+
 ## The sweeps behind the rows
 
 ### Advanced chunk size
