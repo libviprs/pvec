@@ -1,19 +1,9 @@
-//! Exact evaluation and adaptive tessellation by curve type, transform and error budget (issue P8.4).
-//!
-//! ```text
-//! geometry run PLATFORM HOST [PROTOTYPE_KV]   the rows of docs/bench/geometry.csv, no header, on stdout
-//! geometry header                             the header
-//! geometry report CSV                         the verdict lines the document records
-//! ```
-//!
-//! `PROTOTYPE_KV` is the output of `spikes/geometry-api`'s `corpus_eval`, the P1.3 baseline on the same curve.
-//! A global allocator that counts allocation calls sits in this file because a global allocator needs `unsafe`
-//! and the library crates deny it; it forwards every call to the system allocator.
+#![allow(missing_docs)]
 #![allow(unsafe_code)]
 
 use pvec::{Tessellate, TessellationContext};
 use pvec_bench::Spec;
-use pvec_bench::geometry_bench::{HEADER, Row, parse_rows, verdicts};
+use pvec_bench::geometry_bench::{BUILD_KINDS, HEADER, Row, parse_rows, verdicts};
 use pvec_bench::harness::{Summary, measure};
 use pvec_corpus::json::{self, Value};
 use pvec_geometry::{
@@ -85,7 +75,6 @@ fn place(x: f64, y: f64) -> Placement2 {
     Placement2::new(p(x, y), Vector2::new(1.0, 0.0)).expect("a frame")
 }
 
-/// The base curve of each type, in a drawing of a few hundred units.
 fn base(kind: &str) -> Curve {
     let spline = |degree: usize, ncp: usize| {
         let cps: Vec<Point2> = (0..ncp).map(|i| p(10.0 * i as f64, 3.0 * ((37 * i) % 11) as f64)).collect();
@@ -151,8 +140,6 @@ fn base(kind: &str) -> Curve {
     }
 }
 
-/// `VARIANTS` exact images of the base: scaled 1 to 4 and moved a little, so the sizes (and so the tessellation
-/// tolerances) differ from curve to curve.
 fn variants(kind: &str) -> Vec<Curve> {
     let b = base(kind);
     (0..VARIANTS)
@@ -174,13 +161,11 @@ fn arm(name: &str) -> Transform2 {
         "rotation-scale" => {
             Transform2::rotate(0.5).and_then(|r| r.then(&Transform2::scale(2.0, 2.0)?)).expect("compose")
         }
-        // the source to map step of a chain: the drawing placed at UTM-scale offsets
         "chain-offset" => Transform2::translate(OFFSET[0], OFFSET[1]).expect("t"),
         other => panic!("no transform {other}"),
     }
 }
 
-/// Five warm-ups and thirty timings of `f`, each long enough to last 30 ms, in nanoseconds per op (`ops` per call).
 fn ns_per_op(ops: usize, mut f: impl FnMut() -> f64) -> Summary {
     measure(|| {
         let mut reps = 0u32;
@@ -228,7 +213,6 @@ impl Out {
     }
 }
 
-/// `point_at`, `derivative` and `bounds` on a set of curves, in nanoseconds per call.
 fn eval_costs(curves: &[Curve]) -> (Summary, Summary, Summary) {
     let ps: Vec<Vec<f64>> =
         curves.iter().enumerate().map(|(i, c)| params(c, PARAMS, 99 + i as u64)).collect();
@@ -256,8 +240,6 @@ fn eval_costs(curves: &[Curve]) -> (Summary, Summary, Summary) {
     (at, der, bd)
 }
 
-/// The deviation of a polyline from a curve in world units: the largest distance from 4096 points of the curve to
-/// the polyline. Measured here, not taken from the tessellator's own report.
 fn deviation(c: &Curve, poly: &[Point2]) -> f64 {
     let d = c.domain();
     let dist = |q: Point2| {
@@ -315,7 +297,6 @@ fn eval_table(out: &Out, prototype: Option<f64>) -> BTreeMap<String, f64> {
             row("hit_test_ns", None, "there is no analytic hit test in the codebase yet (P7.5, pvec#56)");
         }
     }
-    // The reference cubic on its own, the way the prototype is measured, for the 150 ns verdict.
     let reference = base("bspline3");
     let mut s = 12345u64;
     let d = reference.domain();
@@ -350,8 +331,6 @@ fn eval_table(out: &Out, prototype: Option<f64>) -> BTreeMap<String, f64> {
     at_identity
 }
 
-/// The offset image against the local frame: the drawing near the origin evaluated exactly, then placed with a
-/// two-sum, so the reference has no rounding of its own at the offset.
 fn accuracy_table(out: &Out) {
     for kind in CURVES {
         let local = variants(kind);
@@ -389,7 +368,6 @@ fn accuracy_table(out: &Out) {
     }
 }
 
-/// The huge-coordinate corpus entry: its own curves at their own offsets, against exact copies near the origin.
 fn huge_entry(out: &Out) {
     let shapes = Spec::named("huge-coordinate-1e5").expect("entry").shapes();
     let there: Vec<Curve> =
@@ -423,8 +401,6 @@ fn huge_entry(out: &Out) {
     }
 }
 
-/// Tessellation by curve type and screen budget. One pixel is a two-thousandth of the curve's diagonal, so a curve
-/// is drawn about two thousand pixels across whatever its size.
 fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
     let mut tess_ns = BTreeMap::new();
     for kind in CURVES {
@@ -439,7 +415,6 @@ fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
                 let r = tessellate(c, budget * px);
                 let dt = start.elapsed().as_nanos() as f64;
                 let a = ALLOCS.load(Ordering::Relaxed) as f64;
-                // the facade's Tessellate on the same curve and budget (E1.3): counts only, its time is not taken
                 let ctx = TessellationContext {
                     source_to_map: Transform2::IDENTITY,
                     map_to_screen: Transform2::scale(1.0 / px, 1.0 / px).expect("scale"),
@@ -514,7 +489,6 @@ fn tess_table(out: &Out) -> BTreeMap<(String, u64), f64> {
     tess_ns
 }
 
-/// The viewport-weighted summary: the architectural entry's real entity mix over the per-type costs.
 fn summary(out: &Out, eval_ns: &BTreeMap<String, f64>, tess_ns: &BTreeMap<(String, u64), f64>) {
     let lock =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/benches/corpus/corpus.lock.json"))
@@ -556,6 +530,25 @@ fn summary(out: &Out, eval_ns: &BTreeMap<String, f64>, tess_ns: &BTreeMap<(Strin
     out.row(r, Some(0.5), "weighted_ns_per_tess", Some(ts / covered), "at 0.5 px, same weights");
 }
 
+fn build_table(out: &Out) {
+    for kind in BUILD_KINDS {
+        ALLOCS.store(0, Ordering::Relaxed);
+        black_box(base(kind));
+        let allocs = ALLOCS.load(Ordering::Relaxed) as f64;
+        let cost = ns_per_op(1, || {
+            black_box(base(black_box(kind)));
+            0.0
+        });
+        let r = ["build", "synthetic", kind, "identity"];
+        let note =
+            "the owned curve built from its parameters, control point and knot vectors included, per curve";
+        for (m, v) in cost.metrics("curve_build_ns") {
+            out.row(r, None, &m, Some(v), note);
+        }
+        out.row(r, None, "curve_build_allocs", Some(allocs), "allocation calls of one construction");
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).filter(|a| a != "--bench").collect();
     match a.first().map(String::as_str) {
@@ -576,6 +569,7 @@ fn main() {
             accuracy_table(&out);
             huge_entry(&out);
             let tess_ns = tess_table(&out);
+            build_table(&out);
             summary(&out, &eval_ns, &tess_ns);
         }
         _ => eprintln!("usage: geometry run PLATFORM HOST [PROTOTYPE_KV] | header | report CSV"),

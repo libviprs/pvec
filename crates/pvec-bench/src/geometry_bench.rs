@@ -12,7 +12,8 @@ pub const OFFSET_MAX_COST: f64 = 1.2;
 pub const MAX_ALLOCS_PER_TESSELLATION: f64 = 1.0;
 
 /// The conic and spline kinds whose owned-curve construction cost the walk gate reads.
-pub const BUILD_KINDS: [&str; 7] = ["circle", "ellipse", "trimmed", "bezier", "bspline3", "bspline7", "nurbs"];
+pub const BUILD_KINDS: [&str; 7] =
+    ["circle", "ellipse", "trimmed", "bezier", "bspline3", "bspline7", "nurbs"];
 /// The walk is built only if construction is at least this share of construction plus tessellation.
 pub const WALK_MIN_SHARE: f64 = 0.15;
 
@@ -303,6 +304,54 @@ pub fn verdicts(rows: &[Row]) -> Vec<Verdict> {
             )
         };
         push(IDS[4], status, detail);
+
+        if here.iter().any(|r| r.table == "build" && r.metric == "curve_build_ns") {
+            let median_share = |kinds: &[&str]| -> Option<f64> {
+                let mut shares: Vec<f64> = Vec::new();
+                for kind in kinds {
+                    let Some(build) =
+                        value("build", Some("synthetic"), kind, "identity", None, "curve_build_ns")
+                    else {
+                        continue;
+                    };
+                    shares.extend(
+                        here.iter()
+                            .filter(|r| {
+                                r.table == "tess"
+                                    && r.curve == *kind
+                                    && r.transform == "identity"
+                                    && r.metric == "ns_per_tess"
+                            })
+                            .filter_map(|r| r.value)
+                            .map(|tess| build / (build + tess)),
+                    );
+                }
+                shares.sort_by(f64::total_cmp);
+                let mid = shares.len() / 2;
+                match shares.len() {
+                    0 => None,
+                    n if n % 2 == 1 => Some(shares[mid]),
+                    _ => Some((shares[mid - 1] + shares[mid]) / 2.0),
+                }
+            };
+            let (status, detail) = match (median_share(&BUILD_KINDS[..3]), median_share(&BUILD_KINDS[3..])) {
+                (Some(conic), Some(spline)) => (
+                    if conic >= WALK_MIN_SHARE - 0.000_000_001 && spline >= WALK_MIN_SHARE - 0.000_000_001 {
+                        Status::Pass
+                    } else {
+                        Status::Fail
+                    },
+                    format!(
+                        "conic median {:.1}% and spline median {:.1}% of curve construction plus tessellation (the walk needs {:.0}% on both, and the rule's margin over the A/A spread)",
+                        conic * 100.0,
+                        spline * 100.0,
+                        WALK_MIN_SHARE * 100.0
+                    ),
+                ),
+                _ => gap("construction or tessellation cost missing for the conic or the spline kinds"),
+            };
+            push("walk-build-share-15pct", status, detail);
+        }
     }
     out
 }
