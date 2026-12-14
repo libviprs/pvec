@@ -1,15 +1,17 @@
-//! Issue P8.4 (pvec#63): exact evaluation and adaptive tessellation by curve type, transform and error budget. The
-//! thresholds are pinned here before the first run, and a missed one has to be in the document as a result.
+#![allow(missing_docs)]
 
 use pvec_bench::geometry_bench::{
     BSPLINE3_MAX_NS, HALVING_MAX_GROWTH, MAX_ALLOCS_PER_TESSELLATION, OFFSET_MAX_COST, Row, Status,
     parse_rows, verdicts,
 };
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
 const HEADER: &str = "table,entry,platform,curve,transform,budget_px,metric,value,note";
 const X: &str = "linux-x86_64";
+const A: &str = "linux-aarch64";
 const IDS: [&str; 5] = [
     "bspline3-point-at-150ns",
     "tessellate-one-allocation",
@@ -35,16 +37,36 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+fn read(path: &str) -> String {
+    fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
 fn doc() -> String {
-    fs::read_to_string(repo().join("docs/bench/GEOMETRY.md")).expect("docs/bench/GEOMETRY.md")
+    read("docs/bench/p8/GEOMETRY.md")
 }
 
 fn csv() -> String {
-    fs::read_to_string(repo().join("docs/bench/geometry.csv")).expect("docs/bench/geometry.csv")
+    read("docs/bench/p8/geometry.csv")
 }
 
 fn rows() -> Vec<Row> {
     parse_rows(&csv()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn new_doc() -> String {
+    read("docs/bench/GEOMETRY.md")
+}
+
+fn new_csv() -> String {
+    read("docs/bench/geometry.csv")
+}
+
+fn new_rows() -> Vec<Row> {
+    parse_rows(&strip_pins(&new_csv())).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn corpus_digest() -> String {
+    pvec_corpus::sha256::hex_digest(read("crates/pvec-bench/benches/corpus/corpus.lock.json").as_bytes())
 }
 
 fn r(table: &str, curve: &str, transform: &str, budget: Option<f64>, metric: &str, value: f64) -> Row {
@@ -161,20 +183,17 @@ fn a_speed_obtained_by_breaking_the_error_budget_is_not_a_result() {
     assert_eq!(status(&mk(0.51), "error-budget-never-exceeded"), Some(Status::Fail));
 }
 
-#[test]
-fn the_csv_has_the_columns_every_curve_type_every_transform_and_the_four_budgets_on_x64() {
-    assert_eq!(csv().lines().next(), Some(HEADER));
-    let rows = rows();
+fn has_every_curve_transform_and_budget(rows: &[Row], platform: &str) {
     for c in CURVES {
         assert!(
-            rows.iter().any(|r| r.table == "eval" && r.curve == c && r.platform == X && r.value.is_some()),
+            rows.iter().any(|r| r.table == "eval" && r.curve == c && r.platform == platform && r.value.is_some()),
             "no eval row for {c}"
         );
     }
     for t in TRANSFORMS {
         assert!(
             rows.iter()
-                .any(|r| r.table == "eval" && r.transform == t && r.platform == X && r.value.is_some()),
+                .any(|r| r.table == "eval" && r.transform == t && r.platform == platform && r.value.is_some()),
             "no eval row for transform {t}"
         );
     }
@@ -203,9 +222,20 @@ fn the_csv_has_the_columns_every_curve_type_every_transform_and_the_four_budgets
 }
 
 #[test]
-fn a_gap_is_a_row_with_a_note_and_every_row_names_a_platform() {
-    for r in rows() {
-        assert!(["linux-x86_64", "linux-aarch64"].contains(&r.platform.as_str()), "{r:?}");
+fn the_csv_has_the_columns_every_curve_type_every_transform_and_the_four_budgets_on_x64() {
+    assert_eq!(csv().lines().next(), Some(HEADER));
+    has_every_curve_transform_and_budget(&rows(), X);
+}
+
+#[test]
+fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_the_same_coverage_on_arm64() {
+    assert_eq!(new_csv().lines().next(), Some(format!("{HEADER},{}", PIN_COLUMNS.join(",")).as_str()));
+    has_every_curve_transform_and_budget(&new_rows(), A);
+}
+
+fn gaps_carry_a_note_and_platforms_are(rows: Vec<Row>, platforms: &[&str]) {
+    for r in rows {
+        assert!(platforms.contains(&r.platform.as_str()), "{r:?}");
         assert!(
             r.value.is_some() || !r.note.trim().is_empty(),
             "{} / {} / {} / {} has no value and no note",
@@ -218,13 +248,23 @@ fn a_gap_is_a_row_with_a_note_and_every_row_names_a_platform() {
 }
 
 #[test]
-fn the_document_names_the_corpus_digest_records_every_verdict_and_says_where_each_table_ran() {
-    let d = doc();
-    let lock =
-        fs::read_to_string(repo().join("crates/pvec-bench/benches/corpus/corpus.lock.json")).expect("lock");
-    let digest = pvec_corpus::sha256::hex_digest(lock.as_bytes());
-    assert!(d.contains(&digest), "GEOMETRY.md does not name the corpus.lock.json digest {digest}");
-    let computed = verdicts(&rows());
+fn a_gap_is_a_row_with_a_note_and_every_row_names_a_platform() {
+    gaps_carry_a_note_and_platforms_are(rows(), &[X, A]);
+    gaps_carry_a_note_and_platforms_are(new_rows(), &[A]);
+}
+
+#[test]
+fn the_pinned_rows_are_at_one_commit() {
+    let text = new_csv();
+    let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
+    let at = header.iter().position(|h| *h == "commit").expect("a commit column");
+    let commits: BTreeSet<&str> = text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    assert_eq!(commits.len(), 1, "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+}
+
+fn records_every_verdict(d: &str, rows: &[Row]) {
+    let computed = verdicts(rows);
     for id in IDS {
         assert!(computed.iter().any(|v| v.id == id), "the CSV yields no verdict for {id}");
     }
@@ -237,7 +277,26 @@ fn the_document_names_the_corpus_digest_records_every_verdict_and_says_where_eac
         let line = format!("- {} on {}: {label}", v.id, v.platform);
         assert!(d.contains(&line), "the document does not record `{line}`");
     }
+}
+
+#[test]
+fn the_document_names_the_corpus_digest_records_every_verdict_and_says_where_each_table_ran() {
+    let d = doc();
+    let digest = corpus_digest();
+    assert!(d.contains(&digest), "GEOMETRY.md does not name the corpus.lock.json digest {digest}");
+    records_every_verdict(&d, &rows());
     for needle in ["arm64", "native x64", "P8.6", "P1.3", "libviprs/maplibre-pvec#1", "scalar", "perf"] {
+        assert!(d.contains(needle), "GEOMETRY.md never says {needle:?}");
+    }
+}
+
+#[test]
+fn the_new_document_names_the_digest_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
+    let d = new_doc();
+    let digest = corpus_digest();
+    assert!(d.contains(&digest), "GEOMETRY.md does not name the corpus.lock.json digest {digest}");
+    records_every_verdict(&d, &new_rows());
+    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken"] {
         assert!(d.contains(needle), "GEOMETRY.md never says {needle:?}");
     }
 }

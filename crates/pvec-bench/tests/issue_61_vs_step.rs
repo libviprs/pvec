@@ -1,11 +1,11 @@
-//! Issue P8.2 (pvec#61): PVec against STEP Part 21 and STEP-HDF on the pinned corpus. The thresholds are
-//! pinned here before the first run, and a missed one has to appear in the document as a result.
+#![allow(missing_docs)]
 
 use pvec_bench::step_bench::{
     COLD_OPEN_MIN_SPEEDUP, COMPRESSED_MAX_OVERHEAD, Row, Status, VIEWPORT_MAX_FRACTION_OF_PART21,
     WASM_MAX_KIB, parse_rows, verdicts,
 };
 use pvec_corpus::json::{self, Value};
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
@@ -14,6 +14,7 @@ const HEADER: &str = "entry,arm,platform,host,entities,geometry,encoded_bytes,co
 viewport_p50_ms,viewport_p95_ms,viewport_bytes_max,peak_rss_kib,wasm_gz_bytes,note";
 const ARMS: [&str; 3] = ["pvec", "part21", "step-hdf"];
 const PLATFORMS: [&str; 2] = ["linux-x86_64", "linux-aarch64"];
+const A: &str = "linux-aarch64";
 const IDS: [&str; 6] = [
     "cold-open-10x",
     "viewport-bytes-20pct",
@@ -27,21 +28,36 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+fn read(path: &str) -> String {
+    fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
 fn doc() -> String {
-    fs::read_to_string(repo().join("docs/bench/STEP_COMPARISON.md")).expect("docs/bench/STEP_COMPARISON.md")
+    read("docs/bench/p8/STEP_COMPARISON.md")
 }
 
 fn csv() -> String {
-    fs::read_to_string(repo().join("docs/bench/step_comparison.csv")).expect("docs/bench/step_comparison.csv")
+    read("docs/bench/p8/step_comparison.csv")
 }
 
 fn rows() -> Vec<Row> {
     parse_rows(&csv()).unwrap_or_else(|e| panic!("{e}"))
 }
 
+fn new_doc() -> String {
+    read("docs/bench/STEP_COMPARISON.md")
+}
+
+fn new_csv() -> String {
+    read("docs/bench/step_comparison.csv")
+}
+
+fn new_rows() -> Vec<Row> {
+    parse_rows(&strip_pins(&new_csv())).unwrap_or_else(|e| panic!("{e}"))
+}
+
 fn eligible_entries() -> Vec<String> {
-    let lock =
-        fs::read_to_string(repo().join("crates/pvec-bench/benches/corpus/corpus.lock.json")).expect("lock");
+    let lock = read("crates/pvec-bench/benches/corpus/corpus.lock.json");
     let lock = json::parse(lock.as_bytes()).expect("json");
     lock.get("entries")
         .and_then(Value::as_arr)
@@ -59,8 +75,6 @@ fn row(entry: &str, arm: &str, platform: &str) -> Row {
 fn status(rows: &[Row], id: &str, platform: &str) -> Option<Status> {
     verdicts(rows).into_iter().find(|v| v.id == id && v.platform == platform).map(|v| v.status)
 }
-
-// ---------------------------------------------------------------- the thresholds, declared before the run
 
 #[test]
 fn the_thresholds_are_pinned_before_the_run() {
@@ -137,33 +151,38 @@ fn an_arm64_number_is_never_compared_with_an_x64_number() {
     assert!(v.iter().all(|v| v.status != Status::Pass), "{v:?}");
 }
 
-// ---------------------------------------------------------------- the committed run
-
-#[test]
-fn the_csv_has_the_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_x64() {
-    let text = csv();
-    assert_eq!(text.lines().next(), Some(HEADER));
-    let rows = rows();
+fn has_a_row_for_every_arm_on_every_eligible_entry(rows: &[Row], platform: &str, platforms: &[&str]) {
     let seen: BTreeSet<(String, String, String)> =
         rows.iter().map(|r| (r.entry.clone(), r.arm.clone(), r.platform.clone())).collect();
     assert_eq!(seen.len(), rows.len(), "no (entry, arm, platform) twice");
     for entry in eligible_entries() {
         for arm in ARMS {
             assert!(
-                seen.contains(&(entry.clone(), arm.to_string(), "linux-x86_64".to_string())),
-                "no x64 row for {entry} / {arm}"
+                seen.contains(&(entry.clone(), arm.to_string(), platform.to_string())),
+                "no {platform} row for {entry} / {arm}"
             );
         }
     }
-    for r in &rows {
-        assert!(PLATFORMS.contains(&r.platform.as_str()), "{r:?}");
+    for r in rows {
+        assert!(platforms.contains(&r.platform.as_str()), "{r:?}");
         assert!(ARMS.contains(&r.arm.as_str()), "{r:?}");
     }
 }
 
 #[test]
-fn every_gap_in_a_row_has_a_note_that_says_why() {
-    for r in rows().iter().filter(|r| r.entry != "(artefact)") {
+fn the_csv_has_the_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_x64() {
+    assert_eq!(csv().lines().next(), Some(HEADER));
+    has_a_row_for_every_arm_on_every_eligible_entry(&rows(), "linux-x86_64", &PLATFORMS);
+}
+
+#[test]
+fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_arm64() {
+    assert_eq!(new_csv().lines().next(), Some(format!("{HEADER},{}", PIN_COLUMNS.join(",")).as_str()));
+    has_a_row_for_every_arm_on_every_eligible_entry(&new_rows(), A, &[A]);
+}
+
+fn gaps_carry_a_note(rows: &[Row]) {
+    for r in rows.iter().filter(|r| r.entry != "(artefact)") {
         let gaps = [
             r.encoded_bytes,
             r.compressed_bytes,
@@ -186,11 +205,9 @@ fn every_gap_in_a_row_has_a_note_that_says_why() {
     }
 }
 
-#[test]
-fn the_three_arms_hold_identical_geometry() {
+fn the_three_arms_hold_identical_geometry(rows: &[Row]) {
     let mut by_entry: BTreeMap<(String, String), Vec<&Row>> = BTreeMap::new();
-    let rows = rows();
-    for r in rows.iter().filter(|r| r.entry != "(artefact)") {
+    for r in rows.iter().filter(|r| r.entry != "(artefact)" && !r.geometry.is_empty()) {
         by_entry.entry((r.entry.clone(), r.platform.clone())).or_default().push(r);
     }
     for ((entry, platform), arms) in by_entry {
@@ -206,7 +223,28 @@ fn the_three_arms_hold_identical_geometry() {
     }
 }
 
-// ---------------------------------------------------------------- the document
+#[test]
+fn every_gap_in_a_row_has_a_note_that_says_why() {
+    gaps_carry_a_note(&rows());
+    gaps_carry_a_note(&new_rows());
+}
+
+#[test]
+fn the_three_arms_hold_identical_geometry_on_both_record_sets() {
+    the_three_arms_hold_identical_geometry(&rows());
+    the_three_arms_hold_identical_geometry(&new_rows());
+}
+
+#[test]
+fn the_pinned_rows_are_arm64_on_mercury_at_one_commit() {
+    let text = new_csv();
+    let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
+    let at = header.iter().position(|h| *h == "commit").expect("a commit column");
+    let commits: BTreeSet<&str> = text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    assert_eq!(commits.len(), 1, "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(new_rows().iter().all(|r| r.platform == A && r.host == "mercury"));
+}
 
 #[test]
 fn the_document_declares_its_baselines_before_it_reports_and_states_the_toolchain() {
@@ -228,10 +266,8 @@ fn the_document_declares_its_baselines_before_it_reports_and_states_the_toolchai
     assert!(declared < reported, "the thresholds come before the results");
 }
 
-#[test]
-fn the_document_records_every_verdict_the_csv_computes_including_the_failures() {
-    let d = doc();
-    let computed = verdicts(&rows());
+fn records_every_verdict(d: &str, rows: &[Row]) {
+    let computed = verdicts(rows);
     for id in IDS {
         assert!(computed.iter().any(|v| v.id == id), "the CSV yields no verdict for {id}");
     }
@@ -244,5 +280,21 @@ fn the_document_records_every_verdict_the_csv_computes_including_the_failures() 
         let line = format!("- {} on {}: {label}", v.id, v.platform);
         assert!(d.contains(&line), "the document does not record `{line}`");
     }
+}
+
+#[test]
+fn the_document_records_every_verdict_the_csv_computes_including_the_failures() {
+    let d = doc();
+    records_every_verdict(&d, &rows());
     assert!(d.contains("P8.7"), "a missed threshold names P8.7 as the place that decides");
+}
+
+#[test]
+fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
+    let d = new_doc();
+    records_every_verdict(&d, &new_rows());
+    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken", "## Thresholds", "## Results"] {
+        assert!(d.contains(needle), "STEP_COMPARISON.md never says {needle:?}");
+    }
+    assert!(d.find("## Thresholds") < d.find("## Results"), "the thresholds come before the results");
 }
