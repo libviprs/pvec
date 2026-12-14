@@ -2,7 +2,7 @@
 set -euo pipefail
 
 TOTAL=14400
-EXPECTED_TARGETS=15
+TARGETS="fuzz_calibration fuzz_fill_paint fuzz_raster_archive fuzz_raster_plan fuzz_budget_walk fuzz_scene_plan fuzz_source_revision fuzz_spill_writer fuzz_advanced_blocks fuzz_component_streams fuzz_directory_traversal fuzz_header fuzz_immediate_blocks fuzz_raster_headers fuzz_raster_index"
 FUZZING_DOC=docs/FUZZING.md
 FREEZE_DOC=docs/FREEZE-v1.md
 BEGIN_MARK='<!-- fuzz-410-table:begin -->'
@@ -86,6 +86,7 @@ commas() {
 render() {
   local rows n=0 done_n=0 crash_n=0 running_n=0 short_n=0
   local target run secs execs rss before after crashes badexit flag rate state other
+  DONE_TARGETS=
   rows=$(best_rows)
   echo "| target | run | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |"
   echo "|---|---|---|---|---|---|---|---|---|"
@@ -97,7 +98,7 @@ render() {
     if [ "$crashes" -gt 0 ] || [ "$badexit" -gt 0 ]; then
       state="CRASH"; crash_n=$((crash_n + 1))
     elif [ "$secs" -ge "$TOTAL" ]; then
-      state="done"; done_n=$((done_n + 1))
+      state="done"; done_n=$((done_n + 1)); DONE_TARGETS="$DONE_TARGETS $target "
     elif [ "$flag" = running ]; then
       state="running"; running_n=$((running_n + 1))
     else
@@ -111,7 +112,12 @@ render() {
 }
 
 complete() {
-  [ "$SUMMARY_N" -ge "$EXPECTED_TARGETS" ] && [ "$SUMMARY_DONE" -eq "$SUMMARY_N" ] && [ "$SUMMARY_CRASH" -eq 0 ]
+  local t
+  MISSING=
+  for t in $TARGETS; do
+    case "$DONE_TARGETS" in *" $t "*) ;; *) MISSING="$MISSING $t" ;; esac
+  done
+  [ -z "$MISSING" ] && [ "$SUMMARY_CRASH" -eq 0 ]
 }
 
 freeze_row() {
@@ -139,7 +145,7 @@ row=$(freeze_row)
 case $MODE in
   check)
     if complete; then echo "complete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, no crash"; exit 0; fi
-    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash" >&2
+    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named fifteen}" >&2
     exit 1
     ;;
   print)
