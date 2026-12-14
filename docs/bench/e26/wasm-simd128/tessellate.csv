@@ -1,0 +1,4 @@
+curve,platform,host,controls,vertices,tessellate_ms,tessellate_into_ms,into_over_tessellate
+cubic,unknown,unknown,10000,9998,3.5999,3.5013,0.973
+degree7,unknown,unknown,10000,9994,28.7029,28.5917,0.996
+rational-cubic,unknown,unknown,10000,9998,3.8452,3.7592,0.978

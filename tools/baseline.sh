@@ -30,7 +30,7 @@ if [ "$MODE" = profile ]; then
   done
   [ -z "$RF" ] || PENV="$PENV; export RUSTFLAGS='$RF'"
   TARGET_ARG=${TARGET:+--target $TARGET}
-  NODE_IMAGE=${NODE_IMAGE:-node:22-bookworm}
+  NODE_IMAGE=${NODE_IMAGE:-node:24-bookworm}
   . "$ROOT/tools/bench-host.sh" "pvec-e26-$CELL"
   mkdir -p "$OUT/$CELL"
   trap host_cleanup EXIT

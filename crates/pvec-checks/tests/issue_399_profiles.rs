@@ -61,3 +61,30 @@ fn issue_399_no_manifest_changes_the_profiles_consumers_get() {
         assert!(!text.contains("[profile"), "{} sets a profile", path.display());
     }
 }
+
+#[test]
+fn issue_399_turns_script_queues_the_six_cells_in_order_through_the_baseline_arm() {
+    let script = read("tools/e26-turns.sh");
+    let mut at = 0;
+    for cell in CELLS {
+        let found = script[at..].find(cell).unwrap_or_else(|| panic!("e26-turns.sh does not list {cell} after position {at}"));
+        at += found + cell.len();
+    }
+    assert!(script.contains("tools/baseline.sh\" profile"), "e26-turns.sh does not call the profile arm");
+    assert!(script.contains("docs/bench/e26"), "e26-turns.sh does not default to docs/bench/e26");
+    let comments: Vec<&str> = script.lines().skip(1).filter(|l| l.trim_start().starts_with('#')).collect();
+    assert!(comments.is_empty(), "comments in tools/e26-turns.sh: {comments:?}");
+}
+
+#[test]
+fn issue_399_e26_directory_names_every_cell() {
+    let keep = read("docs/bench/e26/README.md");
+    for cell in CELLS {
+        assert!(keep.contains(&format!("`{cell}/`")), "docs/bench/e26/README.md does not name {cell}/");
+    }
+}
+
+#[test]
+fn issue_399_note_names_the_turns_script() {
+    assert!(read("docs/bench/PROFILES.md").contains("tools/e26-turns.sh"), "PROFILES.md does not name tools/e26-turns.sh");
+}
