@@ -105,6 +105,18 @@ The disturbed step baseline of 2026-12-13 (architectural-1e3 pvec 0.66 ms, archi
 
 `wasm_gz_bytes`: pvec stand-in 92,894 bytes, step-hdf 152,677 bytes, from the same commit as the timings (the stand-in compiles since #433).
 
+### Tail retake of 2026-12-14 (entries 16 to 28)
+
+Four more MERCURY passes at the same pin, same clean tree, entries 16 to 28 only (layer-state-001 to tiny-radius-001, 13 entries): `pvec-e14b-aa-step-tail` (two runs, rows in `docs/bench/e14b/aa-tail/linux-aarch64/` and `run2/`), `pvec-e14b-baseline-step-tail` (`baseline-tail/`) and `pvec-e14b-rev-step-tail` (`rev-tail/`, one run with the 13 entries in reverse order). The host load read 1.51, 1.95 and 1.37 before the three jobs (the gate was under 2.0), and 1.00, 0.97 and 0.99 inside the container at the end of each pass.
+
+- Baseline against A/A run 1: tight. pvec viewport p95 median 1.1 percent and widest 4.7, step-hdf median 0.7 and widest 2.8. mep-1e5 reads 15.97 ms in both, where the first baseline read 19.20. So the drift of the first baseline was a disturbance, and a quiet baseline sits within 5 percent of run 1 on the tail.
+- A/A run 2 is slower again on a quiet host. pvec viewport p95 run 1 against run 2: median 7.0 percent, p90 11.8, widest 15.7; step-hdf median 10.9, p90 12.7, widest 19.5. spline-heavy-1e5 reads 16.75 against 19.61 ms (step-hdf 95.2 against 115.8), pathological-1e3 1.220 against 1.374 (step-hdf 3.38 against 3.84), mep-1e5 15.97 against 16.18. It is smaller than the first pair showed (22.37 and 3.03 ms), but it did not go away.
+- The reversed run reads like run 1, not like run 2. Against run 1 the median difference is 1.2 percent and the widest 3.8 (spline-heavy-1e5 16.60 ms, pathological-1e3 1.208, mep-1e5 15.92); against run 2 the median is 8.7 and the widest 19.7. So the slow reading does not belong to particular entries or to their position in the list.
+
+What that says about run order: the slowdown follows being the second run inside one two-run job, not the entry, not the order of entries, and not the time of day (the baseline and the reversed job ran later and read like run 1). That fits a state left by run 1 (page cache or volume, thermal) and I did not test it. My reversed job is a first run, so it cannot show that a reversed pair would be clean. Only a reversed two-run job would, and I did not take one.
+
+So I do not call the A/A pair clean. The pair must not feed `tools/aa-rules.sh` margins: the run 2 shift is systematic and would set the margins from the second-run effect, not from run-to-run noise. The first run of the tail, the baseline and the reversed run agree within 5 percent, which is the number I would trust for a quiet noise floor on entries 16 to 28. Entries 0 to 15 were not retaken.
+
 ### What is not done
 
 `rules.toml` is not rewritten and STEP_COMPARISON.md is not regenerated: `tools/aa-rules.sh` wants a quiet A/A pair for layout and progressive as well, and I took a layout baseline (one run) and no progressive turn. Those turns, and the report regeneration, stay open in #492.
