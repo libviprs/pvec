@@ -88,5 +88,8 @@ fn the_report_no_longer_says_the_progressive_baseline_was_not_run_or_that_the_wa
     assert!(!t.contains("Baseline progressive was not run"), "the progressive baseline was run");
     assert!(!t.contains("| not run |"), "the baseline progressive cell names its file");
     assert!(!t.contains("is 0 in every step row"), "the wasm size is measured in the fixed step rows");
-    assert!(t.contains("baseline/linux-aarch64/progressive.rows.csv"), "the baseline progressive file is named");
+    assert!(
+        t.contains("baseline/linux-aarch64/progressive.rows.csv"),
+        "the baseline progressive file is named"
+    );
 }
