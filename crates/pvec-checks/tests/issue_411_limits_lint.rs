@@ -117,6 +117,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
     ),
     (
+        "crates/pvec-container/src/spill.rs",
+        "self.runs.len().div_ceil(FAN_IN)",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
+    ),
+    (
         "crates/pvec-container/src/engine.rs",
         "records.len()",
         "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
