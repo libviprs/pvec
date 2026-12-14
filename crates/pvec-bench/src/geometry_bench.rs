@@ -14,8 +14,6 @@ pub const MAX_ALLOCS_PER_TESSELLATION: f64 = 1.0;
 /// The conic and spline kinds whose owned-curve construction cost the walk gate reads.
 pub const BUILD_KINDS: [&str; 7] =
     ["circle", "ellipse", "trimmed", "bezier", "bspline3", "bspline7", "nurbs"];
-/// The walk is built only if construction is at least this share of construction plus tessellation.
-pub const WALK_MIN_SHARE: f64 = 0.15;
 
 /// What a threshold came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -306,6 +304,7 @@ pub fn verdicts(rows: &[Row]) -> Vec<Verdict> {
         push(IDS[4], status, detail);
 
         if here.iter().any(|r| r.table == "build" && r.metric == "curve_build_ns") {
+            const WALK_MIN_SHARE: f64 = 0.15;
             let median_share = |kinds: &[&str]| -> Option<f64> {
                 let mut shares: Vec<f64> = Vec::new();
                 for kind in kinds {

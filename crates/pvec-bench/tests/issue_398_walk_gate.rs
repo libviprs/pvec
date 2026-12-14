@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::geometry_bench::{BUILD_KINDS, Row, Status, WALK_MIN_SHARE, verdicts};
+use pvec_bench::geometry_bench::{BUILD_KINDS, Row, Status, verdicts};
 use std::fs;
 use std::path::PathBuf;
 
@@ -45,7 +45,6 @@ fn status(rows: &[Row]) -> Option<Status> {
 
 #[test]
 fn the_walk_is_built_only_if_both_the_conic_and_the_spline_median_reach_fifteen_percent() {
-    assert_eq!(WALK_MIN_SHARE, 0.15);
     assert_eq!(status(&rows_with_share(0.15, 0.15)), Some(Status::Pass), "exactly 15 percent passes");
     assert_eq!(status(&rows_with_share(0.40, 0.40)), Some(Status::Pass));
     assert_eq!(status(&rows_with_share(0.14, 0.40)), Some(Status::Fail), "the conics alone are short");
