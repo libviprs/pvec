@@ -27,7 +27,7 @@ tools/leaf-subblock-rejudge.sh pvec-e344-rejudge docs/bench/out-rejudge
 BH_SMOKE=1 tools/leaf-subblock-rejudge.sh pvec-e344-rejudge-smoke /tmp/rejudge-smoke architectural-1e3
 ```
 
-The second line is a check that the driver runs on a build slot, never a number. I ran the first line as job `pvec-e344-rejudge` on MERCURY (linux-aarch64, Apple M1, tree at cbb4bae, rustc 1.99.1), one queue turn, and copied `docs/bench/out-rejudge/linux-aarch64/leaf-rejudge.csv` to `docs/bench/leaf-rejudge.csv` (513 rows, pins in every row). The verdict lines below are the ones `verdicts()` prints from that CSV.
+The second line is a check that the driver runs on a build slot, never a number. I ran the first line as job `pvec-e344-rejudge` on MERCURY (linux-aarch64, Apple M1, tree at cbb4bae, rustc 1.99.1), one queue turn, and with the output directory `/Users/rom/workspace/pvec-e/344-timed-out` instead of `docs/bench/out-rejudge` (the tree stays clean that way), and copied `/Users/rom/workspace/pvec-e/344-timed-out/linux-aarch64/leaf-rejudge.csv` to `docs/bench/leaf-rejudge.csv` (513 rows, pins in every row). The verdict lines below are the ones `verdicts()` prints from that CSV.
 
 ## Verdicts
 
