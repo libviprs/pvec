@@ -77,3 +77,33 @@ The relative difference |a - b| / mean of the two runs per case: `point_at_ns` m
 ### #398, the walk gate
 
 `curve_build_ns` on the owned curve: circle 54.0, ellipse 54.5, trimmed 97.4, bezier 124.8, bspline3 396.1, bspline7 542.7, nurbs 362.9 ns, with 0, 0, 1, 3, 7, 7 and 8 allocations. Against the tessellation of the same curve at 0.1, 0.25, 0.5 and 1 px, the share of build over build plus tessellation has a conic median of 0.2 percent (range 0.07 to 1.0) and a spline median of 0.4 percent (range 0.09 to 1.3). The walk needs 15 percent on both, so `walk-build-share-15pct` is FAIL by a factor of 75 on conics and 36 on splines, and no A/A margin changes that. The walk is not built.
+
+
+## Quiet step turns of 2026-12-14 (issue 492)
+
+Part of #492. Two MERCURY jobs at main 8a4afbf91cf631663d24d9f56734ee093314f0d9, clean tree, through the bench queue: `pvec-e14b-aa-step` (two runs) and `pvec-e14b-baseline-step`, both at an in-container load of 1.00 at the end of every pass. Rows: `docs/bench/e14b/aa/step/linux-aarch64/` (`run2/` is the second run) and `docs/bench/e14b/baseline/step/linux-aarch64/`. Each run has 90 rows: 29 entries with at most 1e5 entities, three arms each, plus the three artefact rows. architectural-1e6, architectural-1e7 and spline-heavy-1e6 were not taken.
+
+### A/A spread, step arms
+
+Relative difference |a - b| / mean of the two runs over the 29 entries, viewport p95: pvec median 2.2 percent, p90 41 and widest 87; step-hdf median 1.6, p90 41 and widest 64. Cold open: pvec median 3.0, p90 47, widest 86. The wide cases are the sub-millisecond entries; the big ones are tight (architectural-1e5 pvec 13.208 and 13.243 ms, 0.3 percent). The baseline run against A/A run 1 on pvec viewport p95: median 3.7 percent, widest 37 over the same 29 entries.
+
+| Entry, arm | viewport p95, A/A run 1 | run 2 | baseline (ms) |
+|---|---|---|---|
+| arc-seam-001 pvec | 0.007 | 0.007 | 0.007 |
+| arc-seam-001 step-hdf | 0.210 | 0.209 | 0.214 |
+| bezier-d3-001 pvec | 0.008 | 0.008 | 0.008 |
+| bezier-d3-001 step-hdf | 0.323 | 0.293 | 0.304 |
+| architectural-1e3 pvec | 0.137 | 0.134 | 0.132 |
+| architectural-1e3 step-hdf | 1.767 | 1.739 | 1.736 |
+| architectural-1e5 pvec | 13.208 | 13.243 | 13.172 |
+| architectural-1e5 step-hdf | 28.985 | 28.756 | 28.537 |
+
+The disturbed step baseline of 2026-12-13 (architectural-1e3 pvec 0.66 ms, architectural-1e5 43.3 ms) was load, as that note said: at load 1.0 they read 0.132 and 13.17 ms.
+
+### Wasm size, same pin
+
+`wasm_gz_bytes`: pvec stand-in 92,894 bytes, step-hdf 152,677 bytes, from the same commit as the timings (the stand-in compiles since #433).
+
+### What is not done
+
+`rules.toml` is not rewritten and STEP_COMPARISON.md is not regenerated: `tools/aa-rules.sh` wants a quiet A/A pair for layout and progressive as well, and I took a layout baseline (one run) and no progressive turn. Those turns, and the report regeneration, stay open in #492.
