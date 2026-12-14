@@ -1,7 +1,3 @@
-//! Issue E3.4 (pvec#344) step 1: the leaf size, sub-block, codec, coalescing and directory sweep. The table has every
-//! arm for every entry, the shipped point is marked, the model is internally consistent, and the Pareto document
-//! names the entries and says where the numbers it does not hold come from. Red until the sweep is committed.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -13,7 +9,6 @@ const CODECS: [&str; 4] = ["lz4", "deflate6", "zstd3", "zstd9"];
 const GAPS: [&str; 2] = ["64", "256"];
 const CAPS: [&str; 2] = ["4", "16"];
 const DIRS: [&str; 2] = ["whole", "paged"];
-/// The entries of the layout benchmark, which is the corpus of today.
 const ENTRIES: [&str; 9] = [
     "pathological-1e3",
     "architectural-1e3",
@@ -38,7 +33,6 @@ fn doc() -> String {
     fs::read_to_string(repo().join("docs/bench/LEAF-SWEEP.md")).expect("docs/bench/LEAF-SWEEP.md")
 }
 
-/// The rows by their arm: entry, leaf, sub, codec, gap, cap, dir.
 fn table(text: &str) -> BTreeMap<Vec<String>, Vec<String>> {
     let mut lines = text.lines();
     assert_eq!(lines.next(), Some(HEADER), "the header names every column");
@@ -93,7 +87,6 @@ fn the_shipped_point_is_marked_once_per_entry() {
         let marked: Vec<_> = t.values().filter(|r| r[0] == e && r[8] == "1").collect();
         assert_eq!(marked.len(), 1, "{e}: one shipped arm");
         let r = marked[0];
-        // Today: 32,768 entities a leaf, one block, deflate for the hot blocks, gap 64 KiB, request cap 16 MiB, whole directory.
         assert_eq!(
             [&r[2], &r[3], &r[4], &r[5], &r[6], &r[7]],
             ["32768", "0", "deflate6", "64", "16", "whole"],
@@ -106,7 +99,6 @@ fn the_shipped_point_is_marked_once_per_entry() {
 fn the_model_agrees_with_itself() {
     let t = table(&csv());
     for (arm, r) in &t {
-        // Bytes and ranges are measured, the decode time is not: it waits for the bench queue.
         assert!(
             num(r, 9) > 0.0 && num(r, 11) > 0.0 && num(r, 17) > 0.0,
             "{arm:?}: bytes and ranges are there"
@@ -125,7 +117,6 @@ fn the_model_agrees_with_itself() {
                 "{arm:?}: a faster link is not slower"
             );
         }
-        // The same viewport touches the same blocks whatever the codec, so decoded bytes agree across codecs.
         let twin = [&arm[0], &arm[1], &arm[2], &"lz4".to_string(), &arm[4], &arm[5], &arm[6]]
             .map(|s| s.clone())
             .to_vec();
@@ -157,7 +148,6 @@ fn a_paged_directory_opens_no_larger_than_a_whole_one() {
         let whole = [&arm[0], &arm[1], &arm[2], &arm[3], &arm[4], &arm[5], &"whole".to_string()]
             .map(|s| s.clone())
             .to_vec();
-        // A directory of one leaf has nothing to page, so the two open alike there.
         assert!(num(r, 16) <= num(&t[&whole], 16), "{arm:?}: paged opens with no more bytes");
         if arm[0] == "architectural-1e6" {
             assert!(num(r, 16) < num(&t[&whole], 16), "{arm:?}: paged opens with fewer bytes");
@@ -175,4 +165,11 @@ fn the_pareto_document_names_every_entry_the_shipped_point_and_the_open_items() 
     for needle in ["bench queue", "#332", "decode time", "Tier 0 is modelled", "pvec-e344-sweep"] {
         assert!(d.contains(needle), "the document says: {needle}");
     }
+}
+
+#[test]
+fn the_document_does_not_claim_the_codec_order_held_and_counts_the_zstd_swaps() {
+    let d = doc();
+    assert!(!d.contains("ordering of the codecs did not change"), "the codec order did move");
+    assert!(d.contains("360 of 1,152"), "the zstd 3 and zstd 9 swaps are counted");
 }
