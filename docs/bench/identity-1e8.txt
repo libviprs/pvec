@@ -1,0 +1,2 @@
+mode=spill shape=streaming entities=100000000 identity=first id_map_bytes=3000000040 budget_mib=256 peak_before_finish_kib=203008 peak_kib=324044 artifact_bytes=355103776 sha256=d227191c1cd03a45a27b18b25553fbc4adb2c108740b060ca07d32ee86b2e5f1 push_s=637.5 finish_s=1157.6
+mode=spill shape=streaming entities=100000000 identity=second id_map_bytes=3000000040 budget_mib=256 peak_before_finish_kib=217460 peak_kib=324272 artifact_bytes=517474112 sha256=e1e4c441675a630f6046a9491343e8e8f6300377f8b6730501c7cd6aec0f3def push_s=459.7 finish_s=988.5

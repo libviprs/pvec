@@ -104,7 +104,7 @@ The facade writer calls are behind `unstable-stream`: `PvecWriter::identity(sche
 
 ## 7. What is left
 
-The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case, the fuzz runs and the timed cost rows (issues 405 and 406), and the 1e8 write on MERCURY (issue 404).
+The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case, the fuzz runs and the timed cost rows (issues 405 and 406). The 1e8 write on MERCURY is done (issue 404, section 13).
 
 ## 8. Kinds 15 and 16, the lookup
 
@@ -179,3 +179,14 @@ The cost rows of section 9 are counts. The timed rows come from two examples of 
 `writer_memory <memory|spill> <plain|indexed|streaming> <entities> [budget MiB] [root] [identity=off|first|second]` is the writer measurement of issue 235 with a last argument for identity. `off` is what it always was. `first` gives every entity a key (its index as 8 big-endian bytes) and writes the first revision of a lineage, and `second` writes a revision made from it with a twentieth of the keys dropped, a twentieth of the curves edited and a twentieth of new keys added, so the join, the allocation and the retirement all run. Both write `identity-<entities>-<revision>.pvec` and `.map` into the spill root, and `second` reads the first's header, digest and map from there as a stream, running `first` in a process of its own when they are missing, so the peak it prints belongs to the second revision. The line gains `identity` and `id_map_bytes`.
 
 `identity_read <artifact.pvec>` opens an artifact over positioned reads of its file, builds the identity table, resolves the id of the middle entity and prints `identity_table_s`, `resolve_ns`, `resolution` and the peak resident set before and after.
+
+## 13. The write at 10^8 entities
+
+Measured on MERCURY (linux-aarch64, Apple M1 host, Colima, `pvec-rust:1.99.1`) at main e34bc88, job `pvec-e38-1e8-identity`, one bench queue turn for the second revision. The command is `writer_memory spill streaming 100000000 256 <scratch> identity=first` and then `identity=second`, so `second` joins its keys with the map the first wrote (3,000,000,040 bytes, 30 bytes an entity). The raw lines are in `docs/bench/identity-1e8.txt`.
+
+| revision | peak resident set | artifact | id map | push | finish |
+|---|---|---|---|---|---|
+| first | 324,044 KiB (316.4 MiB) | 355,103,776 bytes | 3,000,000,040 bytes | 637.5 s | 1157.6 s |
+| second (the timed turn) | 324,272 KiB (316.7 MiB) | 517,474,112 bytes | 3,000,000,040 bytes | 459.7 s | 988.5 s |
+
+The peak is the spill budget (256 MiB) plus the writer's flat cost, the same shape as the 10^8 writer without identity (338,588 KiB, `measured.csv`). It does not move between the first and the second revision, so the join, the allocation and the retirement hold nothing that grows with the entity count. The second revision ran while one other container was on the host (a build, not a measurement), so read the seconds as an upper bound; the peak does not depend on it. The spill store reached about 34 GB while the first revision was written, which is why the job needs a scratch volume of about 45 GB.
