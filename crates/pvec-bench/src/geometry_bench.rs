@@ -11,6 +11,11 @@ pub const OFFSET_MAX_COST: f64 = 1.2;
 /// Failure if `tessellate` allocates more than this many times per curve.
 pub const MAX_ALLOCS_PER_TESSELLATION: f64 = 1.0;
 
+/// The conic and spline kinds whose owned-curve construction cost the walk gate reads.
+pub const BUILD_KINDS: [&str; 7] = ["circle", "ellipse", "trimmed", "bezier", "bspline3", "bspline7", "nurbs"];
+/// The walk is built only if construction is at least this share of construction plus tessellation.
+pub const WALK_MIN_SHARE: f64 = 0.15;
+
 /// What a threshold came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
