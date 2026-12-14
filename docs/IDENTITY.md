@@ -104,7 +104,7 @@ The facade writer calls are behind `unstable-stream`: `PvecWriter::identity(sche
 
 ## 7. What is left
 
-The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case, the fuzz runs and the timed cost rows (issues 405 and 406). The 1e8 write on MERCURY is done (issue 404, section 13).
+The container half, the spilled carry (section 11), the embedded map (section 10) and `pvec identity rebuild` are done. What remains of libviprs/pvec#347 is the conformance case and the fuzz runs (issue 405). The timed cost rows (issue 406, section 14) and the 1e8 write on MERCURY (issue 404, section 13) are done.
 
 ## 8. Kinds 15 and 16, the lookup
 
@@ -190,3 +190,29 @@ Measured on MERCURY (linux-aarch64, Apple M1 host, Colima, `pvec-rust:1.99.1`) a
 | second (the timed turn) | 324,272 KiB (316.7 MiB) | 517,474,112 bytes | 3,000,000,040 bytes | 459.7 s | 988.5 s |
 
 The peak is the spill budget (256 MiB) plus the writer's flat cost, the same shape as the 10^8 writer without identity (338,588 KiB, `measured.csv`). It does not move between the first and the second revision, so the join, the allocation and the retirement hold nothing that grows with the entity count. The second revision ran while one other container was on the host (a build, not a measurement), so read the seconds as an upper bound; the peak does not depend on it. The spill store reached about 34 GB while the first revision was written, which is why the job needs a scratch volume of about 45 GB.
+
+## 14. The timed cost rows
+
+Both drivers of section 12 ran on MERCURY (linux-aarch64, Apple M1 host, `pvec-rust:1.99.1`) at main e34bc88, one bench queue turn each (jobs `pvec-e38-writer-rss` and `pvec-e38-reader-table`). The raw lines are in `docs/bench/identity-timings.txt`.
+
+Writer, `writer_memory spill streaming N 64`, peak resident set in KiB and seconds to finish:
+
+| entities | identity | peak | finish | id map bytes | artifact bytes |
+|---|---|---|---|---|---|
+| 1,000,000 | off | 83,016 | 5.1 | 0 | 3,057,936 |
+| 1,000,000 | first | 83,124 | 7.1 | 30,000,040 | 3,058,152 |
+| 1,000,000 | second | 83,244 | 8.5 | 30,000,040 | 4,598,848 |
+| 4,000,000 | off | 83,260 | 23.4 | 0 | 12,451,200 |
+| 4,000,000 | first | 83,132 | 24.1 | 120,000,040 | 12,451,416 |
+| 4,000,000 | second | 83,264 | 22.2 | 120,000,040 | 18,637,232 |
+
+The peak does not move with identity or with the entity count (83 MiB at both sizes, inside 0.3 percent of the run with identity off), which is what the spilled carry is for. The seconds are one run each on a shared host, so I read them only as the same order: the second revision at 4,000,000 finishing faster than the run with identity off is noise, not a saving.
+
+Reader, `identity_read` on the second revision, over positioned reads of the file:
+
+| entities | identity_table_s | resolve_ns (middle entity) | peak before the table | peak after |
+|---|---|---|---|---|
+| 1,000,000 | 0.030 | 1,083 | 1,976 KiB | 29,952 KiB |
+| 4,000,000 | 0.114 | 8,167 | 2,020 KiB | 112,200 KiB |
+
+The table costs about 27.5 bytes an entity resident and builds in about 30 ns an entity, so it grows with the count and is paid once per open. One resolve is a lookup on the built table and one run of the call, so the nanosecond figure is a single sample and not a median.
