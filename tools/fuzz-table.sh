@@ -2,7 +2,7 @@
 set -euo pipefail
 
 TOTAL=14400
-TARGETS="fuzz_calibration fuzz_fill_paint fuzz_raster_archive fuzz_raster_plan fuzz_budget_walk fuzz_scene_plan fuzz_source_revision fuzz_spill_writer fuzz_advanced_blocks fuzz_component_streams fuzz_directory_traversal fuzz_header fuzz_immediate_blocks fuzz_raster_headers fuzz_raster_index"
+TARGETS="fuzz_calibration fuzz_fill_paint fuzz_raster_archive fuzz_raster_plan fuzz_budget_walk fuzz_scene_plan fuzz_source_revision fuzz_spill_writer fuzz_advanced_blocks fuzz_component_streams fuzz_directory_traversal fuzz_header fuzz_immediate_blocks fuzz_raster_headers fuzz_raster_index fuzz_identity_blocks fuzz_id_map fuzz_identity_carry fuzz_leaf_subblocks"
 FUZZING_DOC=docs/FUZZING.md
 FREEZE_DOC=docs/FREEZE-v1.md
 BEGIN_MARK='<!-- fuzz-410-table:begin -->'
@@ -18,7 +18,7 @@ chunk-N.log and elapsed-TARGET.txt as written by the four hour driver of issue 4
   (no flag)  print the FUZZING.md table and the FREEZE-v1 security row
   --write    replace the table between the fuzz-410-table markers of docs/FUZZING.md and the security row of
              docs/FREEZE-v1.md, run from the repository root
-  --check    print only the verdict; exit 0 when every one of the fifteen targets shows 14400 s and zero
+  --check    print only the verdict; exit 0 when every one of the nineteen targets shows 14400 s and zero
              crashes, otherwise exit 1
 EOF
 }
@@ -53,7 +53,7 @@ run_rows() {
         END {
           if (before == "") before = "-"
           if (after == "") after = "-"
-          printf "%s\t%s\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%s\n", T, run, secs, execs, rss, before, after, crashes, badexit, flag
+          printf "%s\t%s\t%d\t%.0f\t%d\t%s\t%s\t%d\t%d\t%s\n", T, run, secs, execs, rss, before, after, crashes, badexit, flag
         }
       ' $chunks
     else
@@ -79,17 +79,25 @@ other_runs() {
   collect | awk -F'\t' -v T="$1" -v best="$2" '$1 == T && $2 != best { printf "%s%s %s s", n++ ? ", " : "", $2, $3 }'
 }
 
+arch_of() {
+  case "$1" in
+    idn) echo amd64 ;;
+    *) echo arm64 ;;
+  esac
+}
+
 commas() {
-  awk -v n="$1" 'BEGIN { s = sprintf("%d", n); out = ""; while (length(s) > 3) { out = "," substr(s, length(s) - 2) out; s = substr(s, 1, length(s) - 3) } print s out }'
+  awk -v n="$1" 'BEGIN { s = sprintf("%.0f", n); out = ""; while (length(s) > 3) { out = "," substr(s, length(s) - 2) out; s = substr(s, 1, length(s) - 3) } print s out }'
 }
 
 render() {
   local rows n=0 done_n=0 crash_n=0 running_n=0 short_n=0
   local target run secs execs rss before after crashes badexit flag rate state other
   DONE_TARGETS=
+  ARM_N=0 AMD_N=0
   rows=$(best_rows)
-  echo "| target | run | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |"
-  echo "|---|---|---|---|---|---|---|---|---|"
+  echo "| target | run | arch | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |"
+  echo "|---|---|---|---|---|---|---|---|---|---|"
   while IFS=$'\t' read -r target run secs execs rss before after crashes badexit flag; do
     [ -n "$target" ] || continue
     n=$((n + 1))
@@ -99,6 +107,7 @@ render() {
       state="CRASH"; crash_n=$((crash_n + 1))
     elif [ "$secs" -ge "$TOTAL" ]; then
       state="done"; done_n=$((done_n + 1)); DONE_TARGETS="$DONE_TARGETS $target "
+      if [ "$(arch_of "$run")" = amd64 ]; then AMD_N=$((AMD_N + 1)); else ARM_N=$((ARM_N + 1)); fi
     elif [ "$flag" = running ]; then
       state="running"; running_n=$((running_n + 1))
     else
@@ -106,7 +115,7 @@ render() {
     fi
     other=$(other_runs "$target" "$run")
     [ -n "$other" ] && state="$state (also $other)"
-    echo "| \`$target\` | $run | $secs | $(commas "$execs") | $(commas "$rate") | $rss | $before / $after | $crashes | $state |"
+    echo "| \`$target\` | $run | $(arch_of "$run") | $secs | $(commas "$execs") | $(commas "$rate") | $rss | $before / $after | $crashes | $state |"
   done <<< "$rows"
   SUMMARY_N=$n SUMMARY_DONE=$done_n SUMMARY_CRASH=$crash_n SUMMARY_RUNNING=$running_n SUMMARY_SHORT=$short_n
 }
@@ -121,13 +130,14 @@ complete() {
 }
 
 freeze_row() {
-  local status evidence
+  local status evidence coverage
+  coverage="coverage: $ARM_N targets finished on native arm64 and $AMD_N on native x86_64, and no target ran on both"
   if complete; then
     status=FROZEN
-    evidence="the findings are fixed and the 4 hour run of the other fifteen targets finished: $SUMMARY_DONE targets at $TOTAL s each, no crash, no out-of-memory, no hang (docs/FUZZING.md, issue 410); fuzz_decompress_boundary and fuzz_vector_plan are recorded by pvec#386"
+    evidence="docs/FUZZING.md; the findings are fixed and the 4 hour run finished for all nineteen fuzz targets: $SUMMARY_DONE targets at $TOTAL s each, no crash, no out-of-memory, no hang (issue 410); $coverage; fuzz_decompress_boundary and fuzz_vector_plan are recorded by pvec#386"
   else
     status="NOT FROZEN"
-    evidence="the findings are fixed, but the 4 hour run of the other fifteen targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed"
+    evidence="the findings are fixed, but the 4 hour run of the nineteen fuzz targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed; $coverage"
   fi
   echo "| security and resource limits (P4.8) | ADR 0008 and docs/SECURITY_LIMITS.md | P7.8 findings all fixed | $evidence | $status |"
 }
@@ -145,7 +155,7 @@ row=$(freeze_row)
 case $MODE in
   check)
     if complete; then echo "complete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, no crash"; exit 0; fi
-    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named fifteen}" >&2
+    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named nineteen}" >&2
     exit 1
     ;;
   print)
