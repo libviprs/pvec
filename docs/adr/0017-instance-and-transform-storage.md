@@ -99,6 +99,31 @@ Decision: the Decision section stands. PVec stays curve-only and I am not reopen
 
 #415 stays open with a design note, because the line is crossed on one input and the time column is still missing. What would reopen this ADR: a measured real drawing over 3x under the nested-stored-once pricing with the size mattering to a budget, or a time column from #334 that shows the instanced form winning a window. If that happens, the stream starts from these rules and nothing else: it keeps the identity keys of #347, the 48 bytes gets replaced by the size of a prototype writer's actual placements (a compressed matrix would be smaller), and the depth limit and the cycle rule are written first, as the threshold already says.
 
+## Amendment 2026-12-14: the time column, priced
+
+The 2026-12-13 amendment left one column open, time, until the per-transform cost of #334 landed. It has landed (`docs/bench/geometry.csv`, linux-aarch64, MERCURY, one A/A pair behind it), so I am pricing it here. There is still no instanced writer or reader, so this is a model built from rows that were measured, not a measured instanced read.
+
+What a transform costs per curve, in ns, identity against `rotation-scale` (the dearest of the five transforms; the other three stay at the identity figures), with the cost of tessellating the same curve at 0.5 px:
+
+| curve | point_at, identity / rotation-scale | bounds, identity / rotation-scale | tessellate, 0.5 px |
+|---|---|---|---|
+| line | 5.6 / 5.6 | 15.5 / 15.3 | 137 |
+| polyline | 3.6 / 3.6 | 18.1 / 18.2 | 59 |
+| circle | 20.9 / 20.7 | 76.3 / 112.2 | 17,094 |
+| ellipse | 21.1 / 20.9 | 76.8 / 112.3 | 18,592 |
+| trimmed | 19.7 / 19.7 | 58.7 / 94.2 | 12,230 |
+| composite | 29.0 / 28.9 | 190.7 / 244.4 | 24,391 |
+| bezier | 23.0 / 22.9 | 103.3 / 130.2 | 19,157 |
+| bspline3 | 26.2 / 26.1 | 14.8 / 14.9 | 41,058 |
+| bspline7 | 122.6 / 122.4 | 18.7 / 18.8 | 114,902 |
+| nurbs | 46.9 / 47.0 | 13.2 / 13.2 | 49,457 |
+
+No transform moves `point_at` or `derivative`. Only bounds move, and only for circle, ellipse and trimmed (+36 ns), bezier (+27 ns) and composite (+54 ns). Against the 12,000 to 24,000 ns that tessellating those same curves costs, the transform is 0.3 percent of the work or less.
+
+That is the wrong place to look for a win, though, because the transform is not what separates the two forms. A window draws the same leaves either way, so tessellation and evaluation cost the same. What differs is what the reader has to decode and resolve first. Per flattened leaf drawn, the flattened form decodes 1.7 bytes. The instanced form decodes about half a placement of 48 bytes (the ratio of the viewport model of the last amendment), 24 bytes, and then applies one transform per leaf. At the decode speeds of `docs/bench/PROFILES.md` (2,246 MB/s for lz4 and 409 MB/s for deflate on the same host) that is 0.8 ns against 10.7 ns for lz4 and 4.2 ns against 59 ns for deflate, plus up to 54 ns of bounds work for the transform, plus the 16 prototype leaves that every window of `block_heavy` reads on top. The instanced form is slower on every window by at least that margin, and the saving it is meant to buy (bytes) does not exist per window either, as the byte column said.
+
+So the time column does not show the instanced form winning any window, and the line that would reopen this ADR is not crossed: no measured real drawing over 3x, no window won on bytes, none on time. The Decision stands, PVec stays curve-only, and E-D11 (#415) closes with this note. If a prototype writer ever stores placements well under 48 bytes, or a real drawing with deep reuse is measured over 3x, the rules of the last amendment still say how to start.
+
 ## Reversal threshold
 
 Reopen this if a measured drawing is much larger flattened than as blocks (say more than 3x on the same
