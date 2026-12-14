@@ -9,17 +9,6 @@ use std::path::PathBuf;
 
 const PLATFORM: &str = "linux-aarch64";
 const GATES: [&str; 2] = ["index-vs-best-alternative", "block-size-within-10pct"];
-const ENTRIES: [&str; 8] = [
-    "architectural-1e3",
-    "architectural-1e5",
-    "mep-1e5",
-    "industrial-1e5",
-    "huge-coordinate-1e5",
-    "spline-heavy-1e5",
-    "architectural-1e6",
-    "spline-heavy-1e6",
-];
-
 fn repo_file(path: &str) -> String {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
     fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
@@ -45,6 +34,13 @@ fn the_driver_writes_the_option_files_and_takes_its_turn_through_the_queue() {
 }
 
 #[test]
+fn the_document_runs_the_driver_bare_because_the_driver_queues_itself() {
+    let doc = repo_file("docs/bench/LEAF-REJUDGE.md");
+    assert!(!doc.contains("bench-queue.sh run"), "the driver queues in bench-host.sh, wrapping it deadlocks");
+    assert!(doc.contains("\ntools/leaf-subblock-rejudge.sh pvec-e344-rejudge docs/bench/out-rejudge\n"));
+}
+
+#[test]
 fn the_csv_has_the_pins_and_every_entry_read_from_a_file_with_sub_blocks() {
     let text = repo_file("docs/bench/leaf-rejudge.csv");
     let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
@@ -56,7 +52,17 @@ fn the_csv_has_the_pins_and_every_entry_read_from_a_file_with_sub_blocks() {
         assert!(line.split(',').rev().take(PIN_COLUMNS.len()).all(|f| !f.is_empty()), "{line}");
     }
     let rows = committed();
-    for e in ENTRIES {
+    let entries = [
+        "architectural-1e3",
+        "architectural-1e5",
+        "mep-1e5",
+        "industrial-1e5",
+        "huge-coordinate-1e5",
+        "spline-heavy-1e5",
+        "architectural-1e6",
+        "spline-heavy-1e6",
+    ];
+    for e in entries {
         let of = |table: &str, param: &str, metric: &str| {
             rows.iter()
                 .find(|r| {

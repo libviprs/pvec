@@ -19,10 +19,12 @@ swept block arms are the rows of `spikes/spatial-index corpus-index` on the same
 
 The entries are the eight of the layout benchmark that have no straddler lists. `pathological-1e3` is left out: its long entities keep their payload as (block, slot) references into hot blocks, and a file written with the option has none, so the writer stops at the second pass (`scan_payloads` finds no slot). Neither gate judges that entry (the index gate judges the seven 10^5 and 10^6 entries, the block gate the two architectural scales). The reader plan (`ViewportQuery::plan`) does not know kind 18 yet, so the driver plans on the same file written without the option, maps each hot block to the leaf's kind 18 block of the same cell, and reads only the sub-blocks whose bounds touch the viewport.
 
-## How the turn is run (the marshal, through the queue)
+## How the turn is run (the marshal, bare)
+
+The driver takes its own turn in the bench queue (the `bench` step of `tools/bench-host.sh`). Wrapping it in a queue run of its own holds a turn and then waits for a second one behind itself, which never comes, so it is run bare:
 
 ```
-/Users/rom/workspace/bench-queue.sh run pvec-e344-rejudge -- tools/leaf-subblock-rejudge.sh pvec-e344-rejudge docs/bench/out-rejudge
+tools/leaf-subblock-rejudge.sh pvec-e344-rejudge docs/bench/out-rejudge
 BH_SMOKE=1 tools/leaf-subblock-rejudge.sh pvec-e344-rejudge-smoke /tmp/rejudge-smoke architectural-1e3
 ```
 
