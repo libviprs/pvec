@@ -47,17 +47,19 @@ run_rows() {
         /^==== / { inside = ($2 == T); next }
         inside && /^stat::number_of_executed_units:/ { execs += $2 }
         inside && /^stat::peak_rss_mb:/ { if ($2 + 0 > rss + 0) rss = $2 }
+        inside && /no bin target named/ { nobin++ }
         inside && $1 == "exit-" T && $2 != 0 { badexit++ }
         $1 == "corpus-after" && $2 == T { after = $3 }
         $1 == "artifacts" && $2 == T { if ($3 + 0 > crashes + 0) crashes = $3 }
         END {
           if (before == "") before = "-"
           if (after == "") after = "-"
-          printf "%s\t%s\t%d\t%.0f\t%d\t%s\t%s\t%d\t%d\t%s\n", T, run, secs, execs, rss, before, after, crashes, badexit, flag
+          if (execs == 0 && badexit > 0 && crashes == 0 && nobin > 0) secs = 0
+          printf "%s\t%s\t%d\t%.0f\t%d\t%s\t%s\t%d\t%d\t%s\t%d\n", T, run, secs, execs, rss, before, after, crashes, badexit, flag, nobin
         }
       ' $chunks
     else
-      printf '%s\t%s\t%d\t0\t0\t-\t-\t0\t0\t%s\n' "$target" "$run" "$secs" "$flag"
+      printf '%s\t%s\t%d\t0\t0\t-\t-\t0\t0\t%s\t0\n' "$target" "$run" "$secs" "$flag"
     fi
   done
 }
@@ -81,7 +83,7 @@ other_runs() {
 
 arch_of() {
   case "$1" in
-    idn) echo amd64 ;;
+    idn|leaf) echo amd64 ;;
     *) echo arm64 ;;
   esac
 }
@@ -91,20 +93,20 @@ commas() {
 }
 
 render() {
-  local rows n=0 done_n=0 crash_n=0 running_n=0 short_n=0
-  local target run secs execs rss before after crashes badexit flag rate state other
+  local rows n=0 done_n=0 crash_n=0 running_n=0 short_n=0 notrun_n=0
+  local target run secs execs rss before after crashes badexit flag nobin rate state other
   DONE_TARGETS=
   ARM_N=0 AMD_N=0
   rows=$(best_rows)
   echo "| target | run | arch | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |"
   echo "|---|---|---|---|---|---|---|---|---|---|"
-  while IFS=$'\t' read -r target run secs execs rss before after crashes badexit flag; do
+  while IFS=$'\t' read -r target run secs execs rss before after crashes badexit flag nobin; do
     [ -n "$target" ] || continue
     n=$((n + 1))
     rate=0
     [ "$secs" -gt 0 ] && rate=$((execs / secs))
-    if [ "$execs" -eq 0 ] && [ "$badexit" -gt 0 ] && [ "$crashes" -eq 0 ]; then
-      state="did not run"; secs=0; short_n=$((short_n + 1))
+    if [ "$execs" -eq 0 ] && [ "$badexit" -gt 0 ] && [ "$crashes" -eq 0 ] && [ "$nobin" -gt 0 ]; then
+      state="did not run"; secs=0; notrun_n=$((notrun_n + 1))
     elif [ "$crashes" -gt 0 ] || [ "$badexit" -gt 0 ]; then
       state="CRASH"; crash_n=$((crash_n + 1))
     elif [ "$secs" -ge "$TOTAL" ]; then
@@ -119,7 +121,7 @@ render() {
     [ -n "$other" ] && state="$state (also $other)"
     echo "| \`$target\` | $run | $(arch_of "$run") | $secs | $(commas "$execs") | $(commas "$rate") | $rss | $before / $after | $crashes | $state |"
   done <<< "$rows"
-  SUMMARY_N=$n SUMMARY_DONE=$done_n SUMMARY_CRASH=$crash_n SUMMARY_RUNNING=$running_n SUMMARY_SHORT=$short_n
+  SUMMARY_N=$n SUMMARY_DONE=$done_n SUMMARY_CRASH=$crash_n SUMMARY_RUNNING=$running_n SUMMARY_SHORT=$short_n SUMMARY_NOTRUN=$notrun_n
 }
 
 complete() {
@@ -139,7 +141,7 @@ freeze_row() {
     evidence="docs/FUZZING.md; the findings are fixed and the 4 hour run finished for all nineteen fuzz targets: $SUMMARY_DONE targets at $TOTAL s each, no crash, no out-of-memory, no hang (issue 410); $coverage; fuzz_decompress_boundary and fuzz_vector_plan are recorded by pvec#386"
   else
     status="NOT FROZEN"
-    evidence="the findings are fixed, but the 4 hour run of the nineteen fuzz targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed; $coverage"
+    evidence="the findings are fixed, but the 4 hour run of the nineteen fuzz targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed; $coverage"
   fi
   echo "| security and resource limits (P4.8) | ADR 0008 and docs/SECURITY_LIMITS.md | P7.8 findings all fixed | $evidence | $status |"
 }
@@ -150,14 +152,14 @@ trap 'rm -f "$tablefile" "$tmpfile"' EXIT
 render > "$tablefile"
 {
   echo
-  echo "$SUMMARY_DONE of $SUMMARY_N targets show $TOTAL s with no crash, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash or a bad exit."
+  echo "$SUMMARY_DONE of $SUMMARY_N targets show $TOTAL s with no crash, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash or a bad exit after running."
 } >> "$tablefile"
 row=$(freeze_row)
 
 case $MODE in
   check)
     if complete; then echo "complete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, no crash"; exit 0; fi
-    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named nineteen}" >&2
+    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named nineteen}" >&2
     exit 1
     ;;
   print)
