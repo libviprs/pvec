@@ -81,3 +81,12 @@ fn the_report_names_the_pin_the_open_rows_and_the_disturbance() {
         assert!(t.contains(want), "BASELINE.md does not mention {want}");
     }
 }
+
+#[test]
+fn the_report_no_longer_says_the_progressive_baseline_was_not_run_or_that_the_wasm_size_is_zero() {
+    let t = text(&e14().join("../BASELINE.md"));
+    assert!(!t.contains("Baseline progressive was not run"), "the progressive baseline was run");
+    assert!(!t.contains("| not run |"), "the baseline progressive cell names its file");
+    assert!(!t.contains("is 0 in every step row"), "the wasm size is measured in the fixed step rows");
+    assert!(t.contains("baseline/linux-aarch64/progressive.rows.csv"), "the baseline progressive file is named");
+}
