@@ -77,3 +77,50 @@ The relative difference |a - b| / mean of the two runs per case: `point_at_ns` m
 ### #398, the walk gate
 
 `curve_build_ns` on the owned curve: circle 54.0, ellipse 54.5, trimmed 97.4, bezier 124.8, bspline3 396.1, bspline7 542.7, nurbs 362.9 ns, with 0, 0, 1, 3, 7, 7 and 8 allocations. Against the tessellation of the same curve at 0.1, 0.25, 0.5 and 1 px, the share of build over build plus tessellation has a conic median of 0.2 percent (range 0.07 to 1.0) and a spline median of 0.4 percent (range 0.09 to 1.3). The walk needs 15 percent on both, so `walk-build-share-15pct` is FAIL by a factor of 75 on conics and 36 on splines, and no A/A margin changes that. The walk is not built.
+
+## Step turns of 2026-12-14 (issue 492)
+
+Part of #492. Two MERCURY jobs at main 8a4afbf91cf631663d24d9f56734ee093314f0d9, clean tree, through the bench queue: `pvec-e14b-aa-step` (two runs) and `pvec-e14b-baseline-step`, with an in-container load of 1.00 read once after each pass. That one reading cannot rule out a disturbance in the middle of a pass, and the rows show one (see the A/A spread below), so I do not call the pair quiet. Rows: `docs/bench/e14b/aa/step/linux-aarch64/` (`run2/` is the second run) and `docs/bench/e14b/baseline/step/linux-aarch64/`. Each run has 90 rows: 29 entries with at most 1e5 entities, three arms each, plus the three artefact rows. architectural-1e6, architectural-1e7 and spline-heavy-1e6 were not taken.
+
+### A/A spread, step arms
+
+Relative difference |a - b| / mean of the two runs over the 29 entries, viewport p95: pvec median 2.2 percent, p90 41 and widest 87; step-hdf median 1.6, p90 41 and widest 64. Cold open: pvec median 3.0, p90 47, widest 86. The spread follows run order, not entry size. The CSV order is the run order (tools/step-compare.sh runs the entries in that order). In it, entries 0 to 19 (arc-seam-001 to mep-1e5) agree within 4.5 percent between the two runs, sub-millisecond ones included, with two exceptions: huge-coordinate-1e5 pvec, where run 1 is the slow one at 31.80 ms against 22.07, and bezier-d3-001 on step-hdf (0.3226, 0.2929 and 0.3041 ms in run 1, run 2 and the baseline), which differs 9.7 percent between the two runs and 5.9 against the baseline. On step-hdf, entries 0 to 19 agree within 3.80 percent (bspline-d3-001) apart from bezier-d3-001. Entries 20 to 28 (nonunit-weight-001 to tiny-radius-001) are all 1.18 to 2.55 times slower in run 2 on pvec, step-hdf included (1.21 to 1.94). That tail holds spline-heavy-1e5 at 16.31 against 22.37 ms and pathological-1e3 at 1.19 against 3.02 ms (87 percent, the widest), and on step-hdf spline-heavy-1e5 at 95.6 against 138.4 ms. Two of the five 1e5 entries are wide and the widest entry is not sub-millisecond, so this reads as a disturbance late in run 2 (and one in run 1), not as noise in small entries. Entries 0 to 19 are not usable alone on either arm (huge-coordinate-1e5 on pvec, 36.1 percent, 31.80 against 22.07 ms; bezier-d3-001 on step-hdf, 9.7 percent); the tail is not usable on either arm.
+
+The baseline run against A/A run 1 on pvec viewport p95: median 3.7 percent, widest 37 over the same 29 entries. That median hides a drift: from entry 16 (layer-state-001) on the baseline sits 8 to 34 percent above run 1 on pvec, for example mep-1e5 at 16.04 against 19.20 ms, and on step-hdf (where the drift starts at entry 15, 12 to 41 percent) mep-1e5 reads 42.7 against 51.0 ms. The baseline is therefore not clean from entry 16 on either.
+
+| Entry, arm | viewport p95, A/A run 1 | run 2 | baseline (ms) |
+|---|---|---|---|
+| arc-seam-001 pvec | 0.007 | 0.007 | 0.007 |
+| arc-seam-001 step-hdf | 0.210 | 0.209 | 0.214 |
+| bezier-d3-001 pvec | 0.008 | 0.008 | 0.008 |
+| bezier-d3-001 step-hdf | 0.323 | 0.293 | 0.304 |
+| architectural-1e3 pvec | 0.137 | 0.134 | 0.132 |
+| architectural-1e3 step-hdf | 1.767 | 1.739 | 1.736 |
+| architectural-1e5 pvec | 13.208 | 13.243 | 13.172 |
+| architectural-1e5 step-hdf | 28.985 | 28.756 | 28.537 |
+
+The disturbed step baseline of 2026-12-13 (architectural-1e3 pvec 0.66 ms, architectural-1e5 43.3 ms) was load, as that note said: at load 1.0 they read 0.132 and 13.17 ms.
+
+### Wasm size, same pin
+
+`wasm_gz_bytes`: pvec stand-in 92,894 bytes, step-hdf 152,677 bytes, from the same commit as the timings (the stand-in compiles since #433).
+
+### Tail retake of 2026-12-14 (entries 16 to 28)
+
+Four more MERCURY passes, a clean tree at 6b9dbc9, entries 16 to 28 only (layer-state-001 to tiny-radius-001, 13 entries): `pvec-e14b-aa-step-tail` (two runs, rows in `docs/bench/e14b/aa-tail/linux-aarch64/` and `run2/`), `pvec-e14b-baseline-step-tail` (`baseline-tail/`) and `pvec-e14b-rev-step-tail` (`rev-tail/`, one run with the 13 entries in reverse order). The host load read 1.51, 1.95 and 1.37 before the three jobs (the gate was under 2.0), and 1.00, 0.97 and 0.99 inside the container at the end of each pass.
+
+The tail rows (aa-tail, aa-tail/run2, baseline-tail and rev-tail) record commit 6b9dbc9, not 8a4afbf, so they are not at the same pin as the first pair. Between 8a4afbf and 6b9dbc9 the code changes are crates/pvec-bench/benches/geometry.rs and three test files (issue_336_tuning_rows.rs, issue_398_walk_gate.rs, issue_e14_baseline_rows.rs). Nothing that tools/step-compare.sh times changes, and the lock hash is the same (03ab2464c605959b) in every row.
+
+- Baseline against A/A run 1: tight. pvec viewport p95 median 1.1 percent and widest 4.7, step-hdf median 0.7 and widest 2.8. mep-1e5 reads 15.97 ms in both, where the first baseline read 19.20. So the drift of the first baseline was a disturbance, and a quiet baseline sits within 5 percent of run 1 on the tail.
+- A/A run 2 is slower again on a quiet host. pvec viewport p95 run 1 against run 2: median 7.0 percent, p90 11.8, widest 15.7; step-hdf median 10.9, p90 12.7, widest 19.5. spline-heavy-1e5 reads 16.75 against 19.61 ms (step-hdf 95.2 against 115.8), pathological-1e3 1.220 against 1.374 (step-hdf 3.38 against 3.84), mep-1e5 15.97 against 16.18. It is smaller than the first pair showed (22.37 and 3.02 ms), but it did not go away.
+- The reversed run reads like run 1, not like run 2. pvec viewport p95: median 1.10 percent and widest 3.82 against run 1, median 7.46 and widest 16.64 against run 2. step-hdf: 1.16 and 3.08 against run 1, 9.61 and 19.74 against run 2 (spline-heavy-1e5 16.60 ms, pathological-1e3 1.208, mep-1e5 15.92 on pvec). So the slow reading does not seem to belong to particular entries or to their position in the list.
+
+What that says about run order: in both two-run jobs run 2 was the slow one on the tail, and no first run in the retake was (the baseline and the reversed job were first runs and read like run 1). That points at being the second run of a job, but it rests on two two-run jobs, the first baseline was a single run that drifted on the same tail too, and the reversed job was a first run. I also did not keep the job start times in the repo, so I make no claim about time of day. It could fit a state left by run 1 (page cache or volume, thermal) and I did not test it. My reversed job is a first run, so it cannot show that a reversed pair would be clean. Only a reversed two-run job would, and I did not take one.
+
+So I do not call the A/A pair clean. The pair must not feed `tools/aa-rules.sh` margins: the run 2 shift is systematic and would set the margins from the second-run effect, not from run-to-run noise. The baseline and the reversed run are each within 5 percent of run 1 on both arms (baseline against run 1: pvec widest 4.72, step-hdf 2.81; reversed against run 1: 3.82 and 3.08). They do not all agree within 5 percent with each other: baseline against reversed on pvec has a widest of 7.46 percent (polyline2d-001, 0.0081 against 0.0075 ms), and on step-hdf 3.79. A 5 percent floor against run 1 is what I would trust on entries 16 to 28. Entries 0 to 15 were not retaken.
+
+### What is not done
+
+`rules.toml` is not rewritten and STEP_COMPARISON.md is not regenerated: `tools/aa-rules.sh` wants a quiet A/A pair for layout and progressive as well, and I took a layout baseline (one run) and no progressive turn. Those turns, and the report regeneration, stay open in #492.
+
+The tail retake is done: the drifting baseline was a disturbance and went away, but run 2 is still shifted. No part of this step pair feeds `tools/aa-rules.sh` margins until a pair, or a reversed two-run job, shows the second-run shift gone. Entries 0 to 19 cannot be used on their own on either arm: huge-coordinate-1e5 differs 36.1 percent on pvec (31.80 against 22.07 ms) and bezier-d3-001 differs 9.7 percent between the two runs on step-hdf. Whether and when to take another pair is decided in #492.
