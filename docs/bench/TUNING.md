@@ -95,6 +95,53 @@ Notes on the rows, and the sweeps behind them (numbers x64 unless a platform is 
 * The golden digests of the writer, the generated artifacts and `corpus.post159.lock.json` were blessed for rows 5 to 8 (the bytes of the file changed
   on purpose); `corpus.lock.json`, which the reports cite, is not rewritten.
 
+## E2.1 decode into aligned storage (pvec#336)
+
+This is the before and after of #368, the variant that decodes into a scratch and aligned storage with recycling (Option B of the issue, no new `unsafe`). It is a win on one entry and nothing on the others, and I am writing it down either way. The A/B and the call are in `E21-DECODE.md`, the rows are the ones already committed, nothing here was measured again.
+
+Before (A) is the baseline layout rerun at the pin `c7650a9`, job `pvec-e14-baseline-layout`, 09:07Z to 09:15Z on 2026-12-13, rows in `e14/baseline-rerun/linux-aarch64/layout.rows.csv`. After (B) is job `pvec-e21-decode-rows` on main `89b94b3`, which includes #368, 09:15Z to 09:21Z, rows in `e21/linux-aarch64/layout.rows.csv`. Both ran on MERCURY (linux-aarch64, Apple M1, rustc 1.99.1) with nothing else on the host, one run per side. There is no x64 pair: the issue's rows were taken on arm64 only, and I do not read across platforms. The first A side of that day was disturbed by other containers and showed 1.7 to 2.8 times on arms #368 does not touch, so it is not used.
+
+The columns are decode `entities_per_s` in millions (A, B, B over A) and the p95 of one decode pass in milliseconds (A, B).
+
+| entry | arm | A | B | B/A | p95 A ms | p95 B ms |
+|---|---|---|---|---|---|---|
+| architectural-1e5 | soa | 153.00 | 150.01 | 0.98 | 0.662 | 0.664 |
+| architectural-1e5 | record | 126.71 | 126.60 | 1.00 | 0.786 | 0.788 |
+| architectural-1e5 | aos | 376.27 | 375.14 | 1.00 | 0.267 | 0.283 |
+| architectural-1e5 | arena | 6.84 | 7.73 | 1.13 | 0.136 | 0.121 |
+| architectural-1e5 | variable | 45.01 | 44.17 | 0.98 | 0.021 | 0.021 |
+| mep-1e5 | soa | 126.94 | 124.93 | 0.98 | 0.770 | 0.794 |
+| mep-1e5 | record | 90.40 | 88.97 | 0.98 | 1.083 | 1.097 |
+| mep-1e5 | aos | 292.97 | 292.21 | 1.00 | 0.334 | 0.334 |
+| mep-1e5 | arena | 6.85 | 6.83 | 1.00 | 0.477 | 0.481 |
+| mep-1e5 | variable | 32.81 | 32.62 | 0.99 | 0.100 | 0.100 |
+| industrial-1e5 | soa | 132.29 | 129.85 | 0.98 | 0.738 | 0.757 |
+| industrial-1e5 | record | 92.21 | 91.98 | 1.00 | 1.051 | 1.058 |
+| industrial-1e5 | aos | 380.82 | 381.02 | 1.00 | 0.256 | 0.257 |
+| industrial-1e5 | arena | 5.77 | 5.78 | 1.00 | 0.570 | 0.568 |
+| industrial-1e5 | variable | 26.01 | 25.69 | 0.99 | 0.127 | 0.131 |
+| spline-heavy-1e5 | soa | 129.88 | 129.00 | 0.99 | 0.312 | 0.315 |
+| spline-heavy-1e5 | record | 85.33 | 85.14 | 1.00 | 0.473 | 0.472 |
+| spline-heavy-1e5 | aos | 355.91 | 359.64 | 1.01 | 0.116 | 0.112 |
+| spline-heavy-1e5 | arena | 4.38 | 4.36 | 1.00 | 13.764 | 13.820 |
+| spline-heavy-1e5 | variable | 16.98 | 16.98 | 1.00 | 3.549 | 3.551 |
+| architectural-1e6 | soa | 152.20 | 149.04 | 0.98 | 6.643 | 6.669 |
+| architectural-1e6 | record | 125.43 | 125.32 | 1.00 | 7.947 | 7.950 |
+| architectural-1e6 | aos | 355.24 | 334.46 | 0.94 | 2.810 | 3.119 |
+| architectural-1e6 | arena | 5.79 | 8.20 | 1.42 | 1.641 | 1.233 |
+| architectural-1e6 | variable | 43.87 | 43.60 | 0.99 | 0.216 | 0.218 |
+
+How I read it, with the rule of `rules.toml` (adopt at 15 percent on the primary metric, nothing else more than 5 percent worse, a margin counts only at 3 times the A/A spread, and the committed decode A/A median is 8.7 percent, so about 26 percent):
+
+* architectural-1e6 arena, 1.42: clears 15 percent and the 26 percent line. This is the one row that moved for real.
+* architectural-1e5 arena, 1.13: under 15 percent, not adopted on its own.
+* mep, industrial and spline-heavy at 1e5, arena 1.00: no gain.
+* soa, record and variable sit at 0.98 to 1.01 on every entry, which is inside the spread. aos on architectural-1e6 reads 0.94 and #368 does not touch that arm, so I read it as noise at an 8.7 percent spread.
+
+Option B stays and Option A (the fourth `unsafe` block and the amendment to ADR 0016) is not adopted: the issue adopts A only if the copy that is left costs at least the rule's margin of decode time on the hot-block rows, and these rows have no arm with the copy removed and three of five entries do not move. The unsafe count stays at three. If a later row shows the remaining copy at 15 percent or more, A is reopened from this table.
+
+Not claimed: One run per side, so the spread of the arena arm is not measured and I used the layout median. The wasm high-water mark, the bomb and the fault walk of the acceptance are tests of #368 and are not read here. The disturbed 02:34Z baseline and the first #336 run (`336-bench-out`) are not used for any number above.
+
 ## The sweeps behind the rows
 
 ### Advanced chunk size
