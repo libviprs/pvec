@@ -57,3 +57,23 @@ The host was not quiet for these turns: the load on MERCURY was 14 to 17 during 
 ## x86_64 rows: not taken
 
 E1.4 takes arm64 only (the issue says the x64 columns stay as history and a verdict is judged on arm64), and benchmarks run on MERCURY only. The x86_64 rows are in `p8/` as history. Trigger to take them: the owner names an amd64 benchmark host. Until then there is no x86_64 baseline and no issue for it.
+
+
+## Quiet turn of 2026-12-14 (issue 492, 493 and 398)
+
+Part of #492, #493 and #398. Four MERCURY turns at main 8a4afbf91cf631663d24d9f56734ee093314f0d9, clean tree, through the bench queue, with the in-container load read at the end of each turn: `pvec-e398-geometry` 1.01, `pvec-e14b-aa-geometry` (two runs) 1.02 and 1.00, `pvec-e14b-baseline-geometry` 1.09, `pvec-e14b-baseline-layout` (architectural-1e5 and architectural-1e6) 1.04. Nothing else was on the host, so none of them is thrown away under the load 2 rule. Rows are in `docs/bench/e398/` (the geometry turn that reads the walk gate) and `docs/bench/e14b/{aa,baseline}/linux-aarch64/`.
+
+### Geometry A/A, quiet
+
+The relative difference |a - b| / mean of the two runs per case: `point_at_ns` median 0.2 percent and widest 1.9 percent over 53 cases, `derivative_ns` median 0.4 and widest 2.6 over 50, `ns_per_tess` median 0.5 and widest 9.6 over 40, `curve_build_ns` widest 0.7 over 7. `bounds_ns` is the exception: median 14 and widest 61 percent over 50 cases. That is not noise on tiny numbers. It is a shift across the whole run: the line case reads about 38.9 ns in the first A/A run and 20.7 ns in the second (22.6 ns in the baseline), and every case in run 1 sits above its run 2 twin. So `bounds_ns` cannot arm a timing line from this pair. The older pair had `point_at_ns` at 0.15 to 0.37 widest, so the quiet pair is about ten times tighter on the metrics a 5 percent line would use. `rules.toml` is not rewritten here: `tools/aa-rules.sh` needs the layout, progressive and step pairs too.
+
+### #493, decided by the quiet rows
+
+- bezier `point_at_ns`, identity: 132.2 and 132.4 ns in the two A/A runs, 134.9 in the baseline run only, against 22.96 ns in P8. Quiet, and the same as the three runs at c7650a9, so the five-times move is the code or the fixture, not load. The bisect between 2439e1c and c7650a9 is still to do.
+- bspline3 `point_at_ns`: 25.7 ns (A/A) and 25.8 ns (baseline), within 10 percent of the prototype (24.2 ns), so the cubic reading is unchanged and well inside the 150 ns line.
+- `offset-1.2x-and-accuracy`: the dearest offset over identity on `point_at_ns` is 1.025x (synthetic nurbs, chain-offset), where the disturbed run read 1.24x. The FAIL of 2026-12-13 was load, this reads PASS.
+- SoA decode, layout baseline, quiet: architectural-1e6 soa 149.4M entities per second against record 125.5M, so soa over record is 1.19x, and 1.18x on architectural-1e5 (150.1M against 126.7M). The line is 3x, so `soa-3x-record` on arm64 is FAIL, as the 2026-12-13 quiet rerun (152.2M) already said. The aos arm reads 354.6M on architectural-1e6, 2.4x the soa arm and 2.8x the record arm.
+
+### #398, the walk gate
+
+`curve_build_ns` on the owned curve: circle 54.0, ellipse 54.5, trimmed 97.4, bezier 124.8, bspline3 396.1, bspline7 542.7, nurbs 362.9 ns, with 0, 0, 1, 3, 7, 7 and 8 allocations. Against the tessellation of the same curve at 0.1, 0.25, 0.5 and 1 px, the share of build over build plus tessellation has a conic median of 0.2 percent (range 0.07 to 1.0) and a spline median of 0.4 percent (range 0.09 to 1.3). The walk needs 15 percent on both, so `walk-build-share-15pct` is FAIL by a factor of 75 on conics and 36 on splines, and no A/A margin changes that. The walk is not built.
