@@ -103,7 +103,9 @@ render() {
     n=$((n + 1))
     rate=0
     [ "$secs" -gt 0 ] && rate=$((execs / secs))
-    if [ "$crashes" -gt 0 ] || [ "$badexit" -gt 0 ]; then
+    if [ "$execs" -eq 0 ] && [ "$badexit" -gt 0 ] && [ "$crashes" -eq 0 ]; then
+      state="did not run"; secs=0; short_n=$((short_n + 1))
+    elif [ "$crashes" -gt 0 ] || [ "$badexit" -gt 0 ]; then
       state="CRASH"; crash_n=$((crash_n + 1))
     elif [ "$secs" -ge "$TOTAL" ]; then
       state="done"; done_n=$((done_n + 1)); DONE_TARGETS="$DONE_TARGETS $target "
