@@ -177,41 +177,6 @@ fn every_verdict_that_passes_on_arm64_in_p8_and_does_not_now_is_named_in_the_mov
     assert_eq!(soa, Some(("soa-3x-record", true)), "the P8 record says soa-3x-record passes on arm64");
 }
 
-fn spread_of(metric: &str) -> Option<f64> {
-    let rules = read("rules.toml");
-    let table = rules.split("[spread]").nth(1).expect("a [spread] table");
-    let prefix = format!("\"{metric}\" = ");
-    table.lines().find_map(|l| l.strip_prefix(prefix.as_str())?.trim().parse().ok())
-}
-
-fn zero_spread_verdicts<R: Clone>(
-    rows: &[R],
-    metrics: &[String],
-    scaled: impl Fn(&[R], &str) -> Vec<R>,
-    verdicts: impl Fn(&[R]) -> Vec<(&'static str, String, String, String)>,
-) -> Vec<(&'static str, String)> {
-    let base = verdicts(rows);
-    let mut depends: Vec<((&'static str, String), Vec<&String>)> =
-        base.iter().map(|v| ((v.0, v.1.clone()), Vec::new())).collect();
-    for metric in metrics {
-        let moved = verdicts(&scaled(rows, metric));
-        for (b, m) in base.iter().zip(&moved) {
-            if b.2 != m.2 {
-                depends.iter_mut().find(|d| d.0 == (b.0, b.1.clone())).expect("a verdict").1.push(metric);
-            }
-        }
-    }
-    depends
-        .into_iter()
-        .filter(|(_, ms)| !ms.is_empty() && ms.iter().all(|m| spread_of(m) == Some(0.0)))
-        .map(|(k, _)| k)
-        .collect()
-}
-
-fn status_of(v: &[(&'static str, String, String, String)], id: &str, platform: &str) -> Option<String> {
-    v.iter().find(|v| v.0 == id && v.1 == platform).map(|v| v.3.clone())
-}
-
 fn names<'a>(it: impl Iterator<Item = &'a String>) -> Vec<String> {
     let mut v: Vec<String> = it.cloned().collect();
     v.sort_unstable();
@@ -227,17 +192,41 @@ fn same_status_where_the_spread_is_zero<R: Clone>(
     scaled: impl Fn(&[R], &str) -> Vec<R>,
     verdicts: impl Fn(&[R]) -> Vec<(&'static str, String, String, String)>,
 ) -> usize {
-    let fixed = zero_spread_verdicts(new, metrics, &scaled, &verdicts);
-    let (before, after) = (verdicts(old), verdicts(new));
-    for (id, platform) in &fixed {
-        if platform != "linux-aarch64" {
-            continue;
-        }
-        if let (Some(was), Some(is)) = (status_of(&before, id, platform), status_of(&after, id, platform)) {
-            assert_eq!(was, is, "{report}: {id} reads only counts (spread 0.0000) and its status changed");
+    let rules = read("rules.toml");
+    let spread_table = rules.split("[spread]").nth(1).expect("a [spread] table");
+    let base = verdicts(new);
+    let mut depends: Vec<((&'static str, String), Vec<&String>)> =
+        base.iter().map(|v| ((v.0, v.1.clone()), Vec::new())).collect();
+    for metric in metrics {
+        let moved = verdicts(&scaled(new, metric));
+        for (b, m) in base.iter().zip(&moved) {
+            if b.2 != m.2 {
+                depends.iter_mut().find(|d| d.0 == (b.0, b.1.clone())).expect("a verdict").1.push(metric);
+            }
         }
     }
-    fixed.len()
+    let (before, after) = (verdicts(old), base);
+    let mut compared = 0;
+    for ((id, platform), read_metrics) in &depends {
+        let zero_spread = !read_metrics.is_empty()
+            && read_metrics.iter().all(|m| {
+                let prefix = format!("\"{m}\" = ");
+                let spread: Option<f64> =
+                    spread_table.lines().find_map(|l| l.strip_prefix(prefix.as_str())?.trim().parse().ok());
+                spread == Some(0.0)
+            });
+        if !zero_spread || *platform != "linux-aarch64" {
+            continue;
+        }
+        let status = |v: &[(&'static str, String, String, String)]| {
+            v.iter().find(|v| v.0 == *id && v.1 == *platform).map(|v| v.3.clone())
+        };
+        if let (Some(was), Some(is)) = (status(&before), status(&after)) {
+            assert_eq!(was, is, "{report}: {id} reads only counts (spread 0.0000) and its status changed");
+            compared += 1;
+        }
+    }
+    compared
 }
 
 #[test]
@@ -364,5 +353,5 @@ fn a_verdict_built_only_from_metrics_with_spread_0_0000_has_the_same_status_in_b
         step_verdicts,
     );
 
-    assert!(checked > 0, "no verdict reads only metrics whose spread is 0.0000, so nothing was compared");
+    assert_eq!(checked, 7, "arm64 verdicts that read only metrics with spread 0.0000");
 }
