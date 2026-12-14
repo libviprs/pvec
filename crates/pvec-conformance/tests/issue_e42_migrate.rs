@@ -58,18 +58,6 @@ fn the_new_layout_is_refused_by_rule_until_it_exists_and_writes_nothing() {
     assert!(!std::path::Path::new(&output).exists());
 }
 
-fn declaring_capability_31() -> Vec<u8> {
-    use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
-    rebuild(&good_file(), |m, _| {
-        m.capabilities.push(Declared {
-            id: CapabilityId::new(31),
-            requirement: Requirement::Required,
-            version: Version::new(1, 0, 0),
-        });
-        m.capabilities.sort_by_key(|d| d.id);
-    })
-}
-
 #[test]
 fn the_new_layout_message_says_experimental_and_names_the_adr_and_the_way_back() {
     let input = file("e408-new-in.pvec", &good_file());
@@ -86,7 +74,16 @@ fn the_new_layout_message_says_experimental_and_names_the_adr_and_the_way_back()
 
 #[test]
 fn the_old_layout_refuses_a_file_that_declares_capability_31_by_name_and_writes_nothing() {
-    let input = file("e408-31-in.pvec", &declaring_capability_31());
+    use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
+    let declaring = rebuild(&good_file(), |m, _| {
+        m.capabilities.push(Declared {
+            id: CapabilityId::new(31),
+            requirement: Requirement::Required,
+            version: Version::new(1, 0, 0),
+        });
+        m.capabilities.sort_by_key(|d| d.id);
+    });
+    let input = file("e408-31-in.pvec", &declaring);
     let output = scratch("e408-31-out.pvec").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&output);
     let run = migrate(&input, &output, "old");
