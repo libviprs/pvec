@@ -206,7 +206,7 @@ Writer, `writer_memory spill streaming N 64`, peak resident set in KiB and secon
 | 4,000,000 | first | 83,132 | 24.1 | 120,000,040 | 12,451,416 |
 | 4,000,000 | second | 83,264 | 22.2 | 120,000,040 | 18,637,232 |
 
-The peak does not move with identity or with the entity count (83 MiB at both sizes, inside 0.3 percent of the run with identity off), which is what the spilled carry is for. The seconds are one run each on a shared host, so I read them only as the same order: the second revision at 4,000,000 finishing faster than the run with identity off is noise, not a saving.
+The peak does not move with identity or with the entity count (81 MiB at both sizes, inside 0.3 percent of the run with identity off), which is what the spilled carry is for. The seconds are one run each on a shared host, so I read them only as the same order: the second revision at 4,000,000 finishing faster than the run with identity off is noise, not a saving.
 
 Reader, `identity_read` on the second revision, over positioned reads of the file:
 
@@ -215,4 +215,4 @@ Reader, `identity_read` on the second revision, over positioned reads of the fil
 | 1,000,000 | 0.030 | 1,083 | 1,976 KiB | 29,952 KiB |
 | 4,000,000 | 0.114 | 8,167 | 2,020 KiB | 112,200 KiB |
 
-The table costs about 27.5 bytes an entity resident and builds in about 30 ns an entity, so it grows with the count and is paid once per open. One resolve is a lookup on the built table and one run of the call, so the nanosecond figure is a single sample and not a median.
+The table costs about 28 bytes an entity resident and builds in about 30 ns an entity, so it grows with the count and is paid once per open. One resolve is a lookup on the built table and one run of the call, so the nanosecond figure is a single sample and not a median.
