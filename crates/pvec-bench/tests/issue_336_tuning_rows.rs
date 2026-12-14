@@ -68,8 +68,8 @@ fn every_entry_and_arm_has_a_before_and_an_after_row_that_matches_the_committed_
                 .unwrap_or_else(|| panic!("no row for {e} {a}"));
             assert_eq!(r.len(), 7, "{e} {a}: entry | arm | A | B | B/A | p95 A | p95 B");
             let (x, y) = (entities_per_s(&before, e, a), entities_per_s(&after, e, a));
-            assert_eq!(r[2], format!("{:.2}", x / 1e6), "{e} {a}: A cell");
-            assert_eq!(r[3], format!("{:.2}", y / 1e6), "{e} {a}: B cell");
+            assert_eq!(r[2], format!("{:.2}", x / 1_000_000.0), "{e} {a}: A cell");
+            assert_eq!(r[3], format!("{:.2}", y / 1_000_000.0), "{e} {a}: B cell");
             assert_eq!(r[4], format!("{:.2}", y / x), "{e} {a}: ratio cell");
         }
     }
