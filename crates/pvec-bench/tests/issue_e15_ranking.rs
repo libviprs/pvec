@@ -81,7 +81,10 @@ fn the_still_open_list_no_longer_lists_the_progressive_baseline_or_the_layout_re
     let text = gate();
     let open = still_open(&text);
     assert!(!open.contains("progressive rows"), "the progressive baseline is committed: {open}");
-    assert!(!open.contains("quiet rerun of the baseline layout"), "the quiet layout rerun is committed: {open}");
+    assert!(
+        !open.contains("quiet rerun of the baseline layout"),
+        "the quiet layout rerun is committed: {open}"
+    );
 }
 
 #[test]
