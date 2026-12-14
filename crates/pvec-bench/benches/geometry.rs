@@ -530,25 +530,6 @@ fn summary(out: &Out, eval_ns: &BTreeMap<String, f64>, tess_ns: &BTreeMap<(Strin
     out.row(r, Some(0.5), "weighted_ns_per_tess", Some(ts / covered), "at 0.5 px, same weights");
 }
 
-fn build_table(out: &Out) {
-    for kind in BUILD_KINDS {
-        ALLOCS.store(0, Ordering::Relaxed);
-        black_box(base(kind));
-        let allocs = ALLOCS.load(Ordering::Relaxed) as f64;
-        let cost = ns_per_op(1, || {
-            black_box(base(black_box(kind)));
-            0.0
-        });
-        let r = ["build", "synthetic", kind, "identity"];
-        let note =
-            "the owned curve built from its parameters, control point and knot vectors included, per curve";
-        for (m, v) in cost.metrics("curve_build_ns") {
-            out.row(r, None, &m, Some(v), note);
-        }
-        out.row(r, None, "curve_build_allocs", Some(allocs), "allocation calls of one construction");
-    }
-}
-
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).filter(|a| a != "--bench").collect();
     match a.first().map(String::as_str) {
@@ -569,7 +550,21 @@ fn main() {
             accuracy_table(&out);
             huge_entry(&out);
             let tess_ns = tess_table(&out);
-            build_table(&out);
+            for kind in BUILD_KINDS {
+                ALLOCS.store(0, Ordering::Relaxed);
+                black_box(base(kind));
+                let allocs = ALLOCS.load(Ordering::Relaxed) as f64;
+                let cost = ns_per_op(1, || {
+                    black_box(base(black_box(kind)));
+                    0.0
+                });
+                let r = ["build", "synthetic", kind, "identity"];
+                let note = "the owned curve built from its parameters, control point and knot vectors included, per curve";
+                for (m, v) in cost.metrics("curve_build_ns") {
+                    out.row(r, None, &m, Some(v), note);
+                }
+                out.row(r, None, "curve_build_allocs", Some(allocs), "allocation calls of one construction");
+            }
             summary(&out, &eval_ns, &tess_ns);
         }
         _ => eprintln!("usage: geometry run PLATFORM HOST [PROTOTYPE_KV] | header | report CSV"),
