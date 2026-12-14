@@ -95,11 +95,11 @@ The table is written by `tools/fuzz-table.sh --write <run root>` from the driver
 | `fuzz_directory_traversal` | merM | arm64 | 14400 | 99,328,760 | 6,897 | 533 | 257 / 1571 | 0 | done (also mercury 7200 s) |
 | `fuzz_fill_paint` | macA | arm64 | 14400 | 852,021,178 | 59,168 | 519 | 45 / 1033 | 0 | done |
 | `fuzz_header` | merM | arm64 | 14400 | 488,712,149 | 33,938 | 556 | 257 / 646 | 0 | done (also mercury 7200 s) |
-| `fuzz_id_map` | idn | amd64 | 0 | 0 | 0 | 0 | 45 / - | 0 | running |
-| `fuzz_identity_blocks` | idn | amd64 | 0 | 0 | 0 | 0 | 23 / - | 0 | running |
-| `fuzz_identity_carry` | idn | amd64 | 0 | 0 | 0 | 0 | 29 / - | 0 | running |
+| `fuzz_id_map` | idn | amd64 | 14400 | 2,997,997,293 | 208,194 | 518 | 45 / 108 | 0 | done |
+| `fuzz_identity_blocks` | idn | amd64 | 14400 | 35,397,239 | 2,458 | 431 | 23 / 589 | 0 | done |
+| `fuzz_identity_carry` | idn | amd64 | 14400 | 46,791,470 | 3,249 | 546 | 29 / 1887 | 0 | done |
 | `fuzz_immediate_blocks` | merM | arm64 | 14400 | 1,126,786,787 | 78,249 | 507 | 46 / 91 | 0 | done (also mercury 7200 s) |
-| `fuzz_leaf_subblocks` | idn | amd64 | 0 | 0 | 0 | 0 | 0 / - | 0 | running |
+| `fuzz_leaf_subblocks` | idn | amd64 | 0 | 0 | 0 | 0 | 0 / 0 | 0 | did not run |
 | `fuzz_raster_archive` | macA | arm64 | 14400 | 22,615,812 | 1,570 | 763 | 1091 / 3839 | 0 | done |
 | `fuzz_raster_headers` | merM | arm64 | 14400 | 1,016,965,495 | 70,622 | 506 | 147 / 1230 | 0 | done (also mercury 7200 s) |
 | `fuzz_raster_index` | merM | arm64 | 14400 | 978,657,434 | 67,962 | 413 | 69 / 103 | 0 | done (also mercury 5400 s) |
@@ -108,8 +108,10 @@ The table is written by `tools/fuzz-table.sh --write <run root>` from the driver
 | `fuzz_source_revision` | macBm | arm64 | 14400 | 3,100,881,955 | 215,339 | 487 | 47 / 61 | 0 | done (also macB 5400 s) |
 | `fuzz_spill_writer` | macBm | arm64 | 14400 | 2,029,587 | 140 | 492 | 61 / 2109 | 0 | done (also macB 5400 s) |
 
-15 of 19 targets show 14400 s with no crash, 4 running, 0 stopped short, 0 with a crash or a bad exit.
+18 of 19 targets show 14400 s with no crash, 0 running, 0 stopped short, 1 did not run, 0 with a crash or a bad exit after running.
 <!-- fuzz-410-table:end -->
+
+The four `idn` rows are the run on MARS (native x86_64, 28 cpus, from the source pushed at 8eca036, finished 2026-12-14 11:47Z, `-rss_limit_mb=1000 -timeout=10`, eight chunks of 1,800 s per target). `fuzz_identity_blocks`, `fuzz_id_map` and `fuzz_identity_carry` ran the full 14,400 s each with no artifact and no non-zero exit. `fuzz_leaf_subblocks` did not run: the source that was pushed had no `fuzz_leaf_subblocks` bin in `fuzz/Cargo.toml`, so `cargo fuzz` stopped with "no bin target named `fuzz_leaf_subblocks`" in all eight chunks, with zero executions, and its elapsed file still holds the 14,400 s of the budget, which is why the script reads the executions and not that file. It needs its own four hour run from a tree that has the bin, and until then the security row stays NOT FROZEN. No timing was taken on this run.
 
 ## Seed corpus
 
