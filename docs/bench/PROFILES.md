@@ -27,7 +27,7 @@ Each cell also records `cell.kv` (compiler, profile, the target features the com
 
 The rule is a 15 percent gain on the primary metric with no row more than 5 percent worse (`docs/bench/rules.toml`). No cell meets it, so all four non-reference cells lost and stay in the table.
 
-- `fat` and `fat-cgu1`: decode within 3 percent of default, XXH3 unchanged (3637 and 3639 MB/s against 3638), tessellate within noise except `degree7` (+6.5 and +21 percent). Nothing to gain from link time optimisation on its own.
+- `fat` and `fat-cgu1`: lz4 decode within 3 percent of default (deflate decode +4.6 and +6.4 percent), XXH3 unchanged (3637 and 3639 MB/s against 3638), tessellate within noise except `degree7` (+6.5 and +21 percent). Nothing to gain from link time optimisation on its own.
 - `fat-cgu1-opts` (opt-level s): XXH3 runs at 9777 MB/s against 3638 (2.7x, share of decode 36.1 down to 11.7 percent), but lz4 decode is 16 percent slower, deflate decode equal, and tessellate 35 percent (cubic) to 161 percent (degree7) slower.
 - `wasm-simd128`: XXH3 runs at 13623 MB/s against 5921 (2.3x, share of decode 10.6 down to 4.9 percent), lz4 decode +3.9 percent and deflate -2.8 percent (inside noise), cubic +1.6 percent, degree7 +25 percent, rational-cubic +2 percent. The degree7 row alone is above the 5 percent regression line and one run cannot say whether it is noise.
 
