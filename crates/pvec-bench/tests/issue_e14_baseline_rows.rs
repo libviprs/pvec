@@ -105,9 +105,17 @@ fn check_moved_list(report: &str, old: Vec<(&'static str, bool)>, new: Vec<(&'st
                 .lines()
                 .find(|l| l.contains(id))
                 .unwrap_or_else(|| panic!("{report}: {id} is not in the list"));
+            let rest = line.replace(id, "").replace("linux-aarch64", "");
+            let (p8_part, now_part) = rest
+                .split_once(", now ")
+                .unwrap_or_else(|| panic!("{report}: {id} has no 'P8 ..., now ...' reading: {line}"));
             assert!(
-                line.chars().filter(char::is_ascii_digit).count() >= 2,
-                "{report}: {id} has no numbers: {line}"
+                p8_part.replace("P8", "").chars().any(|c| c.is_ascii_digit()),
+                "{report}: {id} has no P8 number: {line}"
+            );
+            assert!(
+                now_part.contains("NOT MEASURED") || now_part.chars().any(|c| c.is_ascii_digit()),
+                "{report}: {id} has no number for now: {line}"
             );
         }
     }
@@ -167,4 +175,183 @@ fn every_verdict_that_passes_on_arm64_in_p8_and_does_not_now_is_named_in_the_mov
     );
     let soa = layout(&read("p8/layout.csv")).into_iter().find(|v| v.0 == "soa-3x-record");
     assert_eq!(soa, Some(("soa-3x-record", true)), "the P8 record says soa-3x-record passes on arm64");
+}
+
+fn names<'a>(it: impl Iterator<Item = &'a String>) -> Vec<String> {
+    let mut v: Vec<String> = it.cloned().collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+fn same_status_where_the_spread_is_zero<R: Clone>(
+    report: &str,
+    old: &[R],
+    new: &[R],
+    metrics: &[String],
+    scaled: impl Fn(&[R], &str) -> Vec<R>,
+    verdicts: impl Fn(&[R]) -> Vec<(&'static str, String, String, String)>,
+) -> usize {
+    let rules = read("rules.toml");
+    let spread_table = rules.split("[spread]").nth(1).expect("a [spread] table");
+    let base = verdicts(new);
+    let mut depends: Vec<((&'static str, String), Vec<&String>)> =
+        base.iter().map(|v| ((v.0, v.1.clone()), Vec::new())).collect();
+    for metric in metrics {
+        let moved = verdicts(&scaled(new, metric));
+        for (b, m) in base.iter().zip(&moved) {
+            if b.2 != m.2 {
+                depends.iter_mut().find(|d| d.0 == (b.0, b.1.clone())).expect("a verdict").1.push(metric);
+            }
+        }
+    }
+    let (before, after) = (verdicts(old), base);
+    let mut compared = 0;
+    for ((id, platform), read_metrics) in &depends {
+        let zero_spread = !read_metrics.is_empty()
+            && read_metrics.iter().all(|m| {
+                let prefix = format!("\"{m}\" = ");
+                let spread: Option<f64> =
+                    spread_table.lines().find_map(|l| l.strip_prefix(prefix.as_str())?.trim().parse().ok());
+                spread == Some(0.0)
+            });
+        if !zero_spread || *platform != "linux-aarch64" {
+            continue;
+        }
+        let status = |v: &[(&'static str, String, String, String)]| {
+            v.iter().find(|v| v.0 == *id && v.1 == *platform).map(|v| v.3.clone())
+        };
+        if let (Some(was), Some(is)) = (status(&before), status(&after)) {
+            assert_eq!(was, is, "{report}: {id} reads only counts (spread 0.0000) and its status changed");
+            compared += 1;
+        }
+    }
+    compared
+}
+
+#[test]
+fn a_verdict_built_only_from_metrics_with_spread_0_0000_has_the_same_status_in_both() {
+    use pvec_bench::{geometry_bench, progressive_bench, step_bench};
+    let pinned = |name: &str| strip_pins(&csv(name));
+    let mut checked = 0;
+
+    let (old, new) = (read("p8/layout.csv"), pinned("layout"));
+    let (old, new) =
+        (layout_bench::parse_rows(&old).expect("rows"), layout_bench::parse_rows(&new).expect("rows"));
+    let metrics = names(new.iter().map(|r| &r.metric));
+    let scale = |rows: &[layout_bench::Row], m: &str| -> Vec<layout_bench::Row> {
+        rows.iter()
+            .cloned()
+            .map(|mut r| {
+                if r.metric == m {
+                    r.value = r.value.map(|v| v * 1.37);
+                }
+                r
+            })
+            .collect()
+    };
+    let layout_verdicts = |rows: &[layout_bench::Row]| {
+        layout_bench::verdicts(rows)
+            .into_iter()
+            .map(|v| (v.id, v.platform, v.detail, format!("{:?}", v.status)))
+            .collect::<Vec<_>>()
+    };
+    checked +=
+        same_status_where_the_spread_is_zero("LAYOUT.md", &old, &new, &metrics, scale, layout_verdicts);
+
+    let (old, new) = (read("p8/progressive.csv"), pinned("progressive"));
+    let (old, new) =
+        (layout_bench::parse_rows(&old).expect("rows"), layout_bench::parse_rows(&new).expect("rows"));
+    let metrics = names(new.iter().map(|r| &r.metric));
+    let progressive_verdicts = |rows: &[layout_bench::Row]| {
+        progressive_bench::verdicts(rows)
+            .into_iter()
+            .map(|v| (v.id, v.platform, v.detail, format!("{:?}", v.status)))
+            .collect::<Vec<_>>()
+    };
+    checked += same_status_where_the_spread_is_zero(
+        "PROGRESSIVE.md",
+        &old,
+        &new,
+        &metrics,
+        scale,
+        progressive_verdicts,
+    );
+
+    let (old, new) = (read("p8/geometry.csv"), pinned("geometry"));
+    let (old, new) =
+        (geometry_bench::parse_rows(&old).expect("rows"), geometry_bench::parse_rows(&new).expect("rows"));
+    let metrics = names(new.iter().map(|r| &r.metric));
+    let scale = |rows: &[geometry_bench::Row], m: &str| -> Vec<geometry_bench::Row> {
+        rows.iter()
+            .cloned()
+            .map(|mut r| {
+                if r.metric == m {
+                    r.value = r.value.map(|v| v * 1.37);
+                }
+                r
+            })
+            .collect()
+    };
+    let geometry_verdicts = |rows: &[geometry_bench::Row]| {
+        geometry_bench::verdicts(rows)
+            .into_iter()
+            .map(|v| (v.id, v.platform, v.detail, format!("{:?}", v.status)))
+            .collect::<Vec<_>>()
+    };
+    checked +=
+        same_status_where_the_spread_is_zero("GEOMETRY.md", &old, &new, &metrics, scale, geometry_verdicts);
+
+    let (old, new) = (read("p8/step_comparison.csv"), pinned("step_comparison"));
+    let (old, new) =
+        (step_bench::parse_rows(&old).expect("rows"), step_bench::parse_rows(&new).expect("rows"));
+    let metrics: Vec<String> = [
+        "entities",
+        "encoded_bytes",
+        "compressed_bytes",
+        "cold_open_ms",
+        "viewport_p50_ms",
+        "viewport_p95_ms",
+        "viewport_bytes_max",
+        "peak_rss_kib",
+        "wasm_gz_bytes",
+    ]
+    .map(String::from)
+    .to_vec();
+    let scale = |rows: &[step_bench::Row], m: &str| -> Vec<step_bench::Row> {
+        rows.iter()
+            .cloned()
+            .map(|mut r| {
+                let field = match m {
+                    "entities" => &mut r.entities,
+                    "encoded_bytes" => &mut r.encoded_bytes,
+                    "compressed_bytes" => &mut r.compressed_bytes,
+                    "cold_open_ms" => &mut r.cold_open_ms,
+                    "viewport_p50_ms" => &mut r.viewport_p50_ms,
+                    "viewport_p95_ms" => &mut r.viewport_p95_ms,
+                    "viewport_bytes_max" => &mut r.viewport_bytes_max,
+                    "peak_rss_kib" => &mut r.peak_rss_kib,
+                    _ => &mut r.wasm_gz_bytes,
+                };
+                *field = field.map(|v| v * 1.37);
+                r
+            })
+            .collect()
+    };
+    let step_verdicts = |rows: &[step_bench::Row]| {
+        step_bench::verdicts(rows)
+            .into_iter()
+            .map(|v| (v.id, v.platform, v.detail, format!("{:?}", v.status)))
+            .collect::<Vec<_>>()
+    };
+    checked += same_status_where_the_spread_is_zero(
+        "STEP_COMPARISON.md",
+        &old,
+        &new,
+        &metrics,
+        scale,
+        step_verdicts,
+    );
+
+    assert_eq!(checked, 7, "arm64 verdicts that read only metrics with spread 0.0000");
 }
