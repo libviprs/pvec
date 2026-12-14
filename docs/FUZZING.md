@@ -81,6 +81,36 @@ libFuzzer wrote a `slow-unit` (over 1 s) and a `timeout` (over 10 s) input, both
 What did not run: the 4 hour budget for any of the fifteen, arm64, the checksum gate off (`--no-checksum-gate`) variant, and a second host.
 
 
+## Four hour run of issue 410 (2026-12-13 to 2026-12-14)
+
+The table is written by `tools/fuzz-table.sh --write <run root>` from the driver logs of the four hour run (one `elapsed-TARGET.txt`, `chunk-N.log` and `driver.log` per run directory). Where two runs cover one target, the row is the one with more seconds and the other is named in the last column. A target is `done` at 14,400 s with no artifact and no non-zero exit, and `running` while its driver has not finished. The security row of `docs/FREEZE-v1.md` is written by the same script and stays NOT FROZEN until `tools/fuzz-table.sh --check` exits 0.
+
+<!-- fuzz-410-table:begin -->
+| target | run | arch | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |
+|---|---|---|---|---|---|---|---|---|---|
+| `fuzz_advanced_blocks` | merM | arm64 | 14400 | 380,269,951 | 26,407 | 513 | 57 / 377 | 0 | done (also mercury 7200 s) |
+| `fuzz_budget_walk` | macBm | arm64 | 14400 | 537,785,687 | 37,346 | 454 | 41 / 211 | 0 | done (also macB 5400 s) |
+| `fuzz_calibration` | macA | arm64 | 14400 | 164,258,940 | 11,406 | 462 | 71 / 1058 | 0 | done |
+| `fuzz_component_streams` | merM | arm64 | 14400 | 157,697,704 | 10,951 | 422 | 9 / 207 | 0 | done (also mercury 7200 s) |
+| `fuzz_directory_traversal` | merM | arm64 | 14400 | 99,328,760 | 6,897 | 533 | 257 / 1571 | 0 | done (also mercury 7200 s) |
+| `fuzz_fill_paint` | macA | arm64 | 14400 | 852,021,178 | 59,168 | 519 | 45 / 1033 | 0 | done |
+| `fuzz_header` | merM | arm64 | 14400 | 488,712,149 | 33,938 | 556 | 257 / 646 | 0 | done (also mercury 7200 s) |
+| `fuzz_id_map` | idn | amd64 | 0 | 0 | 0 | 0 | 45 / - | 0 | running |
+| `fuzz_identity_blocks` | idn | amd64 | 0 | 0 | 0 | 0 | 23 / - | 0 | running |
+| `fuzz_identity_carry` | idn | amd64 | 0 | 0 | 0 | 0 | 29 / - | 0 | running |
+| `fuzz_immediate_blocks` | merM | arm64 | 14400 | 1,126,786,787 | 78,249 | 507 | 46 / 91 | 0 | done (also mercury 7200 s) |
+| `fuzz_leaf_subblocks` | idn | amd64 | 0 | 0 | 0 | 0 | 0 / - | 0 | running |
+| `fuzz_raster_archive` | macA | arm64 | 14400 | 22,615,812 | 1,570 | 763 | 1091 / 3839 | 0 | done |
+| `fuzz_raster_headers` | merM | arm64 | 14400 | 1,016,965,495 | 70,622 | 506 | 147 / 1230 | 0 | done (also mercury 7200 s) |
+| `fuzz_raster_index` | merM | arm64 | 14400 | 978,657,434 | 67,962 | 413 | 69 / 103 | 0 | done (also mercury 5400 s) |
+| `fuzz_raster_plan` | macA | arm64 | 14400 | 7,890,117 | 547 | 404 | 16 / 178 | 0 | done |
+| `fuzz_scene_plan` | macBm | arm64 | 14400 | 113,141,103 | 7,857 | 533 | 122 / 654 | 0 | done (also macB 5400 s) |
+| `fuzz_source_revision` | macBm | arm64 | 14400 | 3,100,881,955 | 215,339 | 487 | 47 / 61 | 0 | done (also macB 5400 s) |
+| `fuzz_spill_writer` | macBm | arm64 | 14400 | 2,029,587 | 140 | 492 | 61 / 2109 | 0 | done (also macB 5400 s) |
+
+15 of 19 targets show 14400 s with no crash, 4 running, 0 stopped short, 0 with a crash or a bad exit.
+<!-- fuzz-410-table:end -->
+
 ## Seed corpus
 
 `cargo run --release -p pvec-fuzz --bin seed-corpus -- <dir>` writes it, per target, as libFuzzer wants it:
