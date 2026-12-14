@@ -18,8 +18,7 @@ Everything below is on main today.
 * **A plan contract for an outside scheduler.** `decoded_bytes` on each planned request and class, `ViewportQuery::decoded_budget`, local Tier 0 and bounded stale work (#345).
 * **Revision identity.** Capability 29 `source_revision`, block kind 12, `SourceRevision`, `ArtifactDescriptor` and `block_checksum` (#346, promoted to the facade root in #348).
 * **Stable entity ids.** Capability 30 `identity`, block kinds 13 and 14, `StableId`, `IdentityTable`, `IdMap` and `carry`. An id is allocated from the source's own keys, carried forward through an id map and never reused (#347).
-* **Leaf sub-blocks.** Capability 31 `leaf_subblocks` (class layout, required), block kind 18, `ContainerWriter::leaf_subblock_bytes`, off by default (ADR 0024, #430).
-* **Format 1.6.0.** Capabilities 29 and 30 are optional, so an older reader opens a file that carries them degraded and reads the same geometry. Capability 31 is required: a file written with `leaf_subblock_bytes` is refused by a reader that lacks it, with NEGOTIATE-01 naming 31. A file written with all three off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
+* **Format 1.6.0.** Capabilities 29 and 30 are optional, so an older reader opens a file that carries them degraded and reads the same geometry. Capability 31 (leaf sub-blocks, see the known limitations) is in the registry and the reader, and is required: a file written with `leaf_subblock_bytes` is refused by a reader that lacks it, with NEGOTIATE-01 naming 31. A file written with all three off is byte for byte what 1.4.0 wrote. The container stays 1.0 and `wasm_abi_version` stays 2.
 * **New limits.** LIMIT-19 (`max_source_revision_bytes`) and LIMIT-20 (`max_identity_header_bytes`).
 * **Fuzzing.** New targets for the decompress boundary, the budget walk and vector plans; see `FUZZING.md` for the runs and what they do not claim (#350).
 * **Measurements.** The leaf sweep (`bench/LEAF-SWEEP.md`), the adoption rules (`bench/rules.toml`), the Tier 0 cost and prefetch rows and the 10^8 writer row are in `bench/` and `bench/TUNING.md`.
@@ -48,7 +47,8 @@ surface only grows (`public-api.txt` and `public-api-unstable.txt` show addition
 I am not claiming more than the records say.
 
 * v1 is not tagged and `FREEZE-v1.md` still lists most rows NOT FROZEN, each with its reason. 0.2.0 is not a freeze.
-* The index, layout and progressive-tier gates that were red at 0.1.0 are not shown green by anything on main. The leaf sweep says which option would move them; whether it is adopted is still open (#344).
+* The index, layout and progressive-tier gates that were red at 0.1.0 are not shown green by anything on main. The leaf sweep and the timed re-judging (`bench/LEAF-REJUDGE.md`) say what the layout bought: #344 closes as measured, built and not adopted as the default, and the red gate lives on in #488.
+* Leaf sub-blocks are experimental. Capability 31 `leaf_subblocks` (class layout, required), block kind 18 and `ContainerWriter::leaf_subblock_bytes` are in `pvec-container` only, off by default and not in the facade. Both leaf gates are red on a file written with it (bytes cut by 22% to 65%, still 1.6x to 4.0x the best alternative at mid zoom), the planner and the async reader do not read kind 18, a drawing with straddler lists cannot be written with it, and the only way back is to compile the artifact again with the option off (`pvec migrate` both ways is #490). #488 proves the layout or withdraws it before the v1 tag. Taking capability 31 out after this release costs two minors as deprecated, a write-disabled step and a major.
 * The four hour fuzz run is done for two targets (4.0 h each, x86_64 only); the other targets ran 1.94 h or less and neither architecture ran every target for 4 hours (`FUZZING.md`, "What is not claimed").
 * The second gate of the architecture spec for the 2D side (fidelity, memory and streaming across native, WebGPU and WebGL2) is shared with a viewer. The share here is native and wasm32, with no GPU, and these notes do not claim the whole gate.
 * Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15, 16 and 17 (the id map kept in the artifact, IDENT-12, bit 3 of the identity header) and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
@@ -57,7 +57,7 @@ I am not claiming more than the records say.
 
 ## How to go back
 
-Pin `=0.1.0` of all nine crates. Capabilities 29 and 30 are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`). Capability 31 is required, so a file written with `leaf_subblock_bytes` is refused by an older reader, not opened degraded, and the way back is to compile the artifact again with the option off (`pvec migrate --layout new` is #408, not built). A file written with all three off is byte for byte what 1.4.0 wrote.
+Pin `=0.1.0` of all nine crates. Capabilities 29 and 30 are optional, so a file that carries either record opens in an older reader degraded (the geometry is read and the records are skipped by name, `COMPATIBILITY.md`). Capability 31 is required, so a file written with `leaf_subblock_bytes` is refused by an older reader, not opened degraded, and the way back is to compile the artifact again with the option off (`pvec migrate` in both directions is #490). A file written with all three off is byte for byte what 1.4.0 wrote.
 
 ## Publish order
 
