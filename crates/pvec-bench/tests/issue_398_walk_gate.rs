@@ -76,7 +76,7 @@ fn the_build_kinds_are_the_conic_and_spline_kinds_and_the_harness_emits_both_met
     assert_eq!(have, want);
     let bench = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("benches/geometry.rs"))
         .expect("benches/geometry.rs");
-    for needle in ["BUILD_KINDS", "\"curve_build_ns\"", "\"curve_build_allocs\"", "fn build_table"] {
+    for needle in ["BUILD_KINDS", "\"curve_build_ns\"", "\"curve_build_allocs\"", "for kind in BUILD_KINDS"] {
         assert!(bench.contains(needle), "the geometry harness never says {needle}");
     }
 }
