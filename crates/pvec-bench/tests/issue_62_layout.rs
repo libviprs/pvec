@@ -1,10 +1,10 @@
 #![allow(missing_docs)]
 
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{
     BLOCK_MAX_OFF_BEST, INDEX_MAX_BYTES_FACTOR, INDEX_MAX_FILE_SHARE, LINK_MBIT_PER_S, Row, SOA_MIN_SPEEDUP,
     Status, parse_rows, verdicts,
 };
-use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -178,8 +178,10 @@ fn has_the_mandatory_entries_and_arms(rows: &[Row], platform: &str) {
     for entry in MANDATORY {
         for table in ["decode", "index", "compression"] {
             assert!(
-                rows.iter()
-                    .any(|r| r.table == table && r.entry == entry && r.platform == platform && r.value.is_some()),
+                rows.iter().any(|r| r.table == table
+                    && r.entry == entry
+                    && r.platform == platform
+                    && r.value.is_some()),
                 "no {table} number for {entry} on {platform}"
             );
         }

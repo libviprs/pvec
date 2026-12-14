@@ -1,12 +1,12 @@
 #![allow(missing_docs)]
 
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{Row, Status, parse_rows};
 use pvec_bench::progressive_bench::{
     ARMS, Arm, DIRECTORY_MAX_S, IDS, PAN_MAX_DISCARD, PREVIEW_BUDGET_PX, PREVIEW_MAX_PX, RANGE_CONCURRENCY,
     REFINE_MAX_S, REPEAT_MAX_SPREAD, SCREEN_PX, TIER0_MAX_S, TIER0_SLOW_MAX_S, completions, coverage, spread,
     verdicts,
 };
-use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
@@ -298,7 +298,8 @@ fn the_pinned_rows_are_all_arm64_at_one_commit_and_the_new_document_names_the_di
     let text = new_csv();
     let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
     let at = header.iter().position(|h| *h == "commit").expect("a commit column");
-    let commits: BTreeSet<&str> = text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    let commits: BTreeSet<&str> =
+        text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
     assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
     assert!(new_rows().iter().all(|r| r.platform == A));

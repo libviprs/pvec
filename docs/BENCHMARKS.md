@@ -9,7 +9,7 @@ the verdict. A red row is a result and stays red here; the failures are tracked 
 
 * Corpus: `crates/pvec-bench/benches/corpus/corpus.lock.json`, sha256 `9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b`. Every number below was measured on that lock. The chunk ordering change of pvec#159 later moved 9 of its 10 generated entries, so pvec#196 added a second lock, `corpus.post159.lock.json`, for the current corpus, and kept this one because the reports cite it. The corpus is not frozen; see its row in [FREEZE-v1.md](FREEZE-v1.md).
 * Platforms: `linux-x86_64` is native x64 (mars, a `linux/amd64` container, release build). `linux-aarch64` is arm64 (mercury, Colima on Apple silicon, release build). No row reads across the two, and no emulated result is reported.
-* Reports: [P8.2](bench/STEP_COMPARISON.md), [P8.3](bench/LAYOUT.md), [P8.4](bench/GEOMETRY.md), [P8.5](bench/PROGRESSIVE.md); the tuning pass that moved them is [P8.6](bench/TUNING.md).
+* Reports: [P8.2](bench/p8/STEP_COMPARISON.md), [P8.3](bench/p8/LAYOUT.md), [P8.4](bench/p8/GEOMETRY.md), [P8.5](bench/p8/PROGRESSIVE.md) (the P8 record, archived; the arm64 baseline of E1.4 is the file of the same name in `bench/`); the tuning pass that moved them is [P8.6](bench/TUNING.md).
 
 ## Verdicts
 
@@ -68,7 +68,7 @@ the verdict. A red row is a result and stays red here; the failures are tracked 
 
 ## Rasters (pvec#220)
 
-The first measurements of ADR 0018, which the ADR had only as arithmetic. They are new rows, not copies, and they sit beside the P8.5 report they extend. Rows: `bench/raster.csv`, produced by `tools/progressive-bench.sh mars OUT architectural-1e6 architectural-1e6+r1 architectural-1e6+r10`, and read by `crates/pvec-bench/tests/issue_220_raster_bench.rs`.
+The first measurements of ADR 0018, which the ADR had only as arithmetic. They are new rows, not copies, and they sit beside the P8.5 report they extend. Rows: `bench/p8/raster.csv`, produced by `tools/progressive-bench.sh mars OUT architectural-1e6 architectural-1e6+r1 architectural-1e6+r10`, and read by `crates/pvec-bench/tests/issue_220_raster_bench.rs`.
 
 * Platform: `linux-x86_64`, native x64 on MARS (`linux/amd64` container `pvec-rust:1.99.1`, rustc 1.99.1, release build, 28 cores), 2026-10-31. Not re-run on arm64 (mercury): the arm64 column is empty and the verdicts below are x86_64 only.
 * Conditions: the host is shared. The load average was 10.14, 45.54, 68.60 when the run started and 48.33, 120.52, 93.93 when it ended, with other jobs (and my own test runs) on the machine. The network arms are modelled as in P8.5 and the CPU part is measured, so the modelled numbers move little with load and the `local` CPU numbers move a lot; they are on the `local` rows of the CSV, not in the verdicts. Three repeat runs, median of the p95 over the 200 recorded viewports of `architectural-1e6`, the same windows for all three files.
@@ -105,7 +105,7 @@ What I take from them. The Tier 0 cap of 256 KB (`RASTER_TIER0_CAP`) is kept: at
 ## Not measured
 
 * The 4 hour nightly fuzz run of the hardening task (P7.8, pvec#190) is not measured here: the shorter runs are in [FUZZING.md](FUZZING.md), and the ones at the final tuning configuration are in `bench/TUNING.md`.
-* `bench/PROGRESSIVE.md` (P8.5) and `bench/TUNING.md` (P8.6) are copied above (the P8.5 rows) and linked; the freeze decision about every red row is P8.7 (pvec#66), and it is not measured or made on this page.
+* `bench/p8/PROGRESSIVE.md` (P8.5) and `bench/TUNING.md` (P8.6) are copied above (the P8.5 rows) and linked; the freeze decision about every red row is P8.7 (pvec#66), and it is not measured or made on this page.
 
 ## Writer memory
 

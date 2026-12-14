@@ -65,7 +65,8 @@ fn committed_verdicts() -> Vec<(String, String, &'static str, String)> {
     for v in layout_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }
-    let rows = geometry_bench::parse_rows(&read("docs/bench/p8/geometry.csv")).unwrap_or_else(|e| panic!("{e}"));
+    let rows =
+        geometry_bench::parse_rows(&read("docs/bench/p8/geometry.csv")).unwrap_or_else(|e| panic!("{e}"));
     for v in geometry_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }

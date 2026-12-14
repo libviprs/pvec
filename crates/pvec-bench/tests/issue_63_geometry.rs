@@ -186,14 +186,17 @@ fn a_speed_obtained_by_breaking_the_error_budget_is_not_a_result() {
 fn has_every_curve_transform_and_budget(rows: &[Row], platform: &str) {
     for c in CURVES {
         assert!(
-            rows.iter().any(|r| r.table == "eval" && r.curve == c && r.platform == platform && r.value.is_some()),
+            rows.iter()
+                .any(|r| r.table == "eval" && r.curve == c && r.platform == platform && r.value.is_some()),
             "no eval row for {c}"
         );
     }
     for t in TRANSFORMS {
         assert!(
-            rows.iter()
-                .any(|r| r.table == "eval" && r.transform == t && r.platform == platform && r.value.is_some()),
+            rows.iter().any(|r| r.table == "eval"
+                && r.transform == t
+                && r.platform == platform
+                && r.value.is_some()),
             "no eval row for transform {t}"
         );
     }
@@ -258,7 +261,8 @@ fn the_pinned_rows_are_at_one_commit() {
     let text = new_csv();
     let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
     let at = header.iter().position(|h| *h == "commit").expect("a commit column");
-    let commits: BTreeSet<&str> = text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    let commits: BTreeSet<&str> =
+        text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
     assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
 }
@@ -291,7 +295,8 @@ fn the_document_names_the_corpus_digest_records_every_verdict_and_says_where_eac
 }
 
 #[test]
-fn the_new_document_names_the_digest_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
+fn the_new_document_names_the_digest_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken()
+ {
     let d = new_doc();
     let digest = corpus_digest();
     assert!(d.contains(&digest), "GEOMETRY.md does not name the corpus.lock.json digest {digest}");

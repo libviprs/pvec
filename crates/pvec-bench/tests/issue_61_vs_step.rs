@@ -1,11 +1,11 @@
 #![allow(missing_docs)]
 
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::step_bench::{
     COLD_OPEN_MIN_SPEEDUP, COMPRESSED_MAX_OVERHEAD, Row, Status, VIEWPORT_MAX_FRACTION_OF_PART21,
     WASM_MAX_KIB, parse_rows, verdicts,
 };
 use pvec_corpus::json::{self, Value};
-use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
@@ -176,7 +176,8 @@ fn the_csv_has_the_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_x6
 }
 
 #[test]
-fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_arm64() {
+fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_a_row_for_every_arm_on_every_eligible_entry_on_arm64()
+ {
     assert_eq!(new_csv().lines().next(), Some(format!("{HEADER},{}", PIN_COLUMNS.join(",")).as_str()));
     has_a_row_for_every_arm_on_every_eligible_entry(&new_rows(), A, &[A]);
 }
@@ -240,7 +241,8 @@ fn the_pinned_rows_are_arm64_on_mercury_at_one_commit() {
     let text = new_csv();
     let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
     let at = header.iter().position(|h| *h == "commit").expect("a commit column");
-    let commits: BTreeSet<&str> = text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    let commits: BTreeSet<&str> =
+        text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
     assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
     assert!(new_rows().iter().all(|r| r.platform == A && r.host == "mercury"));
@@ -293,7 +295,9 @@ fn the_document_records_every_verdict_the_csv_computes_including_the_failures() 
 fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
     let d = new_doc();
     records_every_verdict(&d, &new_rows());
-    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken", "## Thresholds", "## Results"] {
+    for needle in
+        ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken", "## Thresholds", "## Results"]
+    {
         assert!(d.contains(needle), "STEP_COMPARISON.md never says {needle:?}");
     }
     assert!(d.find("## Thresholds") < d.find("## Results"), "the thresholds come before the results");

@@ -83,7 +83,10 @@ fn the_reports_that_moved_say_they_are_p8_history_and_what_replaced_them() {
     for name in ["LAYOUT", "GEOMETRY", "PROGRESSIVE", "STEP_COMPARISON"] {
         let moved = read(&format!("p8/{name}.md"));
         let first = moved.lines().next().expect("a first line");
-        assert!(first.contains("P8") && first.contains("not re-run") && first.contains("superseded"), "{name}: {first}");
+        assert!(
+            first.contains("P8") && first.contains("not re-run") && first.contains("superseded"),
+            "{name}: {first}"
+        );
     }
 }
 
@@ -93,12 +96,19 @@ fn passes_on_arm64(verdicts: Vec<(&'static str, String, bool)>) -> Vec<(&'static
 
 fn check_moved_list(report: &str, old: Vec<(&'static str, bool)>, new: Vec<(&'static str, bool)>) {
     let doc = read(report);
-    let moved = doc.split("Moved since P8").nth(1).unwrap_or_else(|| panic!("{report} has no Moved since P8 list"));
+    let moved =
+        doc.split("Moved since P8").nth(1).unwrap_or_else(|| panic!("{report} has no Moved since P8 list"));
     for (id, was_pass) in old {
         let now_pass = new.iter().find(|n| n.0 == id).map(|n| n.1);
         if was_pass && now_pass == Some(false) {
-            let line = moved.lines().find(|l| l.contains(id)).unwrap_or_else(|| panic!("{report}: {id} is not in the list"));
-            assert!(line.chars().filter(char::is_ascii_digit).count() >= 2, "{report}: {id} has no numbers: {line}");
+            let line = moved
+                .lines()
+                .find(|l| l.contains(id))
+                .unwrap_or_else(|| panic!("{report}: {id} is not in the list"));
+            assert!(
+                line.chars().filter(char::is_ascii_digit).count() >= 2,
+                "{report}: {id} has no numbers: {line}"
+            );
         }
     }
 }
@@ -145,8 +155,16 @@ fn every_verdict_that_passes_on_arm64_in_p8_and_does_not_now_is_named_in_the_mov
     let pinned = |name: &str| strip_pins(&csv(name));
     check_moved_list("LAYOUT.md", layout(&read("p8/layout.csv")), layout(&pinned("layout")));
     check_moved_list("GEOMETRY.md", geometry(&read("p8/geometry.csv")), geometry(&pinned("geometry")));
-    check_moved_list("PROGRESSIVE.md", progressive(&read("p8/progressive.csv")), progressive(&pinned("progressive")));
-    check_moved_list("STEP_COMPARISON.md", step(&read("p8/step_comparison.csv")), step(&pinned("step_comparison")));
+    check_moved_list(
+        "PROGRESSIVE.md",
+        progressive(&read("p8/progressive.csv")),
+        progressive(&pinned("progressive")),
+    );
+    check_moved_list(
+        "STEP_COMPARISON.md",
+        step(&read("p8/step_comparison.csv")),
+        step(&pinned("step_comparison")),
+    );
     let soa = layout(&read("p8/layout.csv")).into_iter().find(|v| v.0 == "soa-3x-record");
     assert_eq!(soa, Some(("soa-3x-record", true)), "the P8 record says soa-3x-record passes on arm64");
 }

@@ -1,6 +1,3 @@
-//! Issue P8.8 (pvec#67): the complete v1 document set. Every document exists and is reachable from
-//! `docs/README.md`, every internal link resolves, only the P1.2 policy defines a tolerance, no document claims
-//! formal ISO 10303-42 conformance, and `docs/BENCHMARKS.md` carries every phase 8 verdict.
 #![allow(missing_docs)]
 
 use pvec_checks::{forbidden_claims, has_exponent_number, repo_root};
@@ -48,7 +45,6 @@ fn markdown_files() -> Vec<PathBuf> {
     out
 }
 
-/// `](target)` link targets in a markdown text, without the anchor.
 fn links(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = text;
@@ -94,8 +90,6 @@ fn every_internal_link_in_the_documents_resolves() {
 
 #[test]
 fn only_the_numeric_policy_defines_a_tolerance_and_every_other_mention_cites_it() {
-    // Lines that carry an exponent-form number which is not a tolerance, each with the reason. A new one has to
-    // be added here on purpose, so the net stays as tight as before.
     let not_a_tolerance = [
         ("INTERCHANGE.md", "so `1e-7` (a ten-millionth) is written `1.E-7`", "how Part 21 writes a real"),
         ("INTERCHANGE.md", "bounded by 5.395e-6 world units", "a measured MVT quantization bound"),
@@ -108,7 +102,6 @@ fn only_the_numeric_policy_defines_a_tolerance_and_every_other_mention_cites_it(
             continue;
         }
         for (n, line) in fs::read_to_string(&file).unwrap().lines().enumerate() {
-            // a tolerance-shaped number: an exponent-form literal such as 1e-9, or the word epsilon with a value
             let exp = has_exponent_number(line);
             let tolerance_like =
                 exp || (line.to_lowercase().contains("epsilon") && line.chars().any(|c| c.is_ascii_digit()));
@@ -164,8 +157,7 @@ fn the_benchmarks_page_reproduces_every_phase_8_threshold_with_its_platform_and_
     assert!(b.contains(&digest), "BENCHMARKS.md does not name the corpus digest {digest}");
     let mut seen = 0;
     for report in ["STEP_COMPARISON.md", "LAYOUT.md", "GEOMETRY.md"] {
-        // the verdict lines `- id on platform: PASS (...)` of the report, each once
-        let text = fs::read_to_string(docs_dir().join("bench").join(report)).unwrap();
+        let text = fs::read_to_string(docs_dir().join("bench").join("p8").join(report)).unwrap();
         let mut verdicts: Vec<(String, String, String)> = Vec::new();
         for l in text.lines().filter_map(|l| l.strip_prefix("- ")) {
             let Some((id, rest)) = l.split_once(" on ") else { continue };
