@@ -88,23 +88,23 @@ The table is written by `tools/fuzz-table.sh --write <run root>` from the driver
 <!-- fuzz-410-table:begin -->
 | target | run | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |
 |---|---|---|---|---|---|---|---|---|
-| `fuzz_advanced_blocks` | merM | 12600 | 285,067,164 | 22,624 | 507 | 57 / 343 | 0 | running (also mercury 7200 s) |
+| `fuzz_advanced_blocks` | merM | 14400 | 380,269,951 | 26,407 | 513 | 57 / 377 | 0 | done (also mercury 7200 s) |
 | `fuzz_budget_walk` | macBm | 14400 | 537,785,687 | 37,346 | 454 | 41 / 211 | 0 | done (also macB 5400 s) |
 | `fuzz_calibration` | macA | 14400 | 164,258,940 | 11,406 | 462 | 71 / 1058 | 0 | done |
-| `fuzz_component_streams` | merM | 12600 | 120,997,363 | 9,602 | 422 | 9 / 204 | 0 | running (also mercury 7200 s) |
-| `fuzz_directory_traversal` | merM | 12600 | 73,488,757 | 5,832 | 533 | 257 / 1469 | 0 | running (also mercury 7200 s) |
+| `fuzz_component_streams` | merM | 14400 | 157,697,704 | 10,951 | 422 | 9 / 207 | 0 | done (also mercury 7200 s) |
+| `fuzz_directory_traversal` | merM | 14400 | 99,328,760 | 6,897 | 533 | 257 / 1571 | 0 | done (also mercury 7200 s) |
 | `fuzz_fill_paint` | macA | 14400 | 852,021,178 | 59,168 | 519 | 45 / 1033 | 0 | done |
-| `fuzz_header` | merM | 10800 | 245,889,526 | 22,767 | 517 | 257 / 555 | 0 | running (also mercury 7200 s) |
-| `fuzz_immediate_blocks` | merM | 10800 | 567,280,013 | 52,525 | 507 | 46 / 91 | 0 | running (also mercury 7200 s) |
+| `fuzz_header` | merM | 14400 | 488,712,149 | 33,938 | 556 | 257 / 646 | 0 | done (also mercury 7200 s) |
+| `fuzz_immediate_blocks` | merM | 14400 | 1,126,786,787 | 78,249 | 507 | 46 / 91 | 0 | done (also mercury 7200 s) |
 | `fuzz_raster_archive` | macA | 14400 | 22,615,812 | 1,570 | 763 | 1091 / 3839 | 0 | done |
-| `fuzz_raster_headers` | merM | 10800 | 546,638,269 | 50,614 | 506 | 147 / 863 | 0 | running (also mercury 7200 s) |
-| `fuzz_raster_index` | merM | 10800 | 559,817,693 | 51,834 | 413 | 69 / 103 | 0 | running (also mercury 5400 s) |
+| `fuzz_raster_headers` | merM | 14400 | 1,016,965,495 | 70,622 | 506 | 147 / 1230 | 0 | done (also mercury 7200 s) |
+| `fuzz_raster_index` | merM | 14400 | 978,657,434 | 67,962 | 413 | 69 / 103 | 0 | done (also mercury 5400 s) |
 | `fuzz_raster_plan` | macA | 14400 | 7,890,117 | 547 | 404 | 16 / 178 | 0 | done |
 | `fuzz_scene_plan` | macBm | 14400 | 113,141,103 | 7,857 | 533 | 122 / 654 | 0 | done (also macB 5400 s) |
-| `fuzz_source_revision` | macBm | 12600 | 2,562,414,449 | 203,366 | 487 | 47 / 61 | 0 | running (also macB 5400 s) |
-| `fuzz_spill_writer` | macBm | 12600 | 1,661,846 | 131 | 492 | 61 / 1944 | 0 | running (also macB 5400 s) |
+| `fuzz_source_revision` | macBm | 14400 | 2,147,483,647 | 149,130 | 487 | 47 / 61 | 0 | done (also macB 5400 s) |
+| `fuzz_spill_writer` | macBm | 14400 | 2,029,587 | 140 | 492 | 61 / 2109 | 0 | done (also macB 5400 s) |
 
-6 of 15 targets show 14400 s with no crash, 9 running, 0 stopped short, 0 with a crash or a bad exit.
+15 of 15 targets show 14400 s with no crash, 0 running, 0 stopped short, 0 with a crash or a bad exit.
 <!-- fuzz-410-table:end -->
 
 ## Seed corpus
