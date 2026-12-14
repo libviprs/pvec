@@ -19,6 +19,8 @@ Six cells, each its own bench-queue job, taken on MERCURY (linux-aarch64) with `
 
 A cell wins only against its reference and only by the margin `docs/bench/rules.toml` sets, with the A/A spread of `BASELINE.md` as the floor. Opt-level 3 against s is the pair `fat-cgu1` and `fat-cgu1-opts`. The wasm size is read from the same artefact as in `BASELINE.md`.
 
+The marshal runs all six with `tools/e26-turns.sh` (one process, six queue turns in the order of the table, output in `docs/bench/e26/`, a log per cell next to it). A failed cell stops the run and names its log.
+
 Each cell also records `cell.kv` (compiler, profile, the target features the compiler turns on) and `deps.txt` (the features of the decode and checksum dependencies, which says whether their own SIMD paths are on in that cell). The raw files of a cell land in `docs/bench/e26/CELL/`.
 
 ## Cells that lost
