@@ -1,6 +1,6 @@
 # E2.6b profile cells (pvec#399)
 
-Raw output of the six release profile cells, one directory per cell, written by `tools/e26-turns.sh`. Nothing is measured yet, so no cell directory exists. The matrix and the build paragraphs are in `docs/bench/PROFILES.md`.
+Raw output of the six release profile cells, one directory per cell, written by `tools/e26-turns.sh`. Measured on MERCURY on 2026-12-14, one repetition per cell; the wasm cells were measured again under node 24 after node 22 crashed on the codec measurement. The matrix and the build paragraphs are in `docs/bench/PROFILES.md`.
 
 Cells:
 

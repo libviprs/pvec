@@ -1,0 +1,8 @@
+cell=wasm-simd128
+target=wasm32-wasip1
+rustflags=-C target-feature=+simd128
+lto=fat
+codegen_units=1
+opt_level=s
+rustc=rustc_1.99.1_(58cf8f9c3_2026-10-13)
+cfg_target_features=target_feature="bulk-memory" target_feature="crt-static" target_feature="multivalue" target_feature="mutable-globals" target_feature="nontrapping-fptoint" target_feature="reference-types" target_feature="sign-ext" target_feature="simd128"

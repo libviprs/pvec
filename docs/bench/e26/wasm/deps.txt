@@ -1,0 +1,6 @@
+├── miniz_oxide feature "default"
+│   ├── miniz_oxide v0.9.1
+│   └── miniz_oxide feature "with-alloc"
+│       └── miniz_oxide v0.9.1 (*)
+└── xxhash-rust feature "xxh3"
+    └── xxhash-rust v0.8.19
