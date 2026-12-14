@@ -283,6 +283,11 @@ pub fn artifact_at(
     }
     let lay_out = |lists: Option<(u32, Vec<u8>)>| -> Result<Vec<u8>, String> {
         let mut w = ContainerWriter::with_options(config.clone(), options);
+        if let Some(bytes) =
+            std::env::var("PVEC_BENCH_LEAF_SUBBLOCK_BYTES").ok().and_then(|v| v.parse::<u32>().ok())
+        {
+            w.leaf_subblock_bytes(bytes);
+        }
         for (i, s) in shapes.iter().enumerate() {
             let cell = if matches!(s, Shape::Spline(_)) { 0 } else { cell_of[&(i as u32)] };
             push(&mut w, i, cell, s).map_err(|e| format!("entity {i} ({}): {e}", s.capability()))?;

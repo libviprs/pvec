@@ -40,6 +40,10 @@ name = "layout"
 harness = false
 
 [[bench]]
+name = "rejudge"
+harness = false
+
+[[bench]]
 name = "progressive"
 harness = false
 
