@@ -1,8 +1,6 @@
-//! The raster measurement (issue pvec#220): the P8.5 verdicts `directory-300ms` and `tier0-4s-5mbit` re-run with
-//! ten scanned sheets over the million-entity drawing, with the thresholds P8.5 pinned. The last test reads the
-//! recorded numbers and is red until the fixture has run on MARS and the rows are in `docs/bench/raster.csv`.
 #![allow(missing_docs)]
 
+use pvec_bench::harness::strip_pins;
 use pvec_bench::layout_bench::{Row, Status, parse_rows};
 use pvec_bench::progressive_bench::{DIRECTORY_MAX_S, TIER0_SLOW_MAX_S};
 use pvec_bench::raster_bench::{
@@ -67,28 +65,24 @@ fn the_fixture_is_a_valid_scan_over_the_drawing() {
     let r = scan([0.0, 0.0, 800.0, 600.0], &tiles);
     let [a, b, c, d, tx, ty] = r.placement.pixel_to_source;
     assert!(a > 0.0 && d < 0.0 && b == 0.0 && c == 0.0, "upright: y flips");
-    // the four corners of the sheet land on the corners of the drawing's box
     assert_eq!((tx, ty), (0.0, 600.0));
-    // 800 / 8192 and 600 / 6144 are exact in binary, so the corners land exactly
     assert_eq!(a * f64::from(SCAN.width), 800.0);
     assert_eq!(ty + d * f64::from(SCAN.height), 0.0);
 }
 
 #[test]
 fn a_sheet_costs_the_same_ranges_whatever_the_order_only_when_it_fits_one_run() {
-    // a sheet one tile across has one tile at every level: both orders give one range per viewport
     for hilbert in [true, false] {
         let v = ranges_per_viewport((512, 512), (256, 256), hilbert);
         assert!(v.iter().all(|&n| n == 1), "{v:?}");
     }
-    // a wide sheet: row-major makes a viewport of several tile rows several runs, never fewer than one
     let v = ranges_per_viewport((4096, 4096), (1024, 1024), false);
     assert!(v.iter().all(|&n| n >= 1) && v.iter().any(|&n| n > 1));
 }
 
 #[test]
 fn the_recorded_numbers_pass_both_verdicts_with_ten_rasters_over_the_million() {
-    let csv = fs::read_to_string(repo().join("docs/bench/raster.csv"))
+    let csv = fs::read_to_string(repo().join("docs/bench/p8/raster.csv"))
         .expect("docs/bench/raster.csv: the MARS run of tools/progressive-bench.sh with the raster entries is not in yet");
     let rows = parse_rows(&csv).unwrap_or_else(|e| panic!("{e}"));
     let verdicts = raster_verdicts(&rows);
@@ -96,4 +90,18 @@ fn the_recorded_numbers_pass_both_verdicts_with_ten_rasters_over_the_million() {
     for v in verdicts.iter().filter(|v| v.platform == X) {
         assert_eq!(v.status, Status::Pass, "{}: {}", v.id, v.detail);
     }
+}
+
+#[test]
+fn the_pinned_raster_rows_are_arm64_hold_the_ten_raster_entry_and_a_noted_gap_for_the_single_raster_one() {
+    let text = fs::read_to_string(repo().join("docs/bench/raster.csv")).expect("docs/bench/raster.csv");
+    let rows = parse_rows(&strip_pins(&text)).unwrap_or_else(|e| panic!("{e}"));
+    assert!(rows.iter().all(|r| r.platform == "linux-aarch64"));
+    let verdicts = raster_verdicts(&rows);
+    assert!(verdicts.iter().any(|v| v.platform == "linux-aarch64"), "no linux-aarch64 verdicts");
+    for v in &verdicts {
+        assert_ne!(v.status, Status::NotMeasured, "{}: {}", v.id, v.detail);
+    }
+    let gap: Vec<&Row> = rows.iter().filter(|r| r.entry == "architectural-1e6+r1").collect();
+    assert!(!gap.is_empty() && gap.iter().all(|r| r.value.is_none() && !r.note.trim().is_empty()));
 }

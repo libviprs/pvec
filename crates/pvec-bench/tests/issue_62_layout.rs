@@ -1,7 +1,6 @@
-//! Issue P8.3 (pvec#62): layouts, index designs and compression, measured on the pinned corpus against the
-//! alternatives they beat. The thresholds are pinned here before the first run, and a missed one has to be in the
-//! document as a result.
+#![allow(missing_docs)]
 
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{
     BLOCK_MAX_OFF_BEST, INDEX_MAX_BYTES_FACTOR, INDEX_MAX_FILE_SHARE, LINK_MBIT_PER_S, Row, SOA_MIN_SPEEDUP,
     Status, parse_rows, verdicts,
@@ -12,6 +11,7 @@ use std::path::PathBuf;
 
 const HEADER: &str = "table,entry,platform,arm,param,metric,value,note";
 const X: &str = "linux-x86_64";
+const A: &str = "linux-aarch64";
 const IDS: [&str; 5] = [
     "soa-3x-record",
     "index-vs-best-alternative",
@@ -25,16 +25,32 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+fn read(path: &str) -> String {
+    fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
 fn doc() -> String {
-    fs::read_to_string(repo().join("docs/bench/LAYOUT.md")).expect("docs/bench/LAYOUT.md")
+    read("docs/bench/p8/LAYOUT.md")
 }
 
 fn csv() -> String {
-    fs::read_to_string(repo().join("docs/bench/layout.csv")).expect("docs/bench/layout.csv")
+    read("docs/bench/p8/layout.csv")
 }
 
 fn rows() -> Vec<Row> {
     parse_rows(&csv()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn new_doc() -> String {
+    read("docs/bench/LAYOUT.md")
+}
+
+fn new_csv() -> String {
+    read("docs/bench/layout.csv")
+}
+
+fn new_rows() -> Vec<Row> {
+    parse_rows(&strip_pins(&new_csv())).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn r(table: &str, entry: &str, arm: &str, param: &str, metric: &str, value: f64) -> Row {
@@ -53,8 +69,6 @@ fn r(table: &str, entry: &str, arm: &str, param: &str, metric: &str, value: f64)
 fn status(rows: &[Row], id: &str) -> Option<Status> {
     verdicts(rows).into_iter().find(|v| v.id == id && v.platform == X).map(|v| v.status)
 }
-
-// ---------------------------------------------------------------- the thresholds, declared before the run
 
 #[test]
 fn the_thresholds_are_pinned_before_the_run() {
@@ -93,7 +107,6 @@ fn the_shipped_index_is_judged_on_ranges_and_bytes_against_the_best_alternative_
             r("index", e, "rtree-64-32", "mid", "bytes_mean", 2000.0),
         ]
     };
-    // the best alternative is 5 ranges and 1000 bytes, each taken from whichever arm is best at it
     assert_eq!(status(&mk(5.0, 1250.0), "index-vs-best-alternative"), Some(Status::Pass));
     assert_eq!(status(&mk(5.1, 1000.0), "index-vs-best-alternative"), Some(Status::Fail), "one range more");
     assert_eq!(
@@ -139,8 +152,6 @@ fn the_chosen_block_size_is_held_to_ten_percent_of_the_best_arm_at_both_scales()
 
 #[test]
 fn compression_is_judged_at_the_crossover_with_a_25_mbit_link_and_the_crossover_is_computed() {
-    // LZ4 saves (1 - ratio) of the bytes and decodes at `d` MiB/s: it wins on any link slower than
-    // (1 - ratio) * d MiB/s, which is (1 - ratio) * d * 8.388608 Mbit/s.
     let mk = |ratio: f64, d: f64| {
         vec![
             r("compression", "architectural-1e6", "lz4", "block", "ratio", ratio),
@@ -163,18 +174,15 @@ fn compression_is_judged_at_the_crossover_with_a_25_mbit_link_and_the_crossover_
     assert!(why.contains("Mbit/s"), "the crossover is printed: {why}");
 }
 
-// ---------------------------------------------------------------- the committed run
-
-#[test]
-fn the_csv_has_the_columns_and_the_mandatory_entries_in_every_table() {
-    assert_eq!(csv().lines().next(), Some(HEADER));
-    let rows = rows();
+fn has_the_mandatory_entries_and_arms(rows: &[Row], platform: &str) {
     for entry in MANDATORY {
         for table in ["decode", "index", "compression"] {
             assert!(
-                rows.iter()
-                    .any(|r| r.table == table && r.entry == entry && r.platform == X && r.value.is_some()),
-                "no {table} number for {entry} on x64"
+                rows.iter().any(|r| r.table == table
+                    && r.entry == entry
+                    && r.platform == platform
+                    && r.value.is_some()),
+                "no {table} number for {entry} on {platform}"
             );
         }
     }
@@ -210,8 +218,19 @@ fn the_csv_has_the_columns_and_the_mandatory_entries_in_every_table() {
 }
 
 #[test]
-fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpolation() {
-    for r in rows().iter().filter(|r| r.value.is_none()) {
+fn the_csv_has_the_columns_and_the_mandatory_entries_in_every_table() {
+    assert_eq!(csv().lines().next(), Some(HEADER));
+    has_the_mandatory_entries_and_arms(&rows(), X);
+}
+
+#[test]
+fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_the_mandatory_entries_on_arm64() {
+    assert_eq!(new_csv().lines().next(), Some(format!("{HEADER},{}", PIN_COLUMNS.join(",")).as_str()));
+    has_the_mandatory_entries_and_arms(&new_rows(), A);
+}
+
+fn gaps_carry_a_note(rows: &[Row]) {
+    for r in rows.iter().filter(|r| r.value.is_none()) {
         assert!(
             !r.note.trim().is_empty(),
             "{} / {} / {} / {} has no value and no note",
@@ -224,18 +243,38 @@ fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpol
 }
 
 #[test]
+fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpolation() {
+    gaps_carry_a_note(&rows());
+    gaps_carry_a_note(&new_rows());
+}
+
+fn corpus_digest() -> String {
+    pvec_corpus::sha256::hex_digest(read("crates/pvec-bench/benches/corpus/corpus.lock.json").as_bytes())
+}
+
+#[test]
 fn every_row_names_its_platform_and_the_corpus_digest_is_in_the_document() {
     assert!(rows().iter().all(|r| ["linux-x86_64", "linux-aarch64"].contains(&r.platform.as_str())));
-    let lock =
-        fs::read_to_string(repo().join("crates/pvec-bench/benches/corpus/corpus.lock.json")).expect("lock");
-    let digest = pvec_corpus::sha256::hex_digest(lock.as_bytes());
+    let digest = corpus_digest();
     assert!(doc().contains(&digest), "LAYOUT.md does not name the corpus.lock.json digest {digest}");
 }
 
 #[test]
-fn the_document_records_every_verdict_including_failures_and_states_finding_4_as_viewport_io() {
-    let d = doc();
-    let computed = verdicts(&rows());
+fn the_pinned_rows_are_all_arm64_at_one_commit_and_the_new_document_names_the_digest() {
+    let text = new_csv();
+    let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
+    let at = |c: &str| header.iter().position(|h| *h == c).unwrap_or_else(|| panic!("no {c} column"));
+    let commits: BTreeSet<&str> =
+        text.lines().skip(1).map(|l| l.split(',').nth(at("commit")).expect("commit")).collect();
+    assert_eq!(commits.len(), 1, "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(new_rows().iter().all(|r| r.platform == A));
+    let digest = corpus_digest();
+    assert!(new_doc().contains(&digest), "LAYOUT.md does not name the corpus.lock.json digest {digest}");
+}
+
+fn records_every_verdict(d: &str, rows: &[Row]) {
+    let computed = verdicts(rows);
     for id in IDS {
         assert!(computed.iter().any(|v| v.id == id), "the CSV yields no verdict for {id}");
     }
@@ -248,9 +287,24 @@ fn the_document_records_every_verdict_including_failures_and_states_finding_4_as
         let line = format!("- {} on {}: {label}", v.id, v.platform);
         assert!(d.contains(&line), "the document does not record `{line}`");
     }
+}
+
+#[test]
+fn the_document_records_every_verdict_including_failures_and_states_finding_4_as_viewport_io() {
+    let d = doc();
+    records_every_verdict(&d, &rows());
     assert!(d.contains("total viewport I/O"), "finding 4 is stated as total viewport I/O");
     assert!(d.contains("not a duplication score"), "and explicitly not as a duplication score");
     for needle in ["arm64", "native x64", "P8.7", "perf"] {
+        assert!(d.contains(needle), "LAYOUT.md never says {needle:?}");
+    }
+}
+
+#[test]
+fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
+    let d = new_doc();
+    records_every_verdict(&d, &new_rows());
+    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken"] {
         assert!(d.contains(needle), "LAYOUT.md never says {needle:?}");
     }
 }

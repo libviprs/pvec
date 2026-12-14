@@ -1,18 +1,19 @@
-//! Issue P8.5 (pvec#64): progressive coverage, measured as latency to coverage. The thresholds and the network
-//! model are pinned here before the first run, and a missed threshold has to be in the document as a result.
 #![allow(missing_docs)]
 
+use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{Row, Status, parse_rows};
 use pvec_bench::progressive_bench::{
     ARMS, Arm, DIRECTORY_MAX_S, IDS, PAN_MAX_DISCARD, PREVIEW_BUDGET_PX, PREVIEW_MAX_PX, RANGE_CONCURRENCY,
     REFINE_MAX_S, REPEAT_MAX_SPREAD, SCREEN_PX, TIER0_MAX_S, TIER0_SLOW_MAX_S, completions, coverage, spread,
     verdicts,
 };
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
 const HEADER: &str = "table,entry,platform,arm,param,metric,value,note";
 const X: &str = "linux-x86_64";
+const A: &str = "linux-aarch64";
 const E: &str = "architectural-1e6";
 const FAST: &str = "25mbit-60ms";
 const SLOW: &str = "5mbit-200ms";
@@ -21,16 +22,36 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+fn read(path: &str) -> String {
+    fs::read_to_string(repo().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
 fn doc() -> String {
-    fs::read_to_string(repo().join("docs/bench/PROGRESSIVE.md")).expect("docs/bench/PROGRESSIVE.md")
+    read("docs/bench/p8/PROGRESSIVE.md")
 }
 
 fn csv() -> String {
-    fs::read_to_string(repo().join("docs/bench/progressive.csv")).expect("docs/bench/progressive.csv")
+    read("docs/bench/p8/progressive.csv")
 }
 
 fn rows() -> Vec<Row> {
     parse_rows(&csv()).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn new_doc() -> String {
+    read("docs/bench/PROGRESSIVE.md")
+}
+
+fn new_csv() -> String {
+    read("docs/bench/progressive.csv")
+}
+
+fn new_rows() -> Vec<Row> {
+    parse_rows(&strip_pins(&new_csv())).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn corpus_digest() -> String {
+    pvec_corpus::sha256::hex_digest(read("crates/pvec-bench/benches/corpus/corpus.lock.json").as_bytes())
 }
 
 fn r(table: &str, entry: &str, arm: &str, param: &str, metric: &str, value: f64) -> Row {
@@ -58,8 +79,6 @@ fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.000_000_001
 }
 
-// ---------------------------------------------------------------- the thresholds, declared before the run
-
 #[test]
 fn the_thresholds_are_pinned_before_the_run() {
     assert_eq!(DIRECTORY_MAX_S, 0.3);
@@ -71,7 +90,6 @@ fn the_thresholds_are_pinned_before_the_run() {
     assert_eq!(REPEAT_MAX_SPREAD, 0.2);
     assert_eq!(RANGE_CONCURRENCY, 6);
     assert_eq!(SCREEN_PX, 1920.0);
-    // the writer's input, not a threshold: it is the checked-in default of pvec-stream, tuned in P8.6 from 0.5
     assert_eq!(PREVIEW_BUDGET_PX, 0.125);
 }
 
@@ -84,14 +102,10 @@ fn there_are_three_network_arms_as_the_issue_names_them() {
     assert_eq!((ARMS[2].mbit_per_s, ARMS[2].rtt_ms), (Some(5.0), 200.0));
 }
 
-// ---------------------------------------------------------------- the network model
-
 #[test]
 fn one_request_costs_a_round_trip_and_its_bytes_over_the_link() {
-    // 25 Mbit/s is 3,125,000 bytes/s: 312,500 bytes take 0.1 s, after 60 ms for the first byte.
     let t = completions(&ARMS[1], 0.0, &[312_500]);
     assert!(near(t[0], 0.16), "{t:?}");
-    // 5 Mbit/s is 625,000 bytes/s, and the round trip is 200 ms.
     let t = completions(&ARMS[2], 1.0, &[625_000]);
     assert!(near(t[0], 2.2), "{t:?}");
 }
@@ -105,7 +119,6 @@ fn requests_overlap_their_round_trips_up_to_the_concurrency_limit() {
 
 #[test]
 fn requests_share_the_one_link_and_do_not_get_more_bandwidth_by_overlapping() {
-    // two requests of one second of link each: the bytes of the second move after the first's.
     let t = completions(&ARMS[1], 0.0, &[3_125_000, 3_125_000]);
     assert!(near(t[0], 1.06), "{t:?}");
     assert!(near(t[1], 2.06), "{t:?}");
@@ -116,8 +129,6 @@ fn a_local_file_has_no_network_time() {
     assert_eq!(completions(&ARMS[0], 0.25, &[1 << 20, 5]), vec![0.25, 0.25]);
     assert!(completions(&Arm { name: "x", mbit_per_s: Some(1.0), rtt_ms: 0.0 }, 0.0, &[]).is_empty());
 }
-
-// ---------------------------------------------------------------- the metrics
 
 #[test]
 fn coverage_is_represented_over_intersecting_and_an_empty_viewport_is_complete() {
@@ -131,8 +142,6 @@ fn the_repeat_spread_is_the_range_over_the_median() {
     assert!(near(spread(&[1.0, 1.1, 1.2]), 0.2 / 1.1));
     assert_eq!(spread(&[2.0, 2.0, 2.0]), 0.0);
 }
-
-// ---------------------------------------------------------------- the verdicts
 
 #[test]
 fn directory_ready_is_judged_at_300_ms_on_the_architectural_million() {
@@ -216,12 +225,7 @@ fn stage_times_may_vary_by_at_most_a_fifth_across_three_repeat_runs() {
     );
 }
 
-// ---------------------------------------------------------------- the committed run
-
-#[test]
-fn the_csv_has_the_columns_and_every_mandatory_entry_has_all_four_stages_on_every_arm() {
-    assert_eq!(csv().lines().next(), Some(HEADER));
-    let rows = rows();
+fn has_every_mandatory_entry_with_all_four_stages_on_every_arm(rows: &[Row], platform: &str) {
     for entry in [E, "spline-heavy-1e6", "spline-heavy-1e5", "huge-coordinate-1e5"] {
         for arm in ARMS {
             for metric in
@@ -230,11 +234,11 @@ fn the_csv_has_the_columns_and_every_mandatory_entry_has_all_four_stages_on_ever
                 assert!(
                     rows.iter().any(|r| r.table == "stage"
                         && r.entry == entry
-                        && r.platform == X
+                        && r.platform == platform
                         && r.arm == arm.name
                         && r.metric == metric
                         && r.value.is_some()),
-                    "no {metric} for {entry} on {} on x64",
+                    "no {metric} for {entry} on {} on {platform}",
                     arm.name
                 );
             }
@@ -252,8 +256,19 @@ fn the_csv_has_the_columns_and_every_mandatory_entry_has_all_four_stages_on_ever
 }
 
 #[test]
-fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpolation() {
-    for r in rows().iter().filter(|r| r.value.is_none()) {
+fn the_csv_has_the_columns_and_every_mandatory_entry_has_all_four_stages_on_every_arm() {
+    assert_eq!(csv().lines().next(), Some(HEADER));
+    has_every_mandatory_entry_with_all_four_stages_on_every_arm(&rows(), X);
+}
+
+#[test]
+fn the_pinned_csv_has_the_old_header_plus_the_pin_columns_and_the_same_coverage_on_arm64() {
+    assert_eq!(new_csv().lines().next(), Some(format!("{HEADER},{}", PIN_COLUMNS.join(",")).as_str()));
+    has_every_mandatory_entry_with_all_four_stages_on_every_arm(&new_rows(), A);
+}
+
+fn gaps_carry_a_note(rows: &[Row]) {
+    for r in rows.iter().filter(|r| r.value.is_none()) {
         assert!(
             !r.note.trim().is_empty(),
             "{} / {} / {} / {} has no value and no note",
@@ -266,24 +281,54 @@ fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpol
 }
 
 #[test]
+fn an_arm_that_could_not_run_is_a_row_with_no_value_and_a_note_never_an_interpolation() {
+    gaps_carry_a_note(&rows());
+    gaps_carry_a_note(&new_rows());
+}
+
+#[test]
 fn every_row_names_its_platform_and_the_corpus_digest_is_in_the_document() {
     assert!(rows().iter().all(|r| ["linux-x86_64", "linux-aarch64"].contains(&r.platform.as_str())));
-    let lock =
-        fs::read_to_string(repo().join("crates/pvec-bench/benches/corpus/corpus.lock.json")).expect("lock");
-    let digest = pvec_corpus::sha256::hex_digest(lock.as_bytes());
+    let digest = corpus_digest();
     assert!(doc().contains(&digest), "PROGRESSIVE.md does not name the corpus.lock.json digest {digest}");
 }
 
 #[test]
-fn the_document_records_every_verdict_including_failures() {
-    let d = doc();
-    let computed = verdicts(&rows());
+fn the_pinned_rows_are_all_arm64_at_one_commit_and_the_new_document_names_the_digest() {
+    let text = new_csv();
+    let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();
+    let at = header.iter().position(|h| *h == "commit").expect("a commit column");
+    let commits: BTreeSet<&str> =
+        text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
+    assert_eq!(commits.len(), 1, "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(new_rows().iter().all(|r| r.platform == A));
+    let digest = corpus_digest();
+    assert!(new_doc().contains(&digest), "PROGRESSIVE.md does not name the corpus.lock.json digest {digest}");
+}
+
+fn records_every_verdict(d: &str, rows: &[Row]) {
+    let computed = verdicts(rows);
     for id in IDS {
         assert!(computed.iter().any(|v| v.id == id), "the CSV yields no verdict for {id}");
     }
     for v in computed {
         let line = format!("- {} on {}: {}", v.id, v.platform, v.status.label());
         assert!(d.contains(&line), "the document does not record `{line}`");
+    }
+}
+
+#[test]
+fn the_document_records_every_verdict_including_failures() {
+    records_every_verdict(&doc(), &rows());
+}
+
+#[test]
+fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
+    let d = new_doc();
+    records_every_verdict(&d, &new_rows());
+    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken", "display fidelity"] {
+        assert!(d.contains(needle), "PROGRESSIVE.md never says {needle:?}");
     }
 }
 

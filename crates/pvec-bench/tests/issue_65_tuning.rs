@@ -1,11 +1,3 @@
-//! Issue P8.6 (pvec#65, and pvec#192 for the thresholds that failed): the tuning log, and what it has to
-//! be true to.
-//!
-//! These were written before the first parameter changed. They hold `docs/bench/TUNING.md` to the rules of
-//! the issue: one row per change with a measured metric behind it, the checked-in defaults equal to the log,
-//! a net improvement on two of the four headline metrics, no unexplained regression over 5%, and every
-//! threshold the committed runs still miss written down as missed. They do not loosen anything: a threshold
-//! that is met is asserted met, and one that is not is asserted listed.
 #![allow(missing_docs)]
 
 use pvec_bench::{geometry_bench, layout_bench, progressive_bench, step_bench};
@@ -33,7 +25,6 @@ fn log() -> String {
     read("docs/bench/TUNING.md")
 }
 
-/// The cells of the table under `## heading`, header and rule rows dropped, backticks stripped.
 fn table(doc: &str, heading: &str) -> Vec<Vec<String>> {
     let mut lines = doc.lines().skip_while(|l| l.trim() != format!("## {heading}")).skip(1);
     let mut rows = Vec::new();
@@ -64,23 +55,23 @@ fn section(doc: &str, heading: &str) -> String {
     body.join("\n")
 }
 
-/// Every verdict of the four committed reports as `(id, platform, label, detail)`.
 fn committed_verdicts() -> Vec<(String, String, &'static str, String)> {
     let mut out = Vec::new();
     let rows = progressive_rows();
     for v in progressive_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }
-    let rows = layout_bench::parse_rows(&read("docs/bench/layout.csv")).unwrap_or_else(|e| panic!("{e}"));
+    let rows = layout_bench::parse_rows(&read("docs/bench/p8/layout.csv")).unwrap_or_else(|e| panic!("{e}"));
     for v in layout_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }
-    let rows = geometry_bench::parse_rows(&read("docs/bench/geometry.csv")).unwrap_or_else(|e| panic!("{e}"));
+    let rows =
+        geometry_bench::parse_rows(&read("docs/bench/p8/geometry.csv")).unwrap_or_else(|e| panic!("{e}"));
     for v in geometry_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }
     let rows =
-        step_bench::parse_rows(&read("docs/bench/step_comparison.csv")).unwrap_or_else(|e| panic!("{e}"));
+        step_bench::parse_rows(&read("docs/bench/p8/step_comparison.csv")).unwrap_or_else(|e| panic!("{e}"));
     for v in step_bench::verdicts(&rows) {
         out.push((v.id.to_string(), v.platform, v.status.label(), v.detail));
     }
@@ -88,7 +79,7 @@ fn committed_verdicts() -> Vec<(String, String, &'static str, String)> {
 }
 
 fn progressive_rows() -> Vec<layout_bench::Row> {
-    layout_bench::parse_rows(&read("docs/bench/progressive.csv")).unwrap_or_else(|e| panic!("{e}"))
+    layout_bench::parse_rows(&read("docs/bench/p8/progressive.csv")).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn label(id: &str, platform: &str) -> &'static str {
@@ -98,8 +89,6 @@ fn label(id: &str, platform: &str) -> &'static str {
         .map(|v| v.2)
         .unwrap_or_else(|| panic!("no verdict {id} on {platform} in the committed reports"))
 }
-
-// ---------------------------------------------------------------- the log
 
 #[test]
 fn the_log_exists_and_states_the_rule_that_an_unmeasured_parameter_is_not_tuned_here() {
@@ -185,7 +174,6 @@ fn the_checked_in_defaults_are_the_new_values_of_the_log() {
             .unwrap_or_else(|| panic!("row `{param}` names a parameter the test cannot read from the code"));
         assert_eq!(value, new, "{param}: the code says {value}, the log says {new}");
     }
-    // a default that is not in the log was changed without a row, or never tuned: unchanged ones are listed
     let unchanged = section(&log(), "Not tuned");
     for (name, value) in &actual {
         if !logged.contains(name) {
@@ -195,7 +183,6 @@ fn the_checked_in_defaults_are_the_new_values_of_the_log() {
             );
         }
     }
-    // the codec ids are the ones the file records
     assert_eq!(Codec::from_id(Codec::Deflate.id()), Some(Codec::Deflate));
 }
 
@@ -225,8 +212,6 @@ fn the_headline_metrics_improve_on_at_least_two_of_four_and_no_regression_over_5
     }
     assert!(better >= 2, "{better} of 4 headline metrics improved");
 }
-
-// ---------------------------------------------------------------- what the committed runs say
 
 #[test]
 fn the_progressive_thresholds_the_tuning_meets_are_met_on_both_platforms() {

@@ -1,6 +1,6 @@
 # E1.4 baseline rows and A/A runs (pvec#334)
 
-Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1) at the pinned commit `c7650a9461fdc03692659366e7140449bea94897`, taken from a clean tree through the bench queue (jobs `pvec-e14-aa-*` and `pvec-e14-baseline-*`, 2026-12-12 22:48Z to 2026-12-13 05:36Z). Every row carries the pin columns. The older reports (`layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and the Markdown next to them) stay as history and are not touched here.
+Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1) at the pinned commit `c7650a9461fdc03692659366e7140449bea94897`, taken from a clean tree through the bench queue (jobs `pvec-e14-aa-*` and `pvec-e14-baseline-*`, 2026-12-12 22:48Z to 2026-12-13 05:36Z). Every row carries the pin columns. The P8 reports that used to sit at the names `layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and `raster.csv` (and the four Markdown reports next to them) are archived byte for byte in `p8/`; the files at those names are now the arm64 baseline of these rows.
 
 ## Where the rows are
 
@@ -14,7 +14,7 @@ Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M
 
 ## What is missing or wrong
 
-- **The baseline progressive run was done in a later turn.** The first attempt timed out in prepare (rc=124, `BH_TIMEOUT` 3000); the rerun with `BH_TIMEOUT` 7200 gave 6,413 rows, the same count as its A/A twin. The three `issue_e14_baseline_rows` tests stay `#[ignore]`d until the five reports are regenerated from the committed rows. #334 stays open for this.
+- **The baseline progressive run was done in a later turn.** The first attempt timed out in prepare (rc=124, `BH_TIMEOUT` 3000); the rerun with `BH_TIMEOUT` 7200 gave 6,413 rows, the same count as its A/A twin. The five reports are regenerated from the committed rows (see the section at the end).
 - **The baseline layout rows were disturbed and are replaced.** `e14/baseline-rerun/linux-aarch64/layout.rows.csv` (job `pvec-e14-baseline-layout`, pin `c7650a9`, 09:07Z to 09:15Z 2026-12-13, quiet host) is the authoritative baseline layout for every A/B. The first layout file in `e14/baseline/` stays only as history. The geometry rows below are still the disturbed ones.
 - **The baseline layout and geometry rows were disturbed.** Other workers ran one or two CPU-bound containers on MERCURY while they were measured (load up to 8 on 6 CPUs). Counts are exact and unaffected (bytes, ranges, allocations, index bytes: the A/A spread is 0). Times are not clean. Against the first A/A run, the median case of the layout `entities_per_s` differs by 77 percent, and `step` shows the same thing: the first A/A run reads 0.051 ms for the arc-seam viewport p95, the second 0.007 ms, the baseline 0.007 ms. A quiet rerun of the baseline layout (about 25 minutes) is the first thing to do before any before and after on a time.
 - **The baseline step window had a 30 second, 2 CPU container at about 05:05Z.** Its rows agree with the second A/A run, so I read them as inside the noise, but I did not prove it.
@@ -49,3 +49,11 @@ The baseline against the first A/A run on the same cases: layout `entities_per_s
 Four more MERCURY turns at main e34bc88 (one at c7650a9 for the progressive baseline), raw rows under `docs/bench/e14/`: the baseline progressive run (`baseline/linux-aarch64/progressive.rows.csv`, 6,413 rows, job `pvec-e14-baseline-progressive`, `BH_TIMEOUT` 7200, at the A/A's pinned commit c7650a9), the baseline geometry rerun (`baseline-rerun/linux-aarch64/geometry.rows.csv`, 920 rows), and the step baseline and step A/A with the wasm size fixed (`baseline-step-fixed`, `aa-step-fixed`, 15 rows a run). The step rows now carry `wasm_gz_bytes`: pvec 92,894 and step-hdf 152,677 in both runs, where the first step rows had none because `spikes/pvec-wasm-standin` did not compile (E0063, fixed in #433).
 
 The host was not quiet for these turns: the load on MERCURY was 14 to 17 during the geometry turn, and the step viewport p95 came out well above the first step baseline (architectural-1e3 pvec 0.66 ms against 0.135 ms, architectural-1e5 43.3 ms against 13.2 ms), so read the new step timings as disturbed. The size and count columns do not depend on load. The first step rows and rules.toml stand until a quiet rerun.
+
+## The five reports at their names (issue 334)
+
+`layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and `raster.csv` are the rows at the pinned commit `c7650a9`, with the pin columns: layout from `e14/baseline-rerun`, geometry, progressive and step from `e14/baseline`, raster as the raster entries of the progressive baseline. A cell that was not taken is a row with no value and a note: the 28 step entries beyond the four of the baseline, `architectural-1e6+r1`, and `wasm_gz_bytes` of the pvec arm (92,894 bytes at e34bc88 is in `e14/baseline-step-fixed`, #433). The four reports (`LAYOUT.md`, `GEOMETRY.md`, `PROGRESSIVE.md`, `STEP_COMPARISON.md`) are written from those rows; each has a "Moved since P8" list. The quiet geometry and step rows and the A/A pair are #492; the two numbers that read about five times worse than in P8 (SoA decode, bezier point_at) are #493.
+
+## x86_64 rows: not taken
+
+E1.4 takes arm64 only (the issue says the x64 columns stay as history and a verdict is judged on arm64), and benchmarks run on MERCURY only. The x86_64 rows are in `p8/` as history. Trigger to take them: the owner names an amd64 benchmark host. Until then there is no x86_64 baseline and no issue for it.
