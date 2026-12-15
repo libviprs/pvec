@@ -209,3 +209,32 @@ fn adr_0005_records_the_count_and_opens_no_capability() {
         assert!(addendum.contains(word), "{word}");
     }
 }
+
+#[test]
+fn the_red_is_accepted_for_0_2_0_and_the_row_stays_not_frozen_with_a_pointer_to_the_next_issue() {
+    let adr = repo_file("docs/adr/0005-spatial-index.md");
+    let (_, addendum) =
+        adr.split_once("## Addendum, 15 December 2026 (issue 518)").expect("the addendum heading");
+    assert!(addendum.contains("The red is accepted for 0.2.0."));
+    assert!(addendum.contains("issue 522"));
+    assert!(!addendum.contains("not decided here"));
+
+    let doc = repo_file("docs/bench/WHOLE-CHUNK.md");
+    assert!(doc.contains("accepted for 0.2.0"));
+    assert!(doc.contains("pvec#522"));
+    assert!(!doc.contains("is not decided here"));
+
+    let freeze = repo_file("docs/FREEZE-v1.md");
+    let row = freeze.lines().find(|l| l.starts_with("| spatial index")).expect("the index row");
+    let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+    assert_eq!(cells[5], "NOT FROZEN", "{row}");
+    for word in ["docs/bench/WHOLE-CHUNK.md", "accepted for 0.2.0 and not frozen", "pvec#522"] {
+        assert!(cells[4].contains(word), "{word}");
+    }
+    assert!(!cells[4].contains("what is next is pvec#517 and pvec#518"));
+
+    let release = repo_file("docs/RELEASE-0.2.0.md");
+    assert!(release.contains("The index gate is red in 0.2.0 and accepted as such"));
+    assert!(release.contains("#522"));
+    assert!(!release.contains("lives on in #517 and #518"));
+}
