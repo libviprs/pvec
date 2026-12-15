@@ -44,6 +44,10 @@ name = "rejudge"
 harness = false
 
 [[bench]]
+name = "leafgate"
+harness = false
+
+[[bench]]
 name = "progressive"
 harness = false
 
