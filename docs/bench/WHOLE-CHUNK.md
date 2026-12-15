@@ -123,4 +123,4 @@ Of the 48 points in the sweep (39 new, 9 controls), none passes both halves on a
 
 * The tables are worth 3.6 ranges on architectural-1e6 and they are not enough: even with every table read in one range the entry sits 1.48 ranges over the best alternative, and the 137.5 run reads are what is left.
 * Nothing passed, so there is no ADR for a layout, no capability id and no timed turn. This is the last spike: no fourth layout spike follows from this issue.
-* This is a written stop. The ADR 0005 addendum draft says what the owner decides: whether the reversal threshold applies, or what the gate should ask instead. I did not change the gate or any threshold.
+* This is a written stop, and no fourth layout spike follows. The ADR 0005 addendum of issue 522 records it and settles nothing: the owner decides, in a later addendum, whether the red is accepted for v1, whether the gate should ask something else, or whether a layout is designed as a new capability. I did not change the gate or any threshold.
