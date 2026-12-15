@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec_components::SourceRevision;
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};
 use pvec_container::{Bounds, LengthUnit, Metadata};

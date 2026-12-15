@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec_capabilities::{CapabilityId, Reader, Registry, Version, ids};
 use pvec_components::*;
 use pvec_container::directory::BlockKind;

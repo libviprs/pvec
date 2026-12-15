@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 #[path = "../../pvec-container/tests/support/mod.rs"]
 mod support;
 

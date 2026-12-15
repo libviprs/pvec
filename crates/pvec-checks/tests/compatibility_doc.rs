@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec_capabilities::{
     DEPRECATED_MIN_MINORS, Registry, Snapshot, WRITE_DISABLED_MIN_MINORS, lint_transition,
 };

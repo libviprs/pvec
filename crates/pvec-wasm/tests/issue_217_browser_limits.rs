@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec::{Bounds2, Curve, EntityId, Manifest, PvecReader, PvecWriter};
 use pvec_container::limits::Limits;
 use pvec_container::reader::{BlockId, ContainerReader, ReaderConfig};

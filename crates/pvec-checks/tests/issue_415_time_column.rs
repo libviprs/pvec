@@ -9,7 +9,8 @@ fn adr() -> String {
 
 fn amendment() -> String {
     let text = adr();
-    let from = text.find("## Amendment 2026-12-14: the time column, priced").expect("the time column amendment");
+    let from =
+        text.find("## Amendment 2026-12-14: the time column, priced").expect("the time column amendment");
     let rest = &text[from + 3..];
     let to = rest.find("\n## ").map_or(rest.len(), |i| i + 3);
     text[from..from + to].to_string()
@@ -18,7 +19,18 @@ fn amendment() -> String {
 #[test]
 fn issue_415_the_time_column_has_a_row_for_every_curve_type() {
     let a = amendment();
-    for curve in ["line", "polyline", "circle", "ellipse", "trimmed", "composite", "bezier", "bspline3", "bspline7", "nurbs"] {
+    for curve in [
+        "line",
+        "polyline",
+        "circle",
+        "ellipse",
+        "trimmed",
+        "composite",
+        "bezier",
+        "bspline3",
+        "bspline7",
+        "nurbs",
+    ] {
         assert!(a.contains(&format!("| {curve} | ")), "no row for {curve}");
     }
 }
@@ -26,7 +38,9 @@ fn issue_415_the_time_column_has_a_row_for_every_curve_type() {
 #[test]
 fn issue_415_the_amendment_prices_decode_and_the_transform_and_names_its_sources() {
     let a = amendment();
-    for needle in ["docs/bench/geometry.csv", "docs/bench/PROFILES.md", "48 bytes", "1.7 bytes", "rotation-scale"] {
+    for needle in
+        ["docs/bench/geometry.csv", "docs/bench/PROFILES.md", "48 bytes", "1.7 bytes", "rotation-scale"]
+    {
         assert!(a.contains(needle), "the amendment does not mention {needle}");
     }
 }
