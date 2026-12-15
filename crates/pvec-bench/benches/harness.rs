@@ -1,5 +1,8 @@
-//! The baseline harness commands.
-use pvec_bench::harness::{PIN_COLUMNS, Pins, aa_rules, pin_csv, strip_pins};
+#![allow(missing_docs)]
+
+use pvec_bench::harness::{
+    LoadRun, PIN_COLUMNS, Pins, aa_rules, export, fixture_digest, pin_csv, strip_pins,
+};
 use pvec_bench::layout_bench::{HEADER, Row};
 use pvec_bench::{bounds, viewports};
 use pvec_container::directory::BlockKind;
@@ -133,6 +136,16 @@ fn main() {
                 .unwrap_or_else(|e| panic!("{e}"))
         ),
         Some("strip") => print!("{}", strip_pins(&read(1))),
+        Some("export") => {
+            let load = LoadRun::parse(&read(2)).unwrap_or_else(|e| panic!("{e}"));
+            let get = |k: &str| std::env::var(format!("PVEC_EXPORT_{}", k.to_uppercase())).ok();
+            let (doc, unfilled) =
+                export(&read(1), &load, get, fixture_digest).unwrap_or_else(|e| panic!("{e}"));
+            println!("{}", doc.render());
+            if !unfilled.is_empty() {
+                eprintln!("fields the rows never had: {}", unfilled.join(", "));
+            }
+        }
         Some("aa-rules") => {
             let texts: Vec<String> = (1..a.len()).map(read).collect();
             let pairs: Vec<(&str, &str)> = texts.chunks(2).map(|p| (p[0].as_str(), p[1].as_str())).collect();
@@ -153,7 +166,7 @@ fn main() {
             }
         }
         _ => eprintln!(
-            "usage: harness pin|strip CSV | aa-rules A B | memory|prefetch ENTRY OUT PLATFORM | header ({} pin columns)",
+            "usage: harness pin|strip CSV | export CSV LOAD | aa-rules A B | memory|prefetch ENTRY OUT PLATFORM | header ({} pin columns)",
             PIN_COLUMNS.len()
         ),
     }
