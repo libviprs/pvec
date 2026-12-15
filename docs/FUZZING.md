@@ -48,7 +48,7 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 `fuzz_budget_walk` is the seventeenth (issue 350, `HostBudget` of pvec#337). Its seeds are nine scripts by hand (nothing refused, the host refusing, the local ceiling refusing, both, a drop of nothing, a host with a cap of zero) and thirty-two from a fixed generator. They run in `cargo test -p pvec-fuzz --test targets` and `--test issue_e43_targets` and reach `ok`, `host`, `local` and `both`. It runs in `tools/fuzz.sh` with the others. It has not run under libFuzzer yet.
 
-Owed from issue 350, and not built here: the sub-block table (pvec#344 has not landed). `fuzz_decompress_boundary` is extended over `decompress_into` and a recycled buffer (pvec#336). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) already cover those two rows of the issue. The four hour run per target has not been made.
+Issue 350 asked for four more things. `fuzz_leaf_subblocks` is built (capability 31, pvec#430) and `fuzz_decompress_boundary` is extended over `decompress_into` and a recycled buffer (pvec#336). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) cover the other two rows. The four hour run per target has been made, see the run of issue 410 below. If pvec#488 changes the leaf sub-block code, `fuzz_leaf_subblocks` needs its four hours again.
 
 ## Run of issue 410 (2026-12-13)
 
