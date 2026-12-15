@@ -113,6 +113,37 @@ Open at the time of writing, from the EPIC E checklist (#330) and the acceptance
 * Packaging: no crate has a `readme` field or a README, and no package carries the license text although `license = "MIT"` is set. crates.io accepts both, but the registry pages will be empty and the MIT notice is not shipped. Adding the files is a small change that should land before the bump.
 * A `LICENSE` and `readme` decision, a signed or annotated tag decision and the registry token are the maintainer's.
 
+## Full-suite record
+
+Run on pvec main at `40e60268`, 2026-12-15, 19:53Z to 21:58Z. This is the gate (`tools/gate.sh`, command by command) split into tasks so each one resumes and a failed one retries once. No bump, no tag, no publish. The nine-crate dry run below is the same one the bump plan describes, with `--locked`.
+
+| Host | Image | Limits |
+|---|---|---|
+| arm64 | `rust:1.99.1-bookworm` (clippy, rustfmt and wasm32 added by rustup in the container) | 2 CPUs, 3 GB, no swap |
+| amd64 | `pvec-rust:1.99.1` | 2 CPUs, 6 GB, no swap |
+
+| Task | arm64 | amd64 |
+|---|---|---|
+| `tools/exponent-check.sh`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, wasm32 build of `pvec-geometry` and `pvec-container` | pass | pass |
+| spikes (fmt, clippy `-D warnings`, test per spike) | 12 of 12 run pass, 66 tests; `step-hdf` skipped, that image has no libhdf5 | 13 of 13 pass, 72 tests, `step-hdf` included |
+| shard 1: numeric, geometry, entity, capabilities, codec, components, testkit, hermetic, sources, scene, interchange, fuzz | 1033 passed, 0 failed, 7 ignored | same counts |
+| shard 2: container, stream, facade, wasm, harness, conformance, corpus | 1469 passed, 0 failed, 11 ignored | same counts |
+| shard 3: checks | 197 passed, 0 failed | same counts |
+| shard 4: bench | 226 passed, 0 failed, 11 ignored | same counts |
+| `cargo publish --dry-run --locked --allow-dirty` for the nine crates at 0.2.0 | exit 0, 9 of 9 reach "aborting upload due to dry run" | same |
+
+Each host: 2925 passed, 0 failed, 29 ignored over the four shards, plus the spike tests. `issue_e42_walk` passes with `PVEC_OLD_READER` set by the gate wiring (`tools/compat-old-reader.sh`, release build). No flakes, no retries. The only warning is the known "only one of license or license-file is necessary" on each manifest.
+
+`step-hdf` runs only in the amd64 gate image, so on arm64 it is not covered by this record.
+
+### The earlier red gate
+
+The first run, on main at `d6c36c84`, was red on both architectures: 5 real test failures (registry snapshots for ids 30, 31 and 32, `source_revision` rows in the `gml_21` and `step_19` tables, and the owned-kinds count), `PVEC_OLD_READER` not set by the gate script, rustfmt diffs in two checks tests, 29 clippy `missing_docs` errors on integration test crate roots, and four spikes whose `Cargo.lock` could not satisfy `--locked`. #529 and its four PRs fixed those, and the run above is the rerun on the result.
+
+### libviprs
+
+The libviprs half of the record (gate F at the `epic-e` tip, release PR libviprs#1923) is added when that run finishes.
+
 ## Not done by this change
 
 * No version was bumped, no tag was created or signed, no crate was published, no token was used.
