@@ -68,7 +68,7 @@ whoever tags v1 does not have to read the history to find them.
 
 ## What is outstanding, and not decided here
 
-* The 4 hour fuzz run (pvec#190, pvec#350, issue 410) finished for all nineteen targets with no crash, and `tools/fuzz-table.sh --check` passes, so the security row is FROZEN. `docs/FUZZING.md` lists what the shorter runs do not claim, and the coverage note in the row (no target ran on both architectures) stands.
+* Closed: the 4 hour fuzz run (pvec#190, pvec#350, issue 410) finished for all twenty-one targets (nineteen in the issue 410 table, `fuzz_vector_plan` and `fuzz_decompress_boundary` in the issue 350 run) with no crash, and `tools/fuzz-table.sh --check` passes, so the security row is FROZEN. `docs/FUZZING.md` lists what the shorter runs do not claim, and the coverage note in the row (in the issue 410 run no target ran on both architectures) stands.
 * The C/FFI header is deferred. v1 ships no C header, following the C/FFI ADR, which is itself still Proposed.
 * The EPIC L decision (whether the analytic PVec path or L's tessellated DWG, MVT and PMTiles path is the default blueprint
   path) needs L's measured PMTiles numbers on the same drawings next to the P8.2 and P8.5 numbers. Those live in another
