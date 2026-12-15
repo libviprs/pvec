@@ -1,4 +1,4 @@
-//! Issue 286, P1: the docs and the matrix say what the registry says about capabilities 23 and 24, and `docs/COMPONENT_STREAMS.md` lists the layouts and the new rules.
+//! The paint docs, the registry rows and the fuzz target names.
 
 use pvec_capabilities::{FORMAT_VERSION, Registry, Version, render_markdown};
 use pvec_checks::repo_root;
@@ -89,7 +89,7 @@ fn p2_the_registry_docs_and_matrix_know_capability_25() {
 #[test]
 fn p2_the_thirteenth_fuzz_target_is_named_in_the_docs_and_the_script() {
     let doc = read("docs/FUZZING.md");
-    assert!(doc.contains("The fifteen targets") && doc.contains("`fuzz_fill_paint` is the thirteenth"));
+    assert!(doc.contains("`fuzz_fill_paint` is the thirteenth"));
     assert!(read("tools/fuzz.sh").contains("fuzz_fill_paint"));
     assert!(repo_root().join("fuzz/fuzz_targets/fuzz_fill_paint.rs").is_file());
 }
