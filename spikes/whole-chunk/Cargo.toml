@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "whole-chunk-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+pvec-fixtures = { path = "../fixtures" }
+spatial-index-spike = { path = "../spatial-index" }
+
+[[bin]]
+name = "measure"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3

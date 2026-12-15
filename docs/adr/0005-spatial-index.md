@@ -71,3 +71,10 @@ The open, directory, records and arenas reads do not depend on the index layout,
 Nothing else changed, and no threshold moved: the limit is still never more ranges than the best alternative and never over 1.25 times its bytes, `INDEX_MAX_BYTES_FACTOR`, `rules.toml` and `verdicts()` stay as they were, so the status the gate prints is unchanged. `docs/bench/index-accounting.csv` carries both accountings side by side, from the committed counts only, and `crates/pvec-bench/tests/issue_517_index_accounting.rs` recomputes every column from them.
 
 Re-judged on the shipped layout: the ranges half passes on 5 of 7 entries under the old accounting and on 7 of 7 under the new one (spline-heavy-1e5 and spline-heavy-1e6 were failing on the missing charge). The bytes half passes on 0 of 7 before and on 1 of 7 after (spline-heavy-1e6, 12,219,822 bytes against 1.25 times 13,519,964). The other six stay over on bytes by their hot blocks alone, so the layout, not the count, is what fails them, and that is for the next design to answer before the v1 tag.
+
+
+## Addendum, 15 December 2026 (issue 518): the index gate against whole-chunk record reads and a leaf payload without per-type tables
+
+I tried the next layout under the accounting above, counts only, in `spikes/whole-chunk`: the non-hot reads stay the real reader's whole-chunk reads, and the hot payload is one table per leaf with mixed Hilbert (or STR) runs of 4 to 128 KiB, or the whole leaf, with no per-type tables. 42 points (candidate, run size, merge gap), the numbers in `docs/bench/whole-chunk-sweep.csv` and `docs/bench/whole-chunk-verdict.csv`, the reading in `docs/bench/WHOLE-CHUNK.md`.
+
+Points that pass both halves of `index-vs-best-alternative` on all seven entries: 0 of 42, and 0 by more than the model error. The best points pass 6 of 7 (Hilbert runs of 4 and 8 KiB at a 64 KiB gap: bytes 7 of 7, ranges 6 of 7, architectural-1e6 at 17.56 ranges against 12.46). Nothing else changed and no threshold moved, `verdicts()` and `rules.toml` are untouched, no capability id was taken and no timed turn was started. Whether the red stays accepted for this row is not decided here.
