@@ -6,14 +6,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-type Table = Vec<BTreeMap<String, String>>;
-
 fn repo_file(path: &str) -> String {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
     fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
 
-fn table(path: &str) -> Table {
+fn table(path: &str) -> Vec<BTreeMap<String, String>> {
     let text = repo_file(path);
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
@@ -33,8 +31,6 @@ fn num(row: &BTreeMap<String, String>, key: &str) -> f64 {
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
 }
-
-const FIXED_CLASSES: [&str; 4] = ["open", "spatialdirectory", "records", "arena"];
 
 #[test]
 fn the_thresholds_did_not_move() {
@@ -67,6 +63,7 @@ fn the_csv_has_one_row_per_index_entry_with_both_accountings_side_by_side() {
 
 #[test]
 fn the_new_columns_are_recomputed_from_the_committed_counts() {
+    let fixed_classes = ["open", "spatialdirectory", "records", "arena"];
     let real = table("docs/bench/leaf-gate-real.csv");
     let alts = table("docs/bench/leaf-gate-alts.csv");
     let classes = table("docs/bench/leaf-gate-classes.csv");
@@ -85,7 +82,7 @@ fn the_new_columns_are_recomputed_from_the_committed_counts() {
         let fixed = |key: &str| {
             mid_classes
                 .iter()
-                .filter(|c| FIXED_CLASSES.contains(&c["class"].as_str()))
+                .filter(|c| fixed_classes.contains(&c["class"].as_str()))
                 .map(|c| num(c, key))
                 .sum::<f64>()
                 / viewports
