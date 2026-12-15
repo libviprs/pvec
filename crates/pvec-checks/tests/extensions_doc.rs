@@ -1,4 +1,4 @@
-//! The extension governance document, the proposal template and the committed sample (issue P3.5).
+//! The extension governance document, the proposal template and the committed sample.
 
 use pvec_capabilities::*;
 use pvec_checks::*;
@@ -12,7 +12,6 @@ fn flat(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The sample with one `## heading` section removed.
 fn without_section(text: &str, heading: &str) -> String {
     let mut out = String::new();
     let mut skipping = false;
@@ -119,7 +118,7 @@ fn the_registry_with_the_sample_registered_still_validates_against_the_profile()
         })
         .collect();
     let mut r = Registry::v1();
-    let id = r.entries().len() as u32 + 1;
+    let id = r.next_id().get();
     let cap = Capability {
         id: CapabilityId::new(id),
         name: "sample_extension",
