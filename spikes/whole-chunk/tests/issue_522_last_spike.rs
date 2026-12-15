@@ -74,7 +74,9 @@ fn points() -> Vec<(String, String)> {
 
 #[test]
 fn the_thresholds_did_not_move() {
-    assert!(repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_BYTES_FACTOR: f64 = 1.25"));
+    assert!(
+        repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_BYTES_FACTOR: f64 = 1.25")
+    );
     let rules = repo_file("docs/bench/rules.toml");
     assert_eq!(rules.len(), 2623);
 }
@@ -94,12 +96,21 @@ fn the_class_table_says_where_the_ranges_of_every_entry_come_from_before_any_can
                 assert!(num(row, dropped) <= all + 1e-9, "{entry} {gap} {dropped}");
             }
             assert!(num(row, "touched_leaves") >= 1.0, "{entry} {gap}");
-            assert!(close(num(row, "ranges_per_touched_leaf") * num(row, "touched_leaves"), all), "{entry} {gap}");
+            assert!(
+                close(num(row, "ranges_per_touched_leaf") * num(row, "touched_leaves"), all),
+                "{entry} {gap}"
+            );
             assert!(num(row, "table_reads") >= num(row, "touched_leaves") - 1e-9, "{entry} {gap}");
         }
     }
-    let hot = rows.iter().find(|r| r["entry"] == "architectural-1e6" && r["gap_kib"] == "64").expect("the entry the gate lost");
-    assert!((num(hot, "ranges_all") - 17.56).abs() < 0.005, "the class table has to start from the 17.56 of #518");
+    let hot = rows
+        .iter()
+        .find(|r| r["entry"] == "architectural-1e6" && r["gap_kib"] == "64")
+        .expect("the entry the gate lost");
+    assert!(
+        (num(hot, "ranges_all") - 17.56).abs() < 0.005,
+        "the class table has to start from the 17.56 of #518"
+    );
 }
 
 #[test]
@@ -114,7 +125,10 @@ fn the_sweep_has_a_row_for_every_entry_candidate_size_and_gap_losers_included() 
             let n = rows
                 .iter()
                 .filter(|r| {
-                    r["entry"] == entry && r["candidate"] == *candidate && r["sub_kib"] == sub && r["gap_kib"] == gap
+                    r["entry"] == entry
+                        && r["candidate"] == *candidate
+                        && r["sub_kib"] == sub
+                        && r["gap_kib"] == gap
                 })
                 .count();
             assert_eq!(n, 1, "{entry} {candidate} {sub} {gap}");
@@ -159,8 +173,14 @@ fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_nu
                 .map(|a| num(a, key) + add)
                 .fold(f64::INFINITY, f64::min)
         };
-        assert!(close(num(&row, "same_gap_alt_ranges"), same("mid_ranges", num(base, "fixed_ranges"))), "{entry}");
-        assert!(close(num(&row, "same_gap_alt_bytes"), same("mid_bytes", num(base, "fixed_bytes"))), "{entry}");
+        assert!(
+            close(num(&row, "same_gap_alt_ranges"), same("mid_ranges", num(base, "fixed_ranges"))),
+            "{entry}"
+        );
+        assert!(
+            close(num(&row, "same_gap_alt_bytes"), same("mid_bytes", num(base, "fixed_bytes"))),
+            "{entry}"
+        );
         let (r, b) = (num(&row, "mid_ranges"), num(&row, "mid_bytes"));
         for (prefix, ar, ab) in [
             ("", num(&row, "gate_alt_ranges"), num(&row, "gate_alt_bytes")),
@@ -203,11 +223,14 @@ fn the_verdict_csv_is_the_count_of_entries_passing_per_point() {
         let rows: Vec<_> = sweep
             .iter()
             .filter(|r| {
-                r["candidate"] == v["candidate"] && r["sub_kib"] == v["sub_kib"] && r["gap_kib"] == v["gap_kib"]
+                r["candidate"] == v["candidate"]
+                    && r["sub_kib"] == v["sub_kib"]
+                    && r["gap_kib"] == v["gap_kib"]
             })
             .collect();
         assert_eq!(rows.len(), 7);
-        let count = |f: &dyn Fn(&BTreeMap<String, String>) -> bool| rows.iter().filter(|r| f(r)).count() as f64;
+        let count =
+            |f: &dyn Fn(&BTreeMap<String, String>) -> bool| rows.iter().filter(|r| f(r)).count() as f64;
         assert_eq!(num(v, "ranges_pass"), count(&|r| flag(r, "ranges_ok")));
         assert_eq!(num(v, "bytes_pass"), count(&|r| flag(r, "bytes_ok")));
         assert_eq!(num(v, "both_pass"), count(&|r| flag(r, "ranges_ok") && flag(r, "bytes_ok")));
@@ -235,7 +258,10 @@ fn the_doc_states_the_outcome_by_count_and_a_stop_is_written_as_a_stop() {
     let plain = points_passing("ranges_ok", "bytes_ok");
     let margin = points_passing("ranges_margin", "bytes_margin");
     assert_eq!(stated("Points that pass both halves on all seven entries: "), plain);
-    assert_eq!(stated("Points that pass both halves on all seven entries by more than the model error: "), margin);
+    assert_eq!(
+        stated("Points that pass both halves on all seven entries by more than the model error: "),
+        margin
+    );
     for word in ["no timing", "last spike", "model error"] {
         assert!(section.contains(word), "{word}");
     }

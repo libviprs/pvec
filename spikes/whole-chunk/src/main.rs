@@ -298,46 +298,63 @@ fn judge(ranges: f64, bytes: f64, alt_ranges: f64, alt_bytes: f64) -> [u8; 4] {
     [u8::from(ranges_ok), u8::from(bytes_ok), u8::from(ranges_margin), u8::from(bytes_margin)]
 }
 
+fn emit_row(
+    entry: &str,
+    reference: &Reference,
+    candidate: &str,
+    sub: u64,
+    gap_index: usize,
+    hot: Stats,
+    s: Stats,
+) {
+    let gap = GAPS_KIB[gap_index];
+    let at_gate = judge(s.mid_ranges, s.mid_bytes, reference.gate_ranges, reference.gate_bytes);
+    let same = judge(
+        s.mid_ranges,
+        s.mid_bytes,
+        reference.same_gap_ranges[gap_index],
+        reference.same_gap_bytes[gap_index],
+    );
+    println!(
+        "{entry},{candidate},{sub},{gap},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+        s.mid_ranges,
+        s.mid_bytes,
+        hot.mid_bytes,
+        reference.gate_ranges,
+        reference.gate_bytes,
+        at_gate[0],
+        at_gate[1],
+        at_gate[2],
+        at_gate[3],
+        reference.same_gap_ranges[gap_index],
+        reference.same_gap_bytes[gap_index],
+        same[0],
+        same[1],
+        same[2],
+        same[3],
+    );
+}
+
 fn sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
     const SUB_KIB: [u64; 6] = [4, 8, 16, 32, 64, 128];
     let w = world_of(entry, dump);
     let rects = rects_of(vp);
     let other = other_of(&format!("{dir}/{entry}.plain.other.csv"));
     let reference = reference_of(entry, docs);
-    let emit = |candidate: &str, sub: u64, gap_index: usize, hot: Stats, s: Stats| {
-        let gap = GAPS_KIB[gap_index];
-        let at_gate = judge(s.mid_ranges, s.mid_bytes, reference.gate_ranges, reference.gate_bytes);
-        let same = judge(
-            s.mid_ranges,
-            s.mid_bytes,
-            reference.same_gap_ranges[gap_index],
-            reference.same_gap_bytes[gap_index],
-        );
-        println!(
-            "{entry},{candidate},{sub},{gap},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
-            s.mid_ranges,
-            s.mid_bytes,
-            hot.mid_bytes,
-            reference.gate_ranges,
-            reference.gate_bytes,
-            at_gate[0],
-            at_gate[1],
-            at_gate[2],
-            at_gate[3],
-            reference.same_gap_ranges[gap_index],
-            reference.same_gap_bytes[gap_index],
-            same[0],
-            same[1],
-            same[2],
-            same[3],
-        );
-    };
     let blocks = blocks_of(&format!("{dir}/{entry}.blocks.csv"));
     let shipped = |i: usize| -> Vec<(u64, u64)> {
         blocks.iter().filter(|b| overlaps(&b.bounds, &rects[i])).map(|b| (b.offset, b.len)).collect()
     };
     for (gi, gap) in GAPS_KIB.into_iter().enumerate() {
-        emit("shipped-model", 0, gi, stats(gap, None, &shipped), stats(gap, Some(&other), &shipped));
+        emit_row(
+            entry,
+            &reference,
+            "shipped-model",
+            0,
+            gi,
+            stats(gap, None, &shipped),
+            stats(gap, Some(&other), &shipped),
+        );
     }
     for order in [Order::Hilbert, Order::Str, Order::Whole] {
         let sizes: &[u64] = if order == Order::Whole { &[0] } else { &SUB_KIB };
@@ -345,9 +362,313 @@ fn sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
             let leaves = layout_of(&w, kib * 1024, order, other.region_start);
             let reads = |i: usize| reads_of(&leaves, order, &rects[i]);
             for (gi, gap) in GAPS_KIB.into_iter().enumerate() {
-                emit(order.name(), kib, gi, stats(gap, None, &reads), stats(gap, Some(&other), &reads));
+                emit_row(
+                    entry,
+                    &reference,
+                    order.name(),
+                    kib,
+                    gi,
+                    stats(gap, None, &reads),
+                    stats(gap, Some(&other), &reads),
+                );
             }
         }
+    }
+}
+
+struct Placed {
+    bounds: [f64; 4],
+    table_offset: u64,
+    table_len: u64,
+    runs: Vec<Run>,
+}
+
+fn hot_buckets(w: &World) -> Vec<Vec<u32>> {
+    let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for e in 0..w.items.len() {
+        if hot_size(&w.geoms[e]).is_some() {
+            buckets.entry(w.hot_leaf_of[e]).or_default().push(e as u32);
+        }
+    }
+    buckets
+        .into_values()
+        .map(|mut members| {
+            members.sort_unstable_by_key(|&e| w.rank[e as usize]);
+            members
+        })
+        .collect()
+}
+
+fn density_target(density: f64, median: f64) -> u64 {
+    (8192.0 * median / density).clamp(4096.0, 16384.0) as u64
+}
+
+fn placed_of(
+    w: &World,
+    sub_kib: u64,
+    tables_together: bool,
+    across_leaves: bool,
+    by_density: bool,
+    region_start: u64,
+) -> Vec<Placed> {
+    const HEADER: u64 = 8;
+    const ENTRY: u64 = 56;
+    let size_of = |e: u32| hot_size(&w.geoms[e as usize]).unwrap_or(0);
+    let stored_len =
+        |run: &[u32]| -> u64 { 32 + 8 * run.len() as u64 + run.iter().map(|&e| size_of(e)).sum::<u64>() };
+    let buckets = hot_buckets(w);
+    let bounds_of = |members: &[u32]| {
+        members
+            .iter()
+            .map(|&e| w.items.bbox[e as usize])
+            .reduce(|x, y| union(&x, &y))
+            .expect("a run has entities")
+    };
+    let densities: Vec<f64> = buckets
+        .iter()
+        .map(|m| {
+            let b = bounds_of(m);
+            let area = ((b[2] - b[0]) * (b[3] - b[1])).max(f64::MIN_POSITIVE);
+            m.iter().map(|&e| size_of(e)).sum::<u64>() as f64 / area
+        })
+        .collect();
+    let median = {
+        let mut sorted = densities.clone();
+        sorted.sort_unstable_by(f64::total_cmp);
+        sorted[sorted.len() / 2]
+    };
+    let mut leaves: Vec<Placed> = buckets
+        .iter()
+        .zip(&densities)
+        .map(|(members, &density)| {
+            let target = if by_density { density_target(density, median) } else { sub_kib * 1024 };
+            let cuts = cut(&members.iter().map(|&e| size_of(e)).collect::<Vec<_>>(), target);
+            let runs: Vec<Run> = cuts
+                .iter()
+                .map(|&(a, b, _)| Run {
+                    bounds: bounds_of(&members[a..b]),
+                    offset: 0,
+                    len: stored_len(&members[a..b]),
+                })
+                .collect();
+            let bounds = runs.iter().map(|r| r.bounds).reduce(|x, y| union(&x, &y)).expect("a leaf has runs");
+            let table_len = HEADER + ENTRY * runs.len() as u64;
+            Placed { bounds, table_offset: 0, table_len, runs }
+        })
+        .collect();
+    let per_leaf_end = |leaves: &[Placed]| -> Vec<u64> {
+        let mut at = region_start;
+        leaves
+            .iter()
+            .map(|l| {
+                let start = at;
+                at += l.table_len + l.runs.iter().map(|r| r.len).sum::<u64>();
+                start
+            })
+            .collect()
+    };
+    let leaf_starts = per_leaf_end(&leaves);
+    let all_end = leaf_starts.last().map_or(region_start, |&s| {
+        let l = &leaves[leaves.len() - 1];
+        s + l.table_len + l.runs.iter().map(|r| r.len).sum::<u64>()
+    });
+    let mut order: Vec<(usize, usize)> =
+        leaves.iter().enumerate().flat_map(|(i, l)| (0..l.runs.len()).map(move |j| (i, j))).collect();
+    if across_leaves {
+        let key = |&(i, j): &(usize, usize)| {
+            let b = leaves[i].runs[j].bounds;
+            let (ix, iy) = w.items.cell_of([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0], 16);
+            hilbert(16, ix, iy)
+        };
+        order.sort_by_cached_key(key);
+    }
+    if tables_together {
+        let mut at = region_start;
+        for l in leaves.iter_mut() {
+            l.table_offset = at;
+            at += l.table_len;
+        }
+        for (i, j) in order {
+            leaves[i].runs[j].offset = at;
+            at += leaves[i].runs[j].len;
+        }
+    } else if across_leaves {
+        for (l, &start) in leaves.iter_mut().zip(&leaf_starts) {
+            l.table_offset = start;
+        }
+        let mut at = all_end;
+        for (i, j) in order {
+            leaves[i].runs[j].offset = at;
+            at += leaves[i].runs[j].len;
+        }
+    } else {
+        for (l, &start) in leaves.iter_mut().zip(&leaf_starts) {
+            l.table_offset = start;
+            let mut at = start + l.table_len;
+            for r in l.runs.iter_mut() {
+                r.offset = at;
+                at += r.len;
+            }
+        }
+    }
+    leaves
+}
+
+fn placed_reads(leaves: &[Placed], rect: &[f64; 4]) -> [Vec<(u64, u64)>; 2] {
+    let mut tables = Vec::new();
+    let mut runs = Vec::new();
+    for l in leaves.iter().filter(|l| overlaps(&l.bounds, rect)) {
+        tables.push((l.table_offset, l.table_len));
+        runs.extend(l.runs.iter().filter(|r| overlaps(&r.bounds, rect)).map(|r| (r.offset, r.len)));
+    }
+    [tables, runs]
+}
+
+fn candidates() -> Vec<(String, u64, [bool; 3])> {
+    let mut v = Vec::new();
+    for sub in [4u64, 8, 16] {
+        for flags in [[true, false, false], [false, true, false], [true, true, false]] {
+            v.push((candidate_name(flags), sub, flags));
+        }
+    }
+    for flags in [[false, false, true], [true, false, true], [false, true, true], [true, true, true]] {
+        v.push((candidate_name(flags), 0, flags));
+    }
+    v
+}
+
+fn candidate_name(flags: [bool; 3]) -> String {
+    ["tables-one-read", "runs-across-leaves", "density-run-size"]
+        .iter()
+        .zip(flags)
+        .filter(|(_, on)| *on)
+        .map(|(n, _)| *n)
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn last_sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
+    let w = world_of(entry, dump);
+    let rects = rects_of(vp);
+    let other = other_of(&format!("{dir}/{entry}.plain.other.csv"));
+    let reference = reference_of(entry, docs);
+    let blocks = blocks_of(&format!("{dir}/{entry}.blocks.csv"));
+    let shipped = |i: usize| -> Vec<(u64, u64)> {
+        blocks.iter().filter(|b| overlaps(&b.bounds, &rects[i])).map(|b| (b.offset, b.len)).collect()
+    };
+    for (gi, gap) in GAPS_KIB.into_iter().enumerate() {
+        emit_row(
+            entry,
+            &reference,
+            "shipped-model",
+            0,
+            gi,
+            stats(gap, None, &shipped),
+            stats(gap, Some(&other), &shipped),
+        );
+    }
+    for kib in [4u64, 8] {
+        let leaves = layout_of(&w, kib * 1024, Order::Hilbert, other.region_start);
+        let reads = |i: usize| reads_of(&leaves, Order::Hilbert, &rects[i]);
+        let replay = placed_of(&w, kib, false, false, false, other.region_start);
+        let replayed = |i: usize| {
+            let [mut t, r] = placed_reads(&replay, &rects[i]);
+            t.extend(r);
+            t
+        };
+        for i in 0..200 {
+            let mut a = reads(i);
+            let mut b = replayed(i);
+            a.sort_unstable();
+            b.sort_unstable();
+            assert_eq!(
+                a, b,
+                "{entry}: the new placement with every idea off is the 518 layout, viewport {i}"
+            );
+        }
+        for (gi, gap) in GAPS_KIB.into_iter().enumerate() {
+            emit_row(
+                entry,
+                &reference,
+                "hilbert",
+                kib,
+                gi,
+                stats(gap, None, &reads),
+                stats(gap, Some(&other), &reads),
+            );
+        }
+    }
+    for (name, sub, flags) in candidates() {
+        let leaves = placed_of(&w, sub, flags[0], flags[1], flags[2], other.region_start);
+        let reads = |i: usize| {
+            let [mut t, r] = placed_reads(&leaves, &rects[i]);
+            t.extend(r);
+            t
+        };
+        for (gi, gap) in GAPS_KIB.into_iter().enumerate() {
+            emit_row(
+                entry,
+                &reference,
+                &name,
+                sub,
+                gi,
+                stats(gap, None, &reads),
+                stats(gap, Some(&other), &reads),
+            );
+        }
+    }
+}
+
+fn classes(entry: &str, dump: &str, vp: &str, dir: &str) {
+    const SUB_KIB: u64 = 8;
+    let w = world_of(entry, dump);
+    let rects = rects_of(vp);
+    let other = other_of(&format!("{dir}/{entry}.plain.other.csv"));
+    let leaves = placed_of(&w, SUB_KIB, false, false, false, other.region_start);
+    for gap in GAPS_KIB {
+        let g = gap * 1024;
+        let mut sums = [0.0f64; 11];
+        let mut n = 0.0;
+        for i in (0..200).filter(|i| i % 4 == 2) {
+            let [t, r] = placed_reads(&leaves, &rects[i]);
+            let o = &other.reads[i];
+            let join = |parts: &[&[(u64, u64)]]| -> Vec<(u64, u64)> { parts.concat() };
+            let ranges = |reads: &[(u64, u64)]| merge(reads, g).0 as f64;
+            let touched = leaves.iter().filter(|l| overlaps(&l.bounds, &rects[i])).count() as f64;
+            let row = [
+                touched,
+                t.len() as f64,
+                r.len() as f64,
+                o.len() as f64,
+                ranges(&join(&[&t, &r, o])),
+                ranges(&join(&[&r, o])),
+                ranges(&join(&[&t, o])),
+                ranges(&join(&[&t, &r])),
+                ranges(&t),
+                ranges(&r),
+                ranges(o),
+            ];
+            for (s, v) in sums.iter_mut().zip(row) {
+                *s += v;
+            }
+            n += 1.0;
+        }
+        let m: Vec<f64> = sums.iter().map(|s| s / n).collect();
+        println!(
+            "{entry},{gap},{SUB_KIB},{},{},{},{},{},{},{},{},{},{},{},{}",
+            m[0],
+            m[1],
+            m[2],
+            m[3],
+            m[4],
+            m[5],
+            m[6],
+            m[7],
+            m[8],
+            m[9],
+            m[10],
+            m[4] / m[0]
+        );
     }
 }
 
@@ -393,11 +714,16 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("sweep") => sweep(&a[2], &a[3], &a[4], &a[5], &a[6]),
+        Some("last") => last_sweep(&a[2], &a[3], &a[4], &a[5], &a[6]),
+        Some("classes") => classes(&a[2], &a[3], &a[4], &a[5]),
+        Some("classes-header") => println!(
+            "entry,gap_kib,sub_kib,touched_leaves,table_reads,run_reads,other_reads,ranges_all,ranges_without_tables,ranges_without_runs,ranges_without_other,ranges_tables_only,ranges_runs_only,ranges_other_only,ranges_per_touched_leaf"
+        ),
         Some("summary") => summary(&a[2]),
         Some("header") => println!(
             "entry,candidate,sub_kib,gap_kib,mid_ranges,mid_bytes,hot_only_mid_bytes,gate_alt_ranges,gate_alt_bytes,ranges_ok,bytes_ok,ranges_margin,bytes_margin,same_gap_alt_ranges,same_gap_alt_bytes,same_gap_ranges_ok,same_gap_bytes_ok,same_gap_ranges_margin,same_gap_bytes_margin"
         ),
-        _ => panic!("measure header | sweep | summary"),
+        _ => panic!("measure header | sweep | last | classes | classes-header | summary"),
     }
 }
 
@@ -409,6 +735,22 @@ mod tests {
     fn a_run_closes_before_the_entity_that_would_pass_the_target() {
         assert_eq!(cut(&[40, 40, 40], 64), vec![(0, 1, 40), (1, 2, 40), (2, 3, 40)]);
         assert_eq!(cut(&[40, 40, 40], 100), vec![(0, 2, 80), (2, 3, 40)]);
+    }
+
+    #[test]
+    fn the_density_target_is_the_median_ratio_held_between_4_and_16_kib() {
+        assert_eq!(density_target(1.0, 1.0), 8192);
+        assert_eq!(density_target(100.0, 1.0), 4096);
+        assert_eq!(density_target(0.001, 1.0), 16384);
+        assert_eq!(density_target(2.0, 1.0), 4096);
+        assert_eq!(density_target(0.5, 1.0), 16384);
+    }
+
+    #[test]
+    fn a_candidate_is_named_by_the_ideas_it_switches_on() {
+        assert_eq!(candidate_name([true, false, false]), "tables-one-read");
+        assert_eq!(candidate_name([true, true, true]), "tables-one-read+runs-across-leaves+density-run-size");
+        assert_eq!(candidates().len(), 9 + 4);
     }
 
     #[test]
