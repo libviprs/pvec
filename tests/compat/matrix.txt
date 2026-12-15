@@ -258,12 +258,14 @@ outcome = refuse
 rule = NEGOTIATE-01
 named = 31
 
-case current-reader-leaf-subblocks-file-open
+case current-reader-withdrawn-capability-31-file-refused-by-name
 reader = v1
 base = mixed
 caps = 31:required:1.0
 garbage = 18:31:64
-outcome = open
+outcome = refuse
+rule = NEGOTIATE-01
+named = 31
 
 case reader-1-5-0-leaf-subblocks-file-refused-by-name
 reader = s_150

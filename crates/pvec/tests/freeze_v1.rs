@@ -43,7 +43,6 @@ fn the_table_has_one_row_per_frozen_artefact_and_each_names_an_adr_and_a_result(
         "fixture corpus revision",
         "C/FFI answer",
         "stable identity",
-        "leaf sub-blocks",
     ];
     let rows = rows();
     for want in artefacts {

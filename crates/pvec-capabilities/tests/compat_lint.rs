@@ -276,3 +276,40 @@ fn the_step_from_1_5_0_to_1_6_0_that_adds_the_leaf_subblocks_entry_is_a_legal_no
         .collect();
     assert_eq!(added, vec![("leaf_subblocks", "layout", "required")]);
 }
+
+fn published_0_1_0() -> Snapshot {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/registry-0.1.0.toml");
+    Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.1.0.toml")).expect("it parses")
+}
+
+#[test]
+fn issue_488_the_published_snapshot_is_format_1_4_0_with_capabilities_1_to_28() {
+    let old = published_0_1_0();
+    assert_eq!(old.format_version, Version::new(1, 4, 0));
+    assert_eq!(old.entries.iter().map(|e| e.id).collect::<Vec<_>>(), (1..=28).collect::<Vec<_>>());
+    assert!(old.retired.is_empty());
+}
+
+#[test]
+fn issue_488_the_registry_passes_the_lint_against_the_last_published_release_with_31_retired() {
+    let new = Snapshot::from_registry(&Registry::v1());
+    assert!(new.retired.iter().any(|(id, name)| *id == 31 && name == "leaf_subblocks"), "{:?}", new.retired);
+    assert!(new.entries.iter().all(|e| e.id != 31));
+    assert_eq!(lint_transition(&published_0_1_0(), &new), vec![]);
+}
+
+#[test]
+fn issue_488_the_same_removal_from_a_base_that_carried_31_is_refused() {
+    let old = Snapshot::parse(
+        "format_version = \"1.6.0\"\n\n[[capability]]\nid = 31\nname = \"leaf_subblocks\"\nclass = \"layout\"\n\
+         version = \"1.0.0\"\nrequirement = \"required\"\nmin_reader = \"1.0.0\"\nstatus = \"active\"\n\
+         status_since = \"1.0.0\"\n",
+    )
+    .expect("a snapshot that carries 31");
+    let new = Snapshot::from_registry(&Registry::v1());
+    let found = lint_transition(&old, &new);
+    assert!(
+        found.contains(&LintFinding::RemovedWithoutLifecycle { id: 31, last_status: Status::Active }),
+        "{found:?}"
+    );
+}
