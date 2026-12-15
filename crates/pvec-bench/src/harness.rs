@@ -189,3 +189,49 @@ pub fn aa_rules(pairs: &[(&str, &str)]) -> Result<String, String> {
     }
     Ok(out)
 }
+
+/// The load samples of one pass: when the job started and ended, and the one-minute load at each sample.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoadRun {
+    /// Seconds since the epoch at the start of the job.
+    pub start: u64,
+    /// Seconds since the epoch at the end of the job.
+    pub end: u64,
+    /// `(seconds since the epoch, one-minute load)` per sample, in file order.
+    pub samples: Vec<(u64, f64)>,
+}
+
+impl LoadRun {
+    /// The `start`, `sample` and `end` lines the sampler in `tools/bench-host.sh` writes. A file without a start,
+    /// an end or a sample, or with a line that is none of those, is an error.
+    pub fn parse(text: &str) -> Result<LoadRun, String> {
+        let (mut start, mut end, mut samples) = (None, None, Vec::new());
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let f: Vec<&str> = line.split_whitespace().collect();
+            let second = |i: usize| {
+                f.get(i).and_then(|v| v.parse::<u64>().ok()).ok_or_else(|| format!("bad line: {line}"))
+            };
+            match f.first().copied() {
+                Some("start") => start = Some(second(1)?),
+                Some("end") => end = Some(second(1)?),
+                Some("sample") => {
+                    let load = f
+                        .get(2)
+                        .and_then(|v| v.parse::<f64>().ok())
+                        .ok_or_else(|| format!("bad line: {line}"))?;
+                    samples.push((second(1)?, load));
+                }
+                _ => return Err(format!("bad line: {line}")),
+            }
+        }
+        if samples.is_empty() {
+            return Err("no load samples".into());
+        }
+        Ok(LoadRun { start: start.ok_or("no start line")?, end: end.ok_or("no end line")?, samples })
+    }
+
+    /// Whether the load stayed at or under 2 at every sample, not only at the last one.
+    pub fn quiet(&self) -> bool {
+        self.samples.iter().all(|(_, load)| *load <= 2.0)
+    }
+}

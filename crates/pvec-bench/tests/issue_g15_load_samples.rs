@@ -7,7 +7,8 @@ use std::process::Command;
 
 #[test]
 fn issue_g15_a_pass_with_one_loaded_sample_is_not_quiet_even_if_the_last_reads_one() {
-    let run = LoadRun::parse("start 100\nsample 100 0.40\nsample 110 2.50\nsample 120 1.00\nend 125\n").unwrap();
+    let run =
+        LoadRun::parse("start 100\nsample 100 0.40\nsample 110 2.50\nsample 120 1.00\nend 125\n").unwrap();
     assert_eq!((run.start, run.end), (100, 125));
     assert_eq!(run.samples.len(), 3);
     assert!(!run.quiet());
@@ -45,7 +46,8 @@ fn issue_g15_the_wrapper_samples_inside_the_command_and_the_parser_reads_it_back
         .output()
         .unwrap();
     assert!(wrapped.status.success());
-    let status = Command::new("sh").arg("-c").arg(String::from_utf8(wrapped.stdout).unwrap()).status().unwrap();
+    let status =
+        Command::new("sh").arg("-c").arg(String::from_utf8(wrapped.stdout).unwrap()).status().unwrap();
     assert!(status.success());
     let run = LoadRun::parse(&fs::read_to_string(&samples).unwrap()).unwrap();
     fs::remove_dir_all(&dir).unwrap();

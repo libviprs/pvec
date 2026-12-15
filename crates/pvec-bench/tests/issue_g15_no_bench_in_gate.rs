@@ -12,7 +12,10 @@ fn timed_drivers(root: &Path) -> Vec<String> {
     for entry in fs::read_dir(root.join("tools")).unwrap() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name.ends_with(".sh") && name != "bench-host.sh" && fs::read_to_string(&path).unwrap().contains("bench-host.sh") {
+        if name.ends_with(".sh")
+            && name != "bench-host.sh"
+            && fs::read_to_string(&path).unwrap().contains("bench-host.sh")
+        {
             names.push(name);
         }
     }

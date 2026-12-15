@@ -8,6 +8,27 @@ EVAL_IMAGE=${EVAL_IMAGE:-ghcr.io/libviprs/pvec-step-eval@sha256:957058fc03489500
 OCCT_MAX_ENTITIES=${OCCT_MAX_ENTITIES:-100000}
 REPEAT=${BH_REPEAT:-1}
 ENTRIES=("$@")
+ORDER=${BH_ORDER:-forward}
+case $ORDER in forward|reverse|forward-reverse) ;; *) echo "BH_ORDER is forward, reverse or forward-reverse (got $ORDER)" >&2; exit 2 ;; esac
+
+order_for() {
+  local k=$1 reverse=0 i
+  case $ORDER in
+    forward) ;;
+    reverse) reverse=1 ;;
+    forward-reverse) [ $((k % 2)) -eq 0 ] && reverse=1 ;;
+  esac
+  if [ $reverse = 1 ]; then
+    for ((i = ${#ENTRIES[@]} - 1; i >= 0; i--)); do printf '%s ' "${ENTRIES[i]}"; done
+  else
+    printf '%s ' "${ENTRIES[@]}"
+  fi
+}
+
+if [ "${BH_DRYRUN:-}" = 1 ]; then
+  for K in $(seq 1 "$REPEAT"); do echo "run $K: $(order_for "$K" | sed 's/ $//')"; done
+  exit 0
+fi
 mkdir -p "$OUT/$PLAT"
 trap host_cleanup EXIT
 host_push "$ROOT"
@@ -34,10 +55,11 @@ rust "uname -m; rustc --version
       cat /work/out/artefact.kv"
 for K in $(seq 1 "$REPEAT"); do
   O=/work/out/run$K
-  bench "mkdir -p $O; for f in /work/out/*; do [ -d \$f ] || ln -sf \$f $O/; done
+  RUN_ENTRIES=$(order_for "$K")
+  BH_LOAD_FILE=$O/load.samples bench "mkdir -p $O; for f in /work/out/*; do [ -d \$f ] || ln -sf \$f $O/; done
          B() { cargo bench -q -p pvec-bench --bench vs_step -- \"\$@\"; }
          H=/work/.target-hdf/release/measure
-         for E in ${ENTRIES[*]}; do
+         for E in $RUN_ENTRIES; do
            echo \"== \$E run $K\" >&2
            B pvec \$E $O
            [ -f /work/out/\$E.stp ] && B part21 \$E $O || true
@@ -60,6 +82,6 @@ for K in $(seq 1 "$REPEAT"); do
         cargo bench -q -p pvec-bench --bench harness -- pin $O/rows.csv > $O/rows.pinned.csv
         cd $O && { for f in *.kv *.errors *.occt.err; do [ -f \$f ] && { echo \"## \$f\"; cat \$f; }; done; } > raw.txt; true"
   D2=$OUT/$PLAT; [ "$K" = 1 ] || D2=$OUT/$PLAT/run$K
-  mkdir -p "$D2"; fetch "out/run$K/rows.pinned.csv" > "$D2/rows.csv"; fetch "out/run$K/raw.txt" > "$D2/raw.txt"
+  mkdir -p "$D2"; fetch "out/run$K/rows.pinned.csv" > "$D2/rows.csv"; fetch "out/run$K/raw.txt" > "$D2/raw.txt"; fetch "out/run$K/load.samples" > "$D2/load.samples"
   echo "rows: $(wc -l < "$D2/rows.csv"), raw: $(wc -l < "$D2/raw.txt") lines in $D2"
 done
