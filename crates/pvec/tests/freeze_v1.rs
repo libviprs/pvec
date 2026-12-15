@@ -158,6 +158,16 @@ fn the_extension_rules_row_carries_the_dated_line_that_a_capability_may_own_bloc
 fn issue_408_the_stable_identity_row_is_there_and_stays_not_frozen() {
     let row = rows().into_iter().find(|r| r[0] == "stable identity").expect("a stable identity row");
     assert_eq!(row[4], "NOT FROZEN", "{row:?}");
-    assert!(row[2].contains("not run"), "the row says its gate has not run: {row:?}");
     assert!(row[3].contains("capability 29") && row[3].contains("capability 30"), "{row:?}");
+}
+
+#[test]
+fn issue_348_the_stable_identity_row_names_the_consumer_test_and_no_longer_calls_the_read_side_open() {
+    let row = rows().into_iter().find(|r| r[0] == "stable identity").expect("a stable identity row");
+    assert_eq!(row[4], "NOT FROZEN", "{row:?}");
+    assert!(row[2].contains("issue_e41_consumer"), "the gate names the consumer test: {row:?}");
+    assert!(!row[2].contains("not run"), "the consumer test has run: {row:?}");
+    assert!(!row[3].contains("read side at the facade root and the 1e7 run are still open"), "{row:?}");
+    assert!(row[3].contains("provisional"), "the reason it stays open is the provisional layout: {row:?}");
+    assert!(row[3].contains("issue 429"), "{row:?}");
 }
