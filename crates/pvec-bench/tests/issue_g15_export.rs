@@ -181,9 +181,13 @@ fn issue_g15_rows_that_never_had_the_run_fields_are_exported_with_those_named() 
 fn issue_g15_a_fixture_with_no_digest_is_named_and_a_csv_without_pins_is_refused() {
     let load = LoadRun::parse(LOAD).unwrap();
     let e = extras();
-    let (_, unfilled) =
-        export(&rows_file(), &load, |k| e.get(k).map(|v| v.to_string()), |n| (n != "mep-1e5").then(|| "d".into()))
-            .unwrap();
+    let (_, unfilled) = export(
+        &rows_file(),
+        &load,
+        |k| e.get(k).map(|v| v.to_string()),
+        |n| (n != "mep-1e5").then(|| "d".into()),
+    )
+    .unwrap();
     assert_eq!(unfilled.len(), 1);
     assert!(unfilled[0].starts_with("fixtures[") && unfilled[0].ends_with("].digest"));
     assert!(export("table,entry,metric,value\nx,y,z,1\n", &load, |_| None, |_| None).is_err());

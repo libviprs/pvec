@@ -124,9 +124,6 @@ pub fn strip_pins(csv: &str) -> String {
     out
 }
 
-/// A CSV as `(key, metric, value)` triples. A tidy report has a `metric` and a `value` column and every column
-/// before `value` that names the case is the key; a wide one has the entry, the arm, the platform and the host
-/// as the key and every column that holds a number as a metric.
 fn triples(csv: &str) -> Vec<(String, String, f64)> {
     let mut lines = csv.lines();
     let header: Vec<&str> = lines.next().unwrap_or("").split(',').collect();
@@ -234,4 +231,325 @@ impl LoadRun {
     pub fn quiet(&self) -> bool {
         self.samples.iter().all(|(_, load)| *load <= 2.0)
     }
+}
+
+/// A JSON value, as much of one as a run document needs.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Json {
+    /// `null`.
+    Null,
+    /// `true` or `false`.
+    Bool(bool),
+    /// A finite number.
+    Num(f64),
+    /// A string.
+    Str(String),
+    /// An array.
+    Arr(Vec<Json>),
+    /// An object, members in insertion order.
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    /// The value at a dotted path: object members by name, array items by index.
+    pub fn at(&self, path: &str) -> Option<&Json> {
+        path.split('.').try_fold(self, |v, key| match v {
+            Json::Obj(members) => members.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            Json::Arr(items) => key.parse::<usize>().ok().and_then(|i| items.get(i)),
+            _ => None,
+        })
+    }
+
+    /// The number, if this is one.
+    pub fn as_f64(&self) -> Option<f64> {
+        if let Json::Num(n) = self { Some(*n) } else { None }
+    }
+
+    /// The string, if this is one.
+    pub fn as_str(&self) -> Option<&str> {
+        if let Json::Str(s) = self { Some(s) } else { None }
+    }
+
+    /// The boolean, if this is one.
+    pub fn as_bool(&self) -> Option<bool> {
+        if let Json::Bool(b) = self { Some(*b) } else { None }
+    }
+
+    /// Whether this is `null`.
+    pub fn is_null(&self) -> bool {
+        matches!(self, Json::Null)
+    }
+
+    /// The compact JSON text.
+    pub fn render(&self) -> String {
+        match self {
+            Json::Null => "null".into(),
+            Json::Bool(b) => b.to_string(),
+            Json::Num(n) if n.fract() == 0.0 && n.abs() < 9e15 => format!("{}", *n as i64),
+            Json::Num(n) => format!("{n}"),
+            Json::Str(s) => {
+                let mut out = String::from("\"");
+                for c in s.chars() {
+                    match c {
+                        '"' => out.push_str("\\\""),
+                        '\\' => out.push_str("\\\\"),
+                        c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                        c => out.push(c),
+                    }
+                }
+                out.push('"');
+                out
+            }
+            Json::Arr(items) => format!("[{}]", items.iter().map(Json::render).collect::<Vec<_>>().join(",")),
+            Json::Obj(members) => format!(
+                "{{{}}}",
+                members
+                    .iter()
+                    .map(|(k, v)| format!("{}:{}", Json::Str(k.clone()).render(), v.render()))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ),
+        }
+    }
+}
+
+fn obj(members: Vec<(&str, Json)>) -> Json {
+    Json::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn text(v: impl Into<String>) -> Json {
+    Json::Str(v.into())
+}
+
+fn maybe(v: Option<String>) -> Json {
+    v.map_or(Json::Null, Json::Str)
+}
+
+fn iso(seconds: u64) -> String {
+    let z = (seconds / 86_400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    let s = seconds % 86_400;
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.000Z", s / 3600, s % 3600 / 60, s % 60)
+}
+
+fn kind_and_unit(metric: &str) -> (&'static str, &'static str) {
+    let spread = metric.ends_with("_spread");
+    let base = ["_spread", "_p95", "_p99"].iter().find_map(|s| metric.strip_suffix(s)).unwrap_or(metric);
+    let (kind, unit) = if base.contains("peak") {
+        ("peak", if base.contains("kib") { "kib" } else { "bytes" })
+    } else if base.contains("bytes") {
+        ("bytes", "bytes")
+    } else if base.contains("mib_s") || base.contains("_per_s") {
+        ("time", "per_s")
+    } else if base.ends_with("_ns") {
+        ("time", "ns")
+    } else if base.ends_with("_ms") {
+        ("time", "ms")
+    } else if base.ends_with("_s") {
+        ("time", "s")
+    } else {
+        ("count", "count")
+    };
+    (kind, if spread { "ratio" } else { unit })
+}
+
+/// The digest of the artifact an entry of the corpus builds: FNV-1a over its bytes, the `artifact` digest
+/// of `issue_413_corpus_digests`. An entry the corpus does not know has none.
+pub fn fixture_digest(entry: &str) -> Option<String> {
+    let bytes = crate::Spec::named(entry)?.artifact().ok()?;
+    let hash = bytes
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3));
+    Some(format!("fnv1a64:{hash:#018x}"))
+}
+
+/// A `bench-run` document from pinned report rows and the load samples of the job that took them. `get` gives
+/// the run fields the rows never carried (`suite`, `role`, `host_name`, `os`, `arch`, `ncpu`,
+/// `container_cpus`, `container_memory`, `emulated`, `allow_dirty`, `cargo`, `build_profile`, `build_flags`,
+/// `rustflags`, `debug_assertions`, `driver`, `queue_job`, `ticket`), `digest` the digest of a fixture. The
+/// second value names every field the schema requires that came out empty.
+pub fn export(
+    csv: &str,
+    load: &LoadRun,
+    get: impl Fn(&str) -> Option<String>,
+    digest: impl Fn(&str) -> Option<String>,
+) -> Result<(Json, Vec<String>), String> {
+    let mut lines = csv.lines();
+    let header: Vec<&str> = lines.next().ok_or("an empty CSV")?.split(',').collect();
+    let first: Vec<&str> = lines.next().ok_or("a CSV without rows")?.split(',').collect();
+    let pins = Pins::parse(|c| {
+        header.iter().position(|h| *h == c).and_then(|i| first.get(i)).map(|v| v.to_string())
+    })?;
+    let [commit, lock_hash, rustc, features, corpus_digest, kernel, cpu] = pins.0;
+    let (commit, dirty) = match commit.strip_suffix("-dirty") {
+        Some(clean) => (clean.to_string(), true),
+        None => (commit, false),
+    };
+    let rows = triples(csv);
+    if rows.is_empty() {
+        return Err("no numeric rows".into());
+    }
+    let mut entries: Vec<&str> = Vec::new();
+    if let Some(at) = header.iter().position(|h| *h == "entry") {
+        for line in csv.lines().skip(1) {
+            if let Some(entry) = line.split(',').nth(at).filter(|e| !entries.contains(e)) {
+                entries.push(entry);
+            }
+        }
+    }
+    let flag = |name: &str| get(name).and_then(|v| v.parse::<bool>().ok()).map_or(Json::Null, Json::Bool);
+    let ncpu = get("ncpu").and_then(|v| v.parse::<f64>().ok());
+    let host = get("host_name");
+    let cores = ncpu.map_or(Json::Null, Json::Num);
+    let sample = |load: f64| vec![("cores", cores.clone()), ("loadAvg1m", Json::Num(load))];
+    let (first_load, last_load) = (load.samples[0].1, load.samples[load.samples.len() - 1].1);
+    let limits = match (get("container_cpus").and_then(|v| v.parse::<f64>().ok()), get("container_memory")) {
+        (Some(cpus), Some(memory)) => obj(vec![("cpus", Json::Num(cpus)), ("memory", text(memory))]),
+        _ => Json::Null,
+    };
+    let doc = obj(vec![
+        ("schema", text("bench-run")),
+        ("schemaVersion", Json::Num(1.0)),
+        ("family", text("bench-run")),
+        ("suite", maybe(get("suite"))),
+        ("role", maybe(get("role"))),
+        ("startedAt", text(iso(load.start))),
+        ("finishedAt", text(iso(load.end))),
+        (
+            "provenance",
+            obj(vec![
+                ("hostName", maybe(host.clone())),
+                ("os", maybe(get("os"))),
+                ("arch", maybe(get("arch"))),
+                ("cpuModel", text(cpu)),
+                ("ncpu", cores.clone()),
+                ("kernel", text(kernel)),
+                ("containerLimits", limits),
+                ("emulated", flag("emulated")),
+                ("commit", text(commit.clone())),
+                ("dirty", Json::Bool(dirty)),
+                ("allowDirty", Json::Bool(get("allow_dirty").as_deref() == Some("true"))),
+                ("pvec", obj(vec![("commit", text(commit.clone())), ("dirty", Json::Bool(dirty))])),
+                ("library", Json::Null),
+                (
+                    "node",
+                    obj(vec![
+                        ("rustc", text(rustc)),
+                        ("cargo", maybe(get("cargo"))),
+                        ("buildProfile", maybe(get("build_profile"))),
+                        ("buildFlags", maybe(get("build_flags"))),
+                        ("rustflags", maybe(get("rustflags"))),
+                        ("debugAssertions", flag("debug_assertions")),
+                        ("features", Json::Arr(features.split(';').map(text).collect())),
+                    ]),
+                ),
+                ("lockfileHash", text(lock_hash)),
+            ]),
+        ),
+        (
+            "load",
+            obj(vec![
+                ("before", obj(sample(first_load))),
+                (
+                    "during",
+                    Json::Arr(
+                        load.samples
+                            .iter()
+                            .map(|(at, l)| {
+                                let mut members = vec![("at", text(iso(*at)))];
+                                members.extend(sample(*l));
+                                obj(members)
+                            })
+                            .collect(),
+                    ),
+                ),
+                ("after", obj(sample(last_load))),
+            ]),
+        ),
+        (
+            "harness",
+            obj(vec![
+                ("name", text("pvec-bench")),
+                ("version", text(env!("CARGO_PKG_VERSION"))),
+                ("commit", text(commit)),
+                ("driver", maybe(get("driver"))),
+                ("queueJob", maybe(get("queue_job"))),
+                ("ticket", maybe(get("ticket"))),
+            ]),
+        ),
+        (
+            "fixtures",
+            Json::Arr(
+                entries
+                    .iter()
+                    .map(|e| obj(vec![("id", text(format!("pvec/{e}"))), ("digest", maybe(digest(e)))]))
+                    .collect(),
+            ),
+        ),
+        ("corpusLockDigest", text(corpus_digest)),
+        (
+            "protocol",
+            obj(vec![
+                ("warmups", Json::Num(WARMUPS as f64)),
+                ("runs", Json::Num(RUNS as f64)),
+                ("statistic", text("median")),
+            ]),
+        ),
+        (
+            "rows",
+            Json::Arr(
+                rows.iter()
+                    .map(|(key, metric, value)| {
+                        let (kind, unit) = kind_and_unit(metric);
+                        let id = if key.is_empty() { metric.clone() } else { format!("{key}/{metric}") };
+                        obj(vec![
+                            ("metric", text(id)),
+                            ("kind", text(kind)),
+                            ("value", Json::Num(*value)),
+                            ("unit", text(unit)),
+                            ("host", maybe(host.clone())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+    ]);
+    let required = [
+        "suite",
+        "role",
+        "startedAt",
+        "provenance.hostName",
+        "provenance.os",
+        "provenance.arch",
+        "provenance.cpuModel",
+        "provenance.ncpu",
+        "provenance.containerLimits",
+        "provenance.emulated",
+        "provenance.kernel",
+        "provenance.node.rustc",
+        "provenance.node.cargo",
+        "provenance.lockfileHash",
+        "harness.name",
+        "harness.version",
+        "harness.commit",
+        "harness.driver",
+    ];
+    let empty = |path: &str| doc.at(path).is_none_or(|v| v.is_null() || v.as_str() == Some(""));
+    let mut unfilled: Vec<String> = required.iter().filter(|p| empty(p)).map(|p| p.to_string()).collect();
+    unfilled.extend(
+        (0..entries.len())
+            .filter(|i| empty(&format!("fixtures.{i}.digest")))
+            .map(|i| format!("fixtures[{i}].digest")),
+    );
+    if host.is_none() {
+        unfilled.push("rows[].host".into());
+    }
+    Ok((doc, unfilled))
 }
