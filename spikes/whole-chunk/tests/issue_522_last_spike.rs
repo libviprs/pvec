@@ -271,3 +271,23 @@ fn the_doc_states_the_outcome_by_count_and_a_stop_is_written_as_a_stop() {
         assert!(section.contains("owner decides"));
     }
 }
+
+#[test]
+fn the_addendum_records_the_stop_and_settles_nothing() {
+    let adr = repo_file("docs/adr/0005-spatial-index.md");
+    let heading = "## Addendum, 15 December 2026 (issue 522)";
+    let addendum = adr.split(heading).nth(1).expect("the addendum of issue 522");
+    let body = addendum.split("\n## ").next().unwrap();
+    let first_line = body.lines().next().unwrap();
+    assert!(first_line.contains("what the gate asks is the owner's to settle"));
+    assert!(!body.contains("Draft"));
+    assert!(!body.contains("is settled here by the owner"));
+    for phrase in ["settles nothing", "later addendum", "NOT FROZEN"] {
+        assert!(body.contains(phrase), "{phrase}");
+    }
+    let doc = repo_file("docs/bench/WHOLE-CHUNK.md");
+    let last_bullet = doc.lines().filter(|l| l.starts_with("* ")).last().unwrap();
+    assert!(last_bullet.contains("settles nothing"));
+    assert!(last_bullet.contains("later addendum"));
+    assert!(last_bullet.contains("no fourth layout spike"));
+}
