@@ -1,5 +1,6 @@
 #![allow(missing_docs)]
 
+use pvec_bench::harness::strip_pins;
 use pvec_bench::layout_bench::{BLOCK_MAX_OFF_BEST, INDEX_MAX_BYTES_FACTOR, Row, parse_rows};
 use std::fs;
 use std::path::PathBuf;
@@ -20,14 +21,16 @@ fn repo_file(path: &str) -> String {
 }
 
 fn rows(path: &str) -> Vec<Row> {
-    parse_rows(&repo_file(path)).expect("rows")
+    parse_rows(&strip_pins(&repo_file(path))).expect("rows")
 }
 
 #[test]
 fn the_thresholds_did_not_move() {
     assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
     assert_eq!(BLOCK_MAX_OFF_BEST, 0.10);
-    assert!(repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_BYTES_FACTOR: f64 = 1.25"));
+    assert!(
+        repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_BYTES_FACTOR: f64 = 1.25")
+    );
 }
 
 #[test]
@@ -81,7 +84,8 @@ fn no_point_passes_both_halves_of_the_gate_on_all_seven_entries() {
                 let arm = format!("pack-{order}");
                 let passes = ENTRIES.iter().all(|e| {
                     value(e, &arm, &param, "ranges_mean") <= best(e, "ranges_mean")
-                        && value(e, &arm, &param, "bytes_mean") <= INDEX_MAX_BYTES_FACTOR * best(e, "bytes_mean")
+                        && value(e, &arm, &param, "bytes_mean")
+                            <= INDEX_MAX_BYTES_FACTOR * best(e, "bytes_mean")
                 });
                 points += 1;
                 assert!(!passes, "{arm} {param} passes on all seven entries: the verdict has to change");
@@ -97,7 +101,10 @@ fn the_reconciliation_splits_the_gap_between_the_model_and_the_reader() {
     for entry in ["architectural-1e5", "architectural-1e6"] {
         for metric in ["payload_bytes_total", "other_bytes_total"] {
             assert!(
-                rec.iter().any(|r| r.entry == entry && r.param == "deflate6-sub64" && r.arm == "pack-id" && r.metric == metric),
+                rec.iter().any(|r| r.entry == entry
+                    && r.param == "deflate6-sub64"
+                    && r.arm == "pack-id"
+                    && r.metric == metric),
                 "{entry} {metric}"
             );
         }

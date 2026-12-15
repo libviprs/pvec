@@ -39,7 +39,10 @@ fn reads_of<P: BlockSource, S: BlockSource>(
         .collect();
     r.read_blocks(&directory).expect("the directory");
     let dir = SpatialDirectory::open(plain).expect("directory").expect("a file with leaves has a directory");
-    assert!(StraddlerIndex::open(plain).expect("straddler index").is_none(), "straddler lists are not supported");
+    assert!(
+        StraddlerIndex::open(plain).expect("straddler index").is_none(),
+        "straddler lists are not supported"
+    );
     let win = Aabb::new([window[0], window[1]], [window[2], window[3]]).expect("a window");
     let scale = 1000.0 / (window[2] - window[0]).max(0.000_001);
     let plan = ViewportQuery::new(win, scale)
@@ -220,7 +223,8 @@ fn main() {
                         .collect();
                     let codec = if deflate { "deflate6" } else { "none" };
                     for gap_kib in [64u64, 128, 256] {
-                        let (mut mid_r, mut mid_b, mut mid_n, mut all_r, mut all_b) = (0.0, 0.0, 0.0, 0.0, 0.0);
+                        let (mut mid_r, mut mid_b, mut mid_n, mut all_r, mut all_b) =
+                            (0.0, 0.0, 0.0, 0.0, 0.0);
                         for (i, (reads, _)) in per_window.iter().enumerate() {
                             let (nr, nb) = merged(reads, gap_kib * 1024);
                             all_r += nr as f64;
@@ -272,6 +276,8 @@ fn main() {
             LEAF_ORDER.store(0, Ordering::Relaxed);
             LEAF_SUBBLOCK_BYTES.store(0, Ordering::Relaxed);
         }
-        _ => eprintln!("usage: rejudge prepare ENTRY OUT | shipped ENTRY OUT PLATFORM | sweep ENTRY PLATFORM [deflate] | header"),
+        _ => eprintln!(
+            "usage: rejudge prepare ENTRY OUT | shipped ENTRY OUT PLATFORM | sweep ENTRY PLATFORM [deflate] | header"
+        ),
     }
 }

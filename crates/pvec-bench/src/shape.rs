@@ -29,9 +29,10 @@ fn in_leaf_order(shapes: &[Shape]) -> Vec<Shape> {
         return shapes.to_vec();
     }
     let boxes: Vec<[f64; 4]> = shapes.iter().map(Shape::bounds).collect();
-    let all = boxes.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |u, b| {
-        [u[0].min(b[0]), u[1].min(b[1]), u[2].max(b[2]), u[3].max(b[3])]
-    });
+    let all =
+        boxes.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |u, b| {
+            [u[0].min(b[0]), u[1].min(b[1]), u[2].max(b[2]), u[3].max(b[3])]
+        });
     let unit = |v: f64, lo: f64, hi: f64| ((v - lo) / (hi - lo).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
     let cell = |b: &[f64; 4]| {
         let (x, y) = (unit((b[0] + b[2]) / 2.0, all[0], all[2]), unit((b[1] + b[3]) / 2.0, all[1], all[3]));
@@ -45,7 +46,7 @@ fn in_leaf_order(shapes: &[Shape]) -> Vec<Shape> {
             let (x, y) = cell(b);
             match order {
                 1 => (pvec_container::blocks::raster::hilbert_key(1 << 16, x, y), 0, i),
-                _ => (u64::from(x * slabs >> 16), u64::from(y), i),
+                _ => (u64::from((x * slabs) >> 16), u64::from(y), i),
             }
         })
         .collect();
