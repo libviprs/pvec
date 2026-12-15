@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const COMMIT: &str = "c7650a9461fdc03692659366e7140449bea94897";
-const QUIET_LOAD: &str = "start 1700000000\nsample 1700000000 0.40\nsample 1700000010 2.00\nsample 1700000020 1.00\nend 1700000025\n";
 const LOAD: &str = "start 1700000000\nsample 1700000000 0.40\nsample 1700000010 2.50\nsample 1700000020 1.00\nend 1700000025\n";
 
 fn rows_file() -> String {
@@ -206,7 +205,8 @@ fn issue_g15_a_fixture_with_no_digest_is_named_and_a_csv_without_pins_is_refused
 fn issue_g15_the_quiet_verdict_is_in_the_load_block() {
     let (doc, _) = run(&extras(), &rows_file());
     assert_eq!(doc.at("load.quiet"), Some(&Json::Bool(false)));
-    let load = LoadRun::parse(QUIET_LOAD).unwrap();
+    let quiet_load = "start 1700000000\nsample 1700000000 0.40\nsample 1700000010 2.00\nsample 1700000020 1.00\nend 1700000025\n";
+    let load = LoadRun::parse(quiet_load).unwrap();
     let e = extras();
     let (doc, _) = export(&rows_file(), &load, |k| e.get(k).map(|v| v.to_string()), |_| None).unwrap();
     assert_eq!(doc.at("load.quiet"), Some(&Json::Bool(true)));
