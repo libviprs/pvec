@@ -45,7 +45,7 @@ fn flag(row: &BTreeMap<String, String>, key: &str) -> bool {
 }
 
 fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+    (a - b).abs() <= 0.000001 * a.abs().max(b.abs()).max(1.0)
 }
 
 fn points() -> Vec<(String, String)> {
@@ -93,14 +93,14 @@ fn the_class_table_says_where_the_ranges_of_every_entry_come_from_before_any_can
                 .unwrap_or_else(|| panic!("{entry} {gap}"));
             let all = num(row, "ranges_all");
             for dropped in ["ranges_without_tables", "ranges_without_runs", "ranges_without_other"] {
-                assert!(num(row, dropped) <= all + 1e-9, "{entry} {gap} {dropped}");
+                assert!(num(row, dropped) <= all + 0.000000001, "{entry} {gap} {dropped}");
             }
             assert!(num(row, "touched_leaves") >= 1.0, "{entry} {gap}");
             assert!(
                 close(num(row, "ranges_per_touched_leaf") * num(row, "touched_leaves"), all),
                 "{entry} {gap}"
             );
-            assert!(num(row, "table_reads") >= num(row, "touched_leaves") - 1e-9, "{entry} {gap}");
+            assert!(num(row, "table_reads") >= num(row, "touched_leaves") - 0.000000001, "{entry} {gap}");
         }
     }
     let hot = rows
@@ -200,7 +200,10 @@ fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_nu
                 "{entry} {prefix}bytes margin"
             );
         }
-        assert!(num(&row, "hot_only_mid_bytes") <= b + 1e-6, "{entry}: the hot part cannot exceed the whole");
+        assert!(
+            num(&row, "hot_only_mid_bytes") <= b + 0.000001,
+            "{entry}: the hot part cannot exceed the whole"
+        );
     }
 }
 
@@ -286,7 +289,7 @@ fn the_addendum_records_the_stop_and_settles_nothing() {
         assert!(body.contains(phrase), "{phrase}");
     }
     let doc = repo_file("docs/bench/WHOLE-CHUNK.md");
-    let last_bullet = doc.lines().filter(|l| l.starts_with("* ")).last().unwrap();
+    let last_bullet = doc.lines().rfind(|l| l.starts_with("* ")).unwrap();
     assert!(last_bullet.contains("settles nothing"));
     assert!(last_bullet.contains("later addendum"));
     assert!(last_bullet.contains("no fourth layout spike"));

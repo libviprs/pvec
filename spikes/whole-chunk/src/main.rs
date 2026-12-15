@@ -383,22 +383,6 @@ struct Placed {
     runs: Vec<Run>,
 }
 
-fn hot_buckets(w: &World) -> Vec<Vec<u32>> {
-    let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-    for e in 0..w.items.len() {
-        if hot_size(&w.geoms[e]).is_some() {
-            buckets.entry(w.hot_leaf_of[e]).or_default().push(e as u32);
-        }
-    }
-    buckets
-        .into_values()
-        .map(|mut members| {
-            members.sort_unstable_by_key(|&e| w.rank[e as usize]);
-            members
-        })
-        .collect()
-}
-
 fn density_target(density: f64, median: f64) -> u64 {
     (8192.0 * median / density).clamp(4096.0, 16384.0) as u64
 }
@@ -416,7 +400,21 @@ fn placed_of(
     let size_of = |e: u32| hot_size(&w.geoms[e as usize]).unwrap_or(0);
     let stored_len =
         |run: &[u32]| -> u64 { 32 + 8 * run.len() as u64 + run.iter().map(|&e| size_of(e)).sum::<u64>() };
-    let buckets = hot_buckets(w);
+    let buckets: Vec<Vec<u32>> = {
+        let mut by_leaf: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for e in 0..w.items.len() {
+            if hot_size(&w.geoms[e]).is_some() {
+                by_leaf.entry(w.hot_leaf_of[e]).or_default().push(e as u32);
+            }
+        }
+        by_leaf
+            .into_values()
+            .map(|mut members| {
+                members.sort_unstable_by_key(|&e| w.rank[e as usize]);
+                members
+            })
+            .collect()
+    };
     let bounds_of = |members: &[u32]| {
         members
             .iter()
@@ -524,19 +522,6 @@ fn placed_reads(leaves: &[Placed], rect: &[f64; 4]) -> [Vec<(u64, u64)>; 2] {
     [tables, runs]
 }
 
-fn candidates() -> Vec<(String, u64, [bool; 3])> {
-    let mut v = Vec::new();
-    for sub in [4u64, 8, 16] {
-        for flags in [[true, false, false], [false, true, false], [true, true, false]] {
-            v.push((candidate_name(flags), sub, flags));
-        }
-    }
-    for flags in [[false, false, true], [true, false, true], [false, true, true], [true, true, true]] {
-        v.push((candidate_name(flags), 0, flags));
-    }
-    v
-}
-
 fn candidate_name(flags: [bool; 3]) -> String {
     ["tables-one-read", "runs-across-leaves", "density-run-size"]
         .iter()
@@ -598,7 +583,16 @@ fn last_sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
             );
         }
     }
-    for (name, sub, flags) in candidates() {
+    let mut candidates: Vec<(String, u64, [bool; 3])> = Vec::new();
+    for sub in [4u64, 8, 16] {
+        for flags in [[true, false, false], [false, true, false], [true, true, false]] {
+            candidates.push((candidate_name(flags), sub, flags));
+        }
+    }
+    for flags in [[false, false, true], [true, false, true], [false, true, true], [true, true, true]] {
+        candidates.push((candidate_name(flags), 0, flags));
+    }
+    for (name, sub, flags) in candidates {
         let leaves = placed_of(&w, sub, flags[0], flags[1], flags[2], other.region_start);
         let reads = |i: usize| {
             let [mut t, r] = placed_reads(&leaves, &rects[i]);
@@ -750,7 +744,6 @@ mod tests {
     fn a_candidate_is_named_by_the_ideas_it_switches_on() {
         assert_eq!(candidate_name([true, false, false]), "tables-one-read");
         assert_eq!(candidate_name([true, true, true]), "tables-one-read+runs-across-leaves+density-run-size");
-        assert_eq!(candidates().len(), 9 + 4);
     }
 
     #[test]
