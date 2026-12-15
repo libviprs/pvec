@@ -6,22 +6,6 @@ use spatial_index_spike::{Items, items_of, merge, overlaps};
 use std::collections::BTreeMap;
 
 const GAPS_KIB: [u64; 3] = [64, 128, 256];
-const SUB_KIB: [u64; 6] = [4, 8, 16, 32, 64, 128];
-const LEAF: usize = 32768;
-const HEADER: u64 = 8;
-const ENTRY: u64 = 56;
-const BYTES_FACTOR: f64 = 1.25;
-const RANGES_MODEL_ERROR: f64 = 0.039;
-const BYTES_MODEL_ERROR: f64 = 0.023;
-const ENTRIES: [&str; 7] = [
-    "architectural-1e5",
-    "architectural-1e6",
-    "mep-1e5",
-    "industrial-1e5",
-    "huge-coordinate-1e5",
-    "spline-heavy-1e5",
-    "spline-heavy-1e6",
-];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Order {
@@ -62,6 +46,7 @@ fn hot_size(g: &Geom) -> Option<u64> {
 }
 
 fn world_of(entry: &str, dump: &str) -> World {
+    const LEAF: usize = 32768;
     let d = load(entry, &std::fs::read(dump).expect("the dump")).unwrap_or_else(|e| panic!("{entry}: {e}"));
     let items = items_of(&d);
     let n = items.len();
@@ -116,6 +101,8 @@ fn cut(sizes: &[u64], target: u64) -> Vec<(usize, usize, u64)> {
 }
 
 fn layout_of(w: &World, target: u64, order: Order, region_start: u64) -> Vec<Leaf> {
+    const HEADER: u64 = 8;
+    const ENTRY: u64 = 56;
     let mut buckets: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for e in 0..w.items.len() {
         if hot_size(&w.geoms[e]).is_some() {
@@ -301,6 +288,9 @@ fn reference_of(entry: &str, docs: &str) -> Reference {
 }
 
 fn judge(ranges: f64, bytes: f64, alt_ranges: f64, alt_bytes: f64) -> [u8; 4] {
+    const BYTES_FACTOR: f64 = 1.25;
+    const RANGES_MODEL_ERROR: f64 = 0.039;
+    const BYTES_MODEL_ERROR: f64 = 0.023;
     let ranges_ok = ranges <= alt_ranges;
     let bytes_ok = bytes <= BYTES_FACTOR * alt_bytes;
     let ranges_margin = ranges * (1.0 + RANGES_MODEL_ERROR) <= alt_ranges;
@@ -309,6 +299,7 @@ fn judge(ranges: f64, bytes: f64, alt_ranges: f64, alt_bytes: f64) -> [u8; 4] {
 }
 
 fn sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
+    const SUB_KIB: [u64; 6] = [4, 8, 16, 32, 64, 128];
     let w = world_of(entry, dump);
     let rects = rects_of(vp);
     let other = other_of(&format!("{dir}/{entry}.plain.other.csv"));
@@ -361,6 +352,15 @@ fn sweep(entry: &str, dump: &str, vp: &str, dir: &str, docs: &str) {
 }
 
 fn summary(csv: &str) {
+    const ENTRIES: [&str; 7] = [
+        "architectural-1e5",
+        "architectural-1e6",
+        "mep-1e5",
+        "industrial-1e5",
+        "huge-coordinate-1e5",
+        "spline-heavy-1e5",
+        "spline-heavy-1e6",
+    ];
     let text = std::fs::read_to_string(csv).expect("the sweep csv");
     let mut points: BTreeMap<(String, u64, u64), [u32; 7]> = BTreeMap::new();
     for l in text.lines().skip(1) {

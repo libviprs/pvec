@@ -5,11 +5,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-const RANGES_MODEL_ERROR: f64 = 0.039;
-const BYTES_MODEL_ERROR: f64 = 0.023;
-const GAPS: [&str; 3] = ["64", "128", "256"];
-const SUBS: [&str; 6] = ["4", "8", "16", "32", "64", "128"];
-
 fn repo_file(path: &str) -> String {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(path);
     fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
@@ -48,6 +43,8 @@ fn the_thresholds_did_not_move() {
 
 #[test]
 fn the_sweep_has_a_row_for_every_entry_candidate_size_and_gap() {
+    const GAPS: [&str; 3] = ["64", "128", "256"];
+    const SUBS: [&str; 6] = ["4", "8", "16", "32", "64", "128"];
     let rows = table("docs/bench/whole-chunk-sweep.csv");
     for entry in INDEX_ENTRIES {
         let of = |candidate: &str, sub: &str, gap: &str| {
@@ -94,6 +91,8 @@ fn the_shipped_model_row_is_the_real_reader_to_the_byte() {
 
 #[test]
 fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_numbers() {
+    const RANGES_MODEL_ERROR: f64 = 0.039;
+    const BYTES_MODEL_ERROR: f64 = 0.023;
     let accounting = table("docs/bench/index-accounting.csv");
     let alts = table("docs/bench/leaf-gate-alts.csv");
     for row in table("docs/bench/whole-chunk-sweep.csv") {
