@@ -1,6 +1,6 @@
 # ADR 0024: Leaf sub-blocks, and zstd left out
 
-Status: Accepted, 13 December 2026. Decides issue 409 (step 2 of #344) and amends ADR 0005 and ADR 0006. The sweep rerun on the corpus of issue 332 gave the same 4,608 rows of bytes and ranges as the first run, so the table below stands.
+Status: Withdrawn, 15 December 2026 (addendum). Accepted on 13 December 2026. Decides issue 409 (step 2 of #344) and amended ADR 0005 and ADR 0006, which the addendum reverts. The sweep rerun on the corpus of issue 332 gave the same 4,608 rows of bytes and ranges as the first run, so the table below stands.
 
 ## Context
 
@@ -36,9 +36,19 @@ The sweep of issue 344 (`docs/bench/LEAF-SWEEP.md`, `docs/bench/leaf-sweep.csv`,
 
 ## Amendments
 
+Reverted by the addendum below.
+
 * ADR 0005: the leaf stays sized in entities (32,768) for the index. The payload a leaf owns is still owned by exactly one leaf and the uniqueness of `(group, cell, kind, subtype)` still holds for the files that carry capability 31, because a leaf is one block of kind 18 per hot type, whatever it holds inside. What changes is that the unit of a viewport read is the sub-block, not the leaf. The reversal threshold gains a line: go back to one block per leaf if A moves more than 5 percent more bytes than B on any entry. On the data it is far from that: the worst entry is architectural-1e3, where A moves 0.26 percent more than B (3,690,800 against 3,681,200), and A moves fewer bytes than B on the other eight.
 * ADR 0006: independence of blocks now holds at two levels. The cost of independence at 64 KiB is in the table (the file grows 1.5 to 3.1 percent on the plan-like entries and 5.3 to 5.7 percent on the spline-heavy ones, and shrinks 0.9 percent on pathological-1e3). The codec decision is deflate 6 for hot blocks, LZ4 for records and arenas, and zstd is out for now with the numbers above as the reason.
 
 ## Consequences
 
 A file written with the option is a new required capability: `docs/COMPATIBILITY.md` lists it, the registry snapshot and the freeze digest move, and capability 31 is the first of class layout. `index-vs-best-alternative` and `block-size-within-10pct` are re-judged on files written with the option, without touching a threshold, in a bench turn that is not part of this ADR. The viewer's read plan reads sub-blocks through `ContainerReader::subblock_table` and `read_subblock`; the plan layer and the async reader follow in the issues that wire them.
+
+## Addendum, 15 December 2026 (issue 488): no point passes, capability 31 is withdrawn before any release
+
+Issue 488 asked for a point that passes both halves of `index-vs-best-alternative` on all seven entries. I reconciled the byte model with the reader first (`docs/bench/LEAF-GATE.md`: the codec, per-type tables with 4 KiB probes, leaves that count hot entities only, the writer cutting in id order where this ADR modelled Hilbert runs, and the open, directory, record and arena reads this ADR's table never had), then swept sub-blocks of 4 to 128 KiB, merge gaps of 64, 128 and 256 KiB and the packing orders id, hilbert and str. No point passes both halves on any entry: 0 of 54 pass the bytes half, and the best point per entry is 1.4 to 2.6 times over on ranges and 2.0 to 3.3 times over on bytes at once. A second sweep with a writer that really reorders the shapes (`docs/bench/LEAF-POINT.md`, 36 points) agrees: 0 of 36 pass both. The thresholds did not move and no timed turn was owed.
+
+Option C is still rejected. Option A is withdrawn. No published release carried capability 31 (0.1.0 is format 1.4.0), so there is no file to protect and it does not go through the lifecycle: id 31 and block kind 18 are retired at format 1.6.0 and never reused, the writer option, the reader paths and `fuzz_leaf_subblocks` are removed, and a file that declares 31 is refused with NEGOTIATE-01 by every reader. Decisions 3 and 4 stand. The amendments to ADR 0005 and ADR 0006 above are reverted.
+
+Two things a successor should know. A drawing with straddler lists could not be written with the option, because long entities keep (block, slot) references into hot blocks. And on spline-heavy and huge-coordinate entries the reads that are not hot blocks are over the gate's limits alone, so the index gate needs its accounting settled (pvec#517) before any layout is judged against it again. The next design starts from pvec#518.

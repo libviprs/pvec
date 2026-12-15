@@ -666,7 +666,6 @@ lib.rs: pub mod source
 lib.rs: pub mod spec
 lib.rs: pub mod spill
 lib.rs: pub mod spill_writer
-lib.rs: pub mod subblocks
 lib.rs: pub mod writer
 lib.rs: pub use error::ContainerError
 lib.rs: pub use header::{ChecksumAlgorithm, Header}
@@ -948,9 +947,6 @@ reader.rs: ContainerReader<S>::open(source: S, config: ReaderConfig) -> Result<C
 reader.rs: ContainerReader<S>::open_with(source: S, config: ReaderConfig, acct: Accountant) -> Result<ContainerReader<S>, ReadError>
 reader.rs: ContainerReader<S>::read_block(&self, id: BlockId) -> Result<Arc<DecodedBlock>, ReadError>
 reader.rs: ContainerReader<S>::read_blocks(&self, ids: &[BlockId]) -> Result<Vec<Arc<DecodedBlock>>, ReadError>
-reader.rs: ContainerReader<S>::leaf_subblock_blocks(&self) -> Vec<BlockId>
-reader.rs: ContainerReader<S>::subblock_table(&self, id: BlockId) -> Result<SubBlockTable, ReadError>
-reader.rs: ContainerReader<S>::read_subblock(&self, id: BlockId, table: &SubBlockTable, index: usize) -> Result<Arc<DecodedBlock>, ReadError>
 reader.rs: ContainerReader<S>::advanced_chunk_count(&self) -> Result<usize, ReadError>
 reader.rs: ContainerReader<S>::advanced_record_blocks(&self) -> Result<Vec<BlockId>, ReadError>
 reader.rs: ContainerReader<S>::advanced_chunk_blocks(&self, chunks: &[usize]) -> Result<Vec<BlockId>, ReadError>
@@ -1208,44 +1204,6 @@ spill_writer.rs: SpillWriter::hot_records(&mut self) -> SpillResult<impl Iterato
 spill_writer.rs: SpillWriter::emit_hot_cell(&mut self, cell: u32, records: Vec<HotRecord>) -> Result<(), FinishError>
 spill_writer.rs: SpillWriter::id_summary(&mut self) -> Result<IdSummary, FinishError>
 spill_writer.rs: SpillWriter::finish_to(mut self, sink: &mut dyn ByteSink) -> Result<u64, FinishError>
-subblocks.rs: pub const LEAF_SUBBLOCKS_KIND: u16
-subblocks.rs: pub const TABLE_HEADER_LEN: usize
-subblocks.rs: pub const TABLE_ENTRY_LEN: usize
-subblocks.rs: pub const MAX_SUBBLOCKS: u32
-subblocks.rs: pub const TABLE_PROBE_BYTES: u32
-subblocks.rs: pub const SUBBLOCK_RULES: &[(&str, &str)]
-subblocks.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] #[non_exhaustive] pub enum SubBlockError
-subblocks.rs: SubBlockError::Short { len: u64 }
-subblocks.rs: SubBlockError::Count { declared: u32 }
-subblocks.rs: SubBlockError::Header
-subblocks.rs: SubBlockError::Range { index: u32 }
-subblocks.rs: SubBlockError::Entry { index: u32 }
-subblocks.rs: SubBlockError::Length { index: u32 }
-subblocks.rs: SubBlockError::Codec(CodecError)
-subblocks.rs: SubBlockError::Checksum { index: u32 }
-subblocks.rs: SubBlockError::Disagrees
-subblocks.rs: SubBlockError::rule(&self) -> &'static str
-subblocks.rs: impl fmt::Display for SubBlockError
-subblocks.rs: impl std::error::Error for SubBlockError {}
-subblocks.rs: #[derive(Clone, Copy, Debug, PartialEq)] pub struct SubBlockEntry
-subblocks.rs: SubBlockEntry.offset: u32
-subblocks.rs: SubBlockEntry.stored_length: u32
-subblocks.rs: SubBlockEntry.decoded_length: u32
-subblocks.rs: SubBlockEntry.count: u32
-subblocks.rs: SubBlockEntry.bounds: Bounds
-subblocks.rs: SubBlockEntry.checksum: u64
-subblocks.rs: #[derive(Clone, Debug, PartialEq)] pub struct SubBlockTable
-subblocks.rs: SubBlockTable.codec: Codec
-subblocks.rs: SubBlockTable.entries: Vec<SubBlockEntry>
-subblocks.rs: #[derive(Clone, Debug, PartialEq)] pub struct SubBlockPart
-subblocks.rs: SubBlockPart.count: u32
-subblocks.rs: SubBlockPart.bounds: Bounds
-subblocks.rs: SubBlockPart.decoded: Vec<u8>
-subblocks.rs: pub fn table_len(count: u32) -> u64
-subblocks.rs: pub fn declared_count(head: &[u8], block_len: u32) -> Result<u32, SubBlockError>
-subblocks.rs: pub fn parse_table(bytes: &[u8], block_len: u32) -> Result<SubBlockTable, SubBlockError>
-subblocks.rs: pub fn decode_part(table: &SubBlockTable, index: usize, stored: &[u8]) -> Result<Vec<u8>, SubBlockError>
-subblocks.rs: pub fn encode(codec: Codec, parts: &[SubBlockPart]) -> Result<Vec<u8>, SubBlockError>
 writer.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum SortKey
 writer.rs: SortKey::BlockKind
 writer.rs: SortKey::SpatialCell
@@ -1299,7 +1257,6 @@ writer.rs: WriteError::Placement(RasterError)
 writer.rs: WriteError::Tile { raster: u32, level: u32, col: u32, row: u32, refusal: TileRefusal }
 writer.rs: WriteError::Calibration { rule: &'static str }
 writer.rs: WriteError::SourceRevision { rule: &'static str }
-writer.rs: WriteError::LeafSubBlocks { rule: &'static str }
 writer.rs: WriteError::Identity { rule: &'static str }
 writer.rs: WriteError::IdentityBudget { entities: u64, estimate: u64, budget: u64 }
 writer.rs: WriteError::rule(&self) -> &'static str
@@ -1321,7 +1278,6 @@ writer.rs: Derived.what: &'static str
 writer.rs: Derived.bound: f64
 writer.rs: ContainerWriter::new(config: WriterConfig) -> ContainerWriter
 writer.rs: ContainerWriter::with_options(config: WriterConfig, options: WriterOptions) -> ContainerWriter
-writer.rs: ContainerWriter::leaf_subblock_bytes(&mut self, bytes: u32)
 writer.rs: ContainerWriter::skip_sort(&mut self, key: SortKey)
 writer.rs: ContainerWriter::push_line(&mut self, meta: EntityMeta, a: [f64; 2], b: [f64; 2]) -> Result<(), WriteError>
 writer.rs: ContainerWriter::push_polyline(&mut self, meta: EntityMeta, points: &[[f64; 2]]) -> Result<(), WriteError>

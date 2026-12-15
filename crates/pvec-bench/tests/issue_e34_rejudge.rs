@@ -25,22 +25,6 @@ fn the_thresholds_are_the_ones_of_the_first_judging() {
 }
 
 #[test]
-fn the_driver_writes_the_option_files_and_takes_its_turn_through_the_queue() {
-    let driver = repo_file("tools/leaf-subblock-rejudge.sh");
-    assert!(driver.contains("tools/bench-host.sh"));
-    assert!(driver.contains("PVEC_BENCH_LEAF_SUBBLOCK_BYTES=$TARGET"));
-    assert!(driver.contains("bench \"$sweep\""));
-    assert!(driver.contains("--bench rejudge -- shipped"));
-}
-
-#[test]
-fn the_document_runs_the_driver_bare_because_the_driver_queues_itself() {
-    let doc = repo_file("docs/bench/LEAF-REJUDGE.md");
-    assert!(!doc.contains("bench-queue.sh run"), "the driver queues in bench-host.sh, wrapping it deadlocks");
-    assert!(doc.contains("\ntools/leaf-subblock-rejudge.sh pvec-e344-rejudge docs/bench/out-rejudge\n"));
-}
-
-#[test]
 fn the_csv_has_the_pins_and_every_entry_read_from_a_file_with_sub_blocks() {
     let text = repo_file("docs/bench/leaf-rejudge.csv");
     let header: Vec<&str> = text.lines().next().expect("a header").split(',').collect();

@@ -17,7 +17,6 @@ pub mod source;
 pub mod spec;
 pub mod spill;
 pub mod spill_writer;
-pub mod subblocks;
 pub mod writer;
 mod writer_doc;
 

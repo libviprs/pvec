@@ -810,24 +810,14 @@ pub fn bench_open(bytes: &[u8], path: &str, iterations: u32) -> Outcome {
     envelope("bench-open", path, size, exit::CONFORMS, None, result, human)
 }
 
-/// `migrate`: the file rewritten into payload layout `layout`; `new` and a file that declares capability 31 are refused.
+/// `migrate`: the file rewritten into payload layout `layout`; `new` is refused.
 pub fn migrate(bytes: &[u8], path: &str, layout: &str) -> (Outcome, Option<Vec<u8>>) {
     use pvec_container::writer::{RecalibrateError, rewrite};
     let size = bytes.len();
     if layout != "old" {
-        let message = "the new payload layout is experimental and not offered (ADR 0024), so there is nothing to migrate to; the way back and the way in are #490".to_string();
+        let message = "there is no second layout: capability 31 (leaf sub-blocks) was withdrawn before any release (#488), so there is nothing to migrate to".to_string();
         return (
             refused("migrate", path, size, exit::REFUSED, "MIGRATE-01".into(), message, Json::object([])),
-            None,
-        );
-    }
-    let declares_leaf_subblocks = open(bytes).is_ok_and(|r| {
-        r.manifest().capabilities.iter().any(|d| d.id == pvec_capabilities::CapabilityId::new(31))
-    });
-    if declares_leaf_subblocks {
-        let message = "the file declares capability 31 (leaf_subblocks), which the old layout cannot carry, and the way back is not built yet (#490)".to_string();
-        return (
-            refused("migrate", path, size, exit::REFUSED, "MIGRATE-02".into(), message, Json::object([])),
             None,
         );
     }

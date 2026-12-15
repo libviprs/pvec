@@ -144,7 +144,7 @@ pub const NEGOTIATE_RULES: &[(&str, &str)] = &[
     ("NEGOTIATE-05", "a block names a capability id the manifest does not declare"),
     (
         "NEGOTIATE-06",
-        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30, kind 18 belongs to capability 31) names another capability, or none",
+        "a block of a kind a capability owns (kinds 9 and 10 belong to capability 21, kind 11 belongs to capability 22, kind 12 belongs to capability 29, kinds 13 to 17 belong to capability 30, kind 18 belongs to the retired capability 31) names another capability, or none",
     ),
 ];
 
@@ -627,7 +627,7 @@ when it is set (`DIR-04`);\n\
 * a block with a codec the reader does not know is skipped on the same terms (`DIR-05`);\n\
 * a block whose capability the reader skipped is skipped with it;\n\
 * a block of a kind a capability owns (kinds 9 and 10, which belong to capability 21, kind 11, which belongs to \
-capability 22, kind 12, which belongs to capability 29, kinds 13 to 17, which belong to capability 30, and kind 18, which belongs to capability 31; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
+capability 22, kind 12, which belongs to capability 29, kinds 13 to 17, which belong to capability 30, and kind 18, which belongs to the retired capability 31; none is in `BlockKind::ALL`) is handed to that capability when the reader implements it, and is skipped as a kind the reader does not \
 know, naming the capability from its entry, when it does not. It must name its owner and no other capability \
 (`NEGOTIATE-06`).\n\n\
 A skipped block is not fetched, not checksummed, not decompressed, not parsed and not counted in a read plan, and \

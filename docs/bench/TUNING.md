@@ -144,7 +144,7 @@ Not claimed: One run per side, so the spread of the arena arm is not measured an
 
 ## E3.4 leaf sub-blocks (pvec#344, pvec#430)
 
-Capability 31 with 64 KiB sub-blocks (ADR 0024, option A) is measured, not adopted as the default (built, experimental): it is off by default, and the two leaf gates are still red on files written with it. The thresholds did not move. One MERCURY turn, job `pvec-e344-rejudge`, linux-aarch64, tree `cbb4bae`, 513 pinned rows, in `LEAF-REJUDGE.md` and `leaf-rejudge.csv`. Bytes and ranges are exact counts, so I read them as they are. One turn, so no spread is claimed for the viewport times.
+Capability 31 with 64 KiB sub-blocks (ADR 0024, option A) was measured, not adopted, withdrawn before any release (#488): the two leaf gates were red on files written with it and no swept point passes. The thresholds did not move. One MERCURY turn, job `pvec-e344-rejudge`, linux-aarch64, tree `cbb4bae`, 513 pinned rows, in `LEAF-REJUDGE.md` and `leaf-rejudge.csv`. Bytes and ranges are exact counts, so I read them as they are. One turn, so no spread is claimed for the viewport times.
 
 | measure | before (one block a leaf) | with 64 KiB sub-blocks | the line |
 |---|---|---|---|
@@ -154,7 +154,11 @@ Capability 31 with 64 KiB sub-blocks (ADR 0024, option A) is measured, not adopt
 | block-size-within-10pct, 10^5 | 287.4% over | 118.1% over | 10% |
 | block-size-within-10pct, 10^6 | 141.9% over | 49.0% over | 10% |
 
-Bytes fell by 22% to 65%, and the ranges half went from 5 of 7 entries under the best alternative to none. The model of ADR 0024 was optimistic: it priced 99,851,628 bytes for the 200 viewports of architectural-1e5 and the reader moved 356,510,472. A smaller sub-block buys bytes with ranges and a wider merge gap buys ranges with bytes, so the ADR table suggests no point on that line passes both halves. Packing order is the writer's choice and is not on that line, which is what #488 sweeps by count, with the model reconciled against the CSV first. Not claimed: the planner and the async reader do not read kind 18 yet (#489), so the 200 viewports were planned on a twin file written without the option, and the progressive thresholds were not measured on a file with the option.
+Bytes fell by 22% to 65%, and the ranges half went from 5 of 7 entries under the best alternative to none. The model of ADR 0024 was optimistic: it priced 99,851,628 bytes for the 200 viewports of architectural-1e5 and the reader moved 356,510,472. #488 then reconciled the model with the reader and swept sub-block size, merge gap and packing order by count: 0 of 54 points pass the bytes half in `LEAF-GATE.md`, the best point per entry being 1.4x to 2.6x over on ranges and 2.0x to 3.3x over on bytes at once, and 0 of 36 pass both halves on any entry in `LEAF-POINT.md`. Not claimed: the planner and the async reader never read kind 18, so the 200 viewports were planned on a twin file written without the option, and the progressive thresholds were never measured on a file with the option.
+
+| row | state |
+|---|---|
+| E3.4 leaf sub-blocks (capability 31) | measured, not adopted, withdrawn: id 31 and block kind 18 retired before any release, thresholds untouched, the index gate stays red on the shipped layout (#517, #518) |
 
 ## The sweeps behind the rows
 

@@ -24,10 +24,15 @@ fn the_committed_snapshot_is_exactly_the_generated_one() {
 }
 
 #[test]
-fn the_committed_snapshot_passes_the_lint_against_the_base_branch() {
+fn the_committed_snapshot_passes_the_lint_against_the_last_published_release() {
     let committed = Snapshot::parse(&fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap())
         .expect("the committed snapshot parses");
     assert_eq!(lint_transition(&committed, &committed), vec![]);
+    let published =
+        Snapshot::parse(&fs::read_to_string(repo_root().join("tests/compat/registry-0.1.0.toml")).unwrap())
+            .expect("the 0.1.0 snapshot parses");
+    let findings = lint_transition(&published, &committed);
+    assert!(findings.is_empty(), "the registry change breaks the rules against 0.1.0: {findings:#?}");
     if let Some(path) = std::env::var_os("PVEC_CAPABILITIES_BASE") {
         let base = Snapshot::parse(&fs::read_to_string(path).unwrap()).expect("the base snapshot parses");
         let findings = lint_transition(&base, &committed);

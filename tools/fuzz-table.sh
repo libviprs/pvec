@@ -2,7 +2,7 @@
 set -euo pipefail
 
 TOTAL=14400
-TARGETS="fuzz_calibration fuzz_fill_paint fuzz_raster_archive fuzz_raster_plan fuzz_budget_walk fuzz_scene_plan fuzz_source_revision fuzz_spill_writer fuzz_advanced_blocks fuzz_component_streams fuzz_directory_traversal fuzz_header fuzz_immediate_blocks fuzz_raster_headers fuzz_raster_index fuzz_identity_blocks fuzz_id_map fuzz_identity_carry fuzz_leaf_subblocks"
+TARGETS="fuzz_calibration fuzz_fill_paint fuzz_raster_archive fuzz_raster_plan fuzz_budget_walk fuzz_scene_plan fuzz_source_revision fuzz_spill_writer fuzz_advanced_blocks fuzz_component_streams fuzz_directory_traversal fuzz_header fuzz_immediate_blocks fuzz_raster_headers fuzz_raster_index fuzz_identity_blocks fuzz_id_map fuzz_identity_carry"
 FUZZING_DOC=docs/FUZZING.md
 FREEZE_DOC=docs/FREEZE-v1.md
 BEGIN_MARK='<!-- fuzz-410-table:begin -->'
@@ -18,7 +18,7 @@ chunk-N.log and elapsed-TARGET.txt as written by the four hour driver of issue 4
   (no flag)  print the FUZZING.md table and the FREEZE-v1 security row
   --write    replace the table between the fuzz-410-table markers of docs/FUZZING.md and the security row of
              docs/FREEZE-v1.md, run from the repository root
-  --check    print only the verdict; exit 0 when every one of the nineteen targets shows 14400 s and zero
+  --check    print only the verdict; exit 0 when every one of the eighteen targets shows 14400 s and zero
              crashes, otherwise exit 1
 EOF
 }
@@ -74,7 +74,7 @@ collect() {
 }
 
 best_rows() {
-  collect | sort -t$'\t' -k1,1 -k3,3nr -k4,4nr | awk -F'\t' '!seen[$1]++'
+  collect | sort -t$'\t' -k1,1 -k3,3nr -k4,4nr | awk -F'\t' -v T=" $TARGETS " '!seen[$1]++ && index(T, " " $1 " ")'
 }
 
 other_runs() {
@@ -138,10 +138,10 @@ freeze_row() {
   coverage="coverage: $ARM_N targets finished on native arm64 and $AMD_N on native x86_64, and no target ran on both"
   if complete; then
     status=FROZEN
-    evidence="docs/FUZZING.md; the findings are fixed and the 4 hour run finished for all nineteen fuzz targets: $SUMMARY_DONE targets at $TOTAL s each, no crash, no out-of-memory, no hang (issue 410); $coverage; fuzz_decompress_boundary and fuzz_vector_plan are recorded by pvec#386"
+    evidence="docs/FUZZING.md; the findings are fixed and the 4 hour run finished for all eighteen fuzz targets: $SUMMARY_DONE targets at $TOTAL s each, no crash, no out-of-memory, no hang (issue 410); $coverage; fuzz_decompress_boundary and fuzz_vector_plan are recorded by pvec#386"
   else
     status="NOT FROZEN"
-    evidence="the findings are fixed, but the 4 hour run of the nineteen fuzz targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed; $coverage"
+    evidence="the findings are fixed, but the 4 hour run of the eighteen fuzz targets is not finished: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash (docs/FUZZING.md, issue 410), so the gate is not closed; $coverage"
   fi
   echo "| security and resource limits (P4.8) | ADR 0008 and docs/SECURITY_LIMITS.md | P7.8 findings all fixed | $evidence | $status |"
 }
@@ -159,7 +159,7 @@ row=$(freeze_row)
 case $MODE in
   check)
     if complete; then echo "complete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, no crash"; exit 0; fi
-    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named nineteen}" >&2
+    echo "incomplete: $SUMMARY_DONE of $SUMMARY_N targets at $TOTAL s, $SUMMARY_RUNNING running, $SUMMARY_SHORT stopped short, $SUMMARY_NOTRUN did not run, $SUMMARY_CRASH with a crash; not done:${MISSING:- none of the named eighteen}" >&2
     exit 1
     ;;
   print)

@@ -97,8 +97,6 @@ pub mod ids {
     pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
     /// The stable entity id section (issue 347, EPIC E).
     pub const IDENTITY: CapabilityId = CapabilityId::new(30);
-    /// The sub-blocked leaf layout (issue 430, ADR 0024).
-    pub const LEAF_SUBBLOCKS: CapabilityId = CapabilityId::new(31);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
@@ -139,8 +137,6 @@ pub enum Class {
     Raster,
     /// The scale and the georeference of the whole artifact (ADR 0019).
     Calibration,
-    /// How the blocks of the artifact are laid out (ADR 0024): required, with an ADR, and naming no ISO construct.
-    Layout,
 }
 
 /// Whether a reader that lacks the capability may still open the file.
@@ -491,7 +487,7 @@ impl Registry {
             return Err(RegistryError::ComponentMustBeOptional(c.name));
         }
         if let Some(c) = entries.iter().find(|c| {
-            matches!(c.class, Class::Extension | Class::Layout)
+            c.class == Class::Extension
                 && c.requirement == Requirement::Required
                 && c.adr.is_none_or(|a| a.is_empty())
         }) {
@@ -534,7 +530,7 @@ impl Registry {
                         return Err(RegistryError::ComponentNamesConstruct(c.name));
                     }
                 }
-                Class::Extension | Class::Layout => {
+                Class::Extension => {
                     if !c.iso_construct.is_empty() {
                         return Err(RegistryError::ExtensionNamesConstruct(c.name));
                     }
@@ -878,20 +874,6 @@ impl Registry {
                 "identity",
                 "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 reserved for the lookup pages and the index; embeds no curve; see issues 347 and 400",
             ),
-            Capability {
-                id: ids::LEAF_SUBBLOCKS,
-                name: "leaf_subblocks",
-                class: Class::Layout,
-                version: Version::new(1, 0, 0),
-                iso_construct: "",
-                profile_section: 0,
-                requirement: Requirement::Required,
-                step: StepBehaviour::NotApplicable,
-                gis: GisBehaviour::NotApplicable,
-                min_reader: Version::new(1, 0, 0),
-                restriction: "the exact payload of one index leaf split in Hilbert order into sub-blocks, each compressed alone and each with its own bounds in a table read on demand, as one block of kind 18 per leaf and hot type; embeds no curve; see ADR 0024 and issue 430",
-                adr: Some("0024"),
-            },
         ];
         let mut entries = entries;
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LINE_STYLE) {
@@ -900,7 +882,12 @@ impl Registry {
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LAYER) {
             c.version = Version::new(2, 0, 0);
         }
-        Registry::new(entries, Vec::new()).expect("the built-in registry is valid; a test pins it")
+        let retired = vec![Retired {
+            id: CapabilityId::new(31),
+            name: "leaf_subblocks",
+            reason: "failed the index gate on counts, withdrawn before any release, ADR 0024 addendum, pvec#488",
+        }];
+        Registry::new(entries, retired).expect("the built-in registry is valid; a test pins it")
     }
 }
 
@@ -919,7 +906,6 @@ impl Class {
             Class::Extension => "extension",
             Class::Raster => "raster",
             Class::Calibration => "calibration",
-            Class::Layout => "layout",
         }
     }
 }

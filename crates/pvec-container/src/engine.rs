@@ -351,10 +351,7 @@ fn check_table(table: &[u8], artifact_len: u64, limits: &Limits) -> Result<(), R
             }
         }
         let k = le(entry, kind.0, kind.1);
-        if k == u64::from(BlockKind::Hot.id())
-            || k == u64::from(BlockKind::Records.id())
-            || k == u64::from(crate::subblocks::LEAF_SUBBLOCKS_KIND)
-        {
+        if k == u64::from(BlockKind::Hot.id()) || k == u64::from(BlockKind::Records.id()) {
             let c = le(entry, count.0, count.1);
             limits.check(LimitKind::EntitiesPerBlock, c)?;
             entities = entities.saturating_add(c);

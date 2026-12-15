@@ -5,8 +5,8 @@ use crate::blocks::arena::{ArenaError, PayloadKind};
 use crate::blocks::hot::{HotBlockBuilder, HotError, HotKind};
 use crate::blocks::raster::{self, IndexError, TileIn};
 use crate::blocks::sniff::{TileRefusal, sniff_tile};
+use crate::compress::CodecPolicy;
 use crate::compress::pack;
-use crate::compress::{Codec, CodecPolicy};
 use crate::directory::{
     BLOCK_ALIGN, BlockEntry, BlockKind, ENTRY_LEN, FLAG_HAS_BOUNDS, FLAG_MUST_UNDERSTAND,
 };
@@ -17,7 +17,6 @@ use crate::integrity::{Integrity, artifact_digest, block_checksum, sha256};
 use crate::limits::Limits;
 use crate::manifest::{Bounds, ByteRange, DirectoryPointer, LengthUnit, Manifest, Metadata};
 use crate::spec::{cap, dir};
-use crate::subblocks::{self, LEAF_SUBBLOCKS_KIND, SubBlockPart};
 use core::cmp::Ordering;
 use core::fmt;
 use pvec_capabilities::{CapabilityId, Declared, Registry, Requirement, Version};
@@ -337,11 +336,6 @@ pub enum WriteError {
         /// The rule.
         rule: &'static str,
     },
-    /// The sub-blocked leaves are ones a reader would refuse: `rule` is the `SUBBLK-NN` rule.
-    LeafSubBlocks {
-        /// The rule.
-        rule: &'static str,
-    },
     /// The identity table is one a reader would refuse (`docs/IDENTITY.md`): `rule` is its `IDENT-NN` rule.
     Identity {
         /// The rule.
@@ -383,7 +377,6 @@ impl WriteError {
             WriteError::SourceRevision { .. } => "WRT-19",
             WriteError::Identity { .. } => "WRT-20",
             WriteError::IdentityBudget { .. } => "WRT-21",
-            WriteError::LeafSubBlocks { .. } => "WRT-22",
         }
     }
 }
@@ -432,10 +425,6 @@ pub const WRITE_RULES: &[(&str, &str)] = &[
         "WRT-21",
         "identity was asked for over so many entities that carrying their keys is estimated to hold more than the writer's memory budget, when it is handed over as a table (`docs/IDENTITY.md`)",
     ),
-    (
-        "WRT-22",
-        "the sub-blocked leaves are ones a reader would refuse, or a leaf has more sub-blocks than the table allows (the error carries its SUBBLK rule, `docs/CONTAINER.md`)",
-    ),
 ];
 
 impl fmt::Display for WriteError {
@@ -473,9 +462,6 @@ impl fmt::Display for WriteError {
             WriteError::Calibration { rule: cal } => write!(f, "{rule}: the calibration is refused ({cal})"),
             WriteError::SourceRevision { rule: src } => {
                 write!(f, "{rule}: the source revision is refused ({src})")
-            }
-            WriteError::LeafSubBlocks { rule: sub } => {
-                write!(f, "{rule}: the sub-blocked leaves are refused ({sub})")
             }
             WriteError::Identity { rule: ident } => {
                 write!(f, "{rule}: the identity table is refused ({ident})")
@@ -614,7 +600,6 @@ pub struct ContainerWriter {
     source_revision: Option<RawBlock>,
     identity: Option<IdentityTable>,
     identity_map: Option<Vec<u8>>,
-    leaf_subblock_bytes: Option<u32>,
 }
 
 /// A stored number the caller did not hand over: the writer derived it, within `bound` of the exact value (radians), with the deterministic arctangent of `pvec_numeric::detmath`.
@@ -728,13 +713,7 @@ impl ContainerWriter {
             source_revision: None,
             identity: None,
             identity_map: None,
-            leaf_subblock_bytes: None,
         }
-    }
-
-    /// Writes the exact payload of each index leaf as sub-blocks of about `bytes` decoded, each compressed alone with its own bounds.
-    pub fn leaf_subblock_bytes(&mut self, bytes: u32) {
-        self.leaf_subblock_bytes = Some(bytes.max(1));
     }
 
     #[doc(hidden)]
@@ -986,8 +965,7 @@ impl ContainerWriter {
                 .map(|(_, s)| s.capability)
                 .chain(self.calibration.is_some().then_some(CALIBRATION_CAPABILITY))
                 .chain(self.source_revision.is_some().then_some(SOURCE_REVISION_CAPABILITY))
-                .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY))
-                .chain(self.leaf_subblock_bytes.is_some().then_some(pvec_capabilities::ids::LEAF_SUBBLOCKS)),
+                .chain(self.identity.is_some().then_some(IDENTITY_CAPABILITY)),
             self.sorts(SortKey::CapabilityId),
             registry,
         )
@@ -1014,63 +992,6 @@ impl ContainerWriter {
             let mut planned = hot_block(kind, cell, items, self.sorts(SortKey::EntityId))?;
             planned.first_seen = first_seen;
             out.push(planned);
-        }
-        Ok(out)
-    }
-
-    fn subblocked_leaves(&self, target: u32, codec: Codec) -> Result<Vec<RawBlock>, WriteError> {
-        let sorted = self.sorts(SortKey::EntityId);
-        let mut groups: BTreeMap<(u32, u16), (HotKind, Vec<&HotItem>)> = BTreeMap::new();
-        for item in &self.hot {
-            let kind = item.shape.kind();
-            groups.entry((item.meta.cell, kind.id())).or_insert_with(|| (kind, Vec::new())).1.push(item);
-        }
-        let mut out = Vec::with_capacity(groups.len());
-        for ((cell, subtype), (kind, mut items)) in groups {
-            if sorted {
-                items.sort_by_key(|i| i.meta.id);
-            }
-            let mut runs: Vec<Vec<&HotItem>> = vec![Vec::new()];
-            let mut bytes = 0u64;
-            for item in items {
-                let size = match &item.shape {
-                    HotShape::Polyline(points) => 16 + 16 * points.len() as u64,
-                    _ => 12 + 8 * kind.f64_columns().len() as u64,
-                };
-                if bytes > 0 && bytes + size > u64::from(target) {
-                    runs.push(Vec::new());
-                    bytes = 0;
-                }
-                bytes += size;
-                if let Some(r) = runs.last_mut() {
-                    r.push(item);
-                }
-            }
-            let mut parts = Vec::with_capacity(runs.len());
-            let mut union_bounds: Option<Bounds> = None;
-            let mut total = 0u32;
-            for run in runs {
-                let planned = hot_block(kind, cell, run, sorted)?;
-                let bounds = planned.bounds.ok_or(WriteError::Empty)?;
-                union_bounds = Some(union_bounds.map_or(bounds, |u| union(u, bounds)));
-                total = total.checked_add(planned.count).ok_or(WriteError::TooLarge)?;
-                parts.push(SubBlockPart { count: planned.count, bounds, decoded: planned.bytes });
-            }
-            let stored =
-                subblocks::encode(codec, &parts).map_err(|e| WriteError::LeafSubBlocks { rule: e.rule() })?;
-            let length = u32::try_from(stored.len()).map_err(|_| WriteError::TooLarge)?;
-            out.push(RawBlock {
-                kind: LEAF_SUBBLOCKS_KIND,
-                subtype,
-                cell,
-                count: total,
-                bounds: union_bounds,
-                flags: FLAG_HAS_BOUNDS,
-                codec: Codec::None.id(),
-                capability: pvec_capabilities::ids::LEAF_SUBBLOCKS.get() as u16,
-                uncompressed_length: length,
-                stored,
-            });
         }
         Ok(out)
     }
@@ -1176,7 +1097,7 @@ impl ContainerWriter {
                 .ok_or(WriteError::Empty)?,
         };
 
-        let mut blocks = if self.leaf_subblock_bytes.is_some() { Vec::new() } else { self.hot_blocks()? };
+        let mut blocks = self.hot_blocks()?;
         blocks.extend(self.advanced_blocks()?);
         blocks.extend(self.stream_block()?);
         if let Some(s) = &self.spatial {
@@ -1262,9 +1183,6 @@ impl ContainerWriter {
                 return Err(WriteError::Identity { rule: "IDENT-08" });
             }
             (None, None) => {}
-        }
-        if let Some(target) = self.leaf_subblock_bytes {
-            raw.extend(self.subblocked_leaves(target, policy.hot)?);
         }
         let manifest = Manifest {
             unit: self.config.unit,

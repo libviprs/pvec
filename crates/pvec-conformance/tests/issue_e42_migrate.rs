@@ -59,21 +59,20 @@ fn the_new_layout_is_refused_by_rule_until_it_exists_and_writes_nothing() {
 }
 
 #[test]
-fn the_new_layout_message_says_experimental_and_names_the_adr_and_the_way_back() {
+fn the_new_layout_message_says_there_is_no_second_layout_and_names_the_withdrawal() {
     let input = file("e408-new-in.pvec", &good_file());
     let output = scratch("e408-new-out.pvec").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&output);
     let run = migrate(&input, &output, "new");
     let message = run.json().at("error.message").str().to_string();
-    assert!(!message.contains("does not exist yet"), "{message}");
-    assert!(!message.contains("issue 344"), "{message}");
-    for needle in ["experimental", "ADR 0024", "#490"] {
+    for needle in ["there is no second layout", "capability 31", "withdrawn before any release", "#488"] {
         assert!(message.contains(needle), "{message}");
     }
+    assert!(!message.contains("#490") && !message.contains("experimental"), "{message}");
 }
 
 #[test]
-fn the_old_layout_refuses_a_file_that_declares_capability_31_by_name_and_writes_nothing() {
+fn the_old_layout_refuses_a_file_that_declares_the_withdrawn_capability_31_at_open_and_writes_nothing() {
     use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
     let declaring = rebuild(&good_file(), |m, _| {
         m.capabilities.push(Declared {
@@ -87,13 +86,8 @@ fn the_old_layout_refuses_a_file_that_declares_capability_31_by_name_and_writes_
     let output = scratch("e408-31-out.pvec").to_string_lossy().into_owned();
     let _ = std::fs::remove_file(&output);
     let run = migrate(&input, &output, "old");
-    assert_eq!(run.code, 2, "{} {}", run.stdout, run.stderr);
-    let doc = run.json();
-    assert_eq!(doc.at("error.code").str(), "MIGRATE-02");
-    let message = doc.at("error.message").str().to_string();
-    for needle in ["31", "leaf_subblocks", "#490"] {
-        assert!(message.contains(needle), "{message}");
-    }
+    assert_eq!(run.code, 3, "{} {}", run.stdout, run.stderr);
+    assert_eq!(run.json().at("error.code").str(), "NEGOTIATE-01");
     assert!(!std::path::Path::new(&output).exists());
 }
 

@@ -25,7 +25,7 @@ USAGE
     *) TARGETS+=("$1"); shift ;;
   esac
 done
-[ ${#TARGETS[@]} -gt 0 ] || TARGETS=(fuzz_header fuzz_directory_traversal fuzz_immediate_blocks fuzz_advanced_blocks fuzz_decompress_boundary fuzz_component_streams fuzz_raster_index fuzz_raster_headers fuzz_raster_plan fuzz_raster_archive fuzz_spill_writer fuzz_calibration fuzz_fill_paint fuzz_scene_plan fuzz_source_revision fuzz_vector_plan fuzz_budget_walk fuzz_identity_blocks fuzz_id_map fuzz_identity_carry fuzz_leaf_subblocks)
+[ ${#TARGETS[@]} -gt 0 ] || TARGETS=(fuzz_header fuzz_directory_traversal fuzz_immediate_blocks fuzz_advanced_blocks fuzz_decompress_boundary fuzz_component_streams fuzz_raster_index fuzz_raster_headers fuzz_raster_plan fuzz_raster_archive fuzz_spill_writer fuzz_calibration fuzz_fill_paint fuzz_scene_plan fuzz_source_revision fuzz_vector_plan fuzz_budget_walk fuzz_identity_blocks fuzz_id_map fuzz_identity_carry)
 
 case $HOST in
   mars)    SSH=(ssh -o BatchMode=yes -o LogLevel=ERROR devshell@192.168.0.100); DOCKER=docker; PLATFORM=linux/amd64; MEM=6g; DCFG=/work/nas-work/.docker-config-fuzz ;;
