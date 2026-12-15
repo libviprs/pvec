@@ -42,7 +42,7 @@ fn issue_g15_the_wrapper_samples_inside_the_command_and_the_parser_reads_it_back
         .env("BH_LOAD_FILE", &samples)
         .env("BH_LOAD_INTERVAL", "1")
         .env("BH_LOADAVG", &fake)
-        .args(["-c", &format!(". tools/bench-host.sh pvec-g-t; load_wrap \"$0\""), &inner])
+        .args(["-c", ". tools/bench-host.sh pvec-g-t; load_wrap \"$0\"", &inner])
         .output()
         .unwrap();
     assert!(wrapped.status.success());

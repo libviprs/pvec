@@ -1,7 +1,7 @@
 #![allow(missing_docs)]
 
 use pvec_bench::Spec;
-use pvec_bench::harness::{LoadRun, PIN_COLUMNS, export, fixture_digest};
+use pvec_bench::harness::{Json, LoadRun, PIN_COLUMNS, export, fixture_digest};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -34,16 +34,19 @@ fn extras() -> BTreeMap<&'static str, &'static str> {
     ])
 }
 
-fn run(extras: &BTreeMap<&str, &str>, csv: &str) -> (pvec_bench::harness::Json, Vec<String>) {
+fn run(extras: &BTreeMap<&str, &str>, csv: &str) -> (Json, Vec<String>) {
     let load = LoadRun::parse(LOAD).unwrap();
     export(csv, &load, |k| extras.get(k).map(|v| v.to_string()), |e| Some(format!("fnv1a64:{e}"))).unwrap()
 }
 
-fn num(doc: &pvec_bench::harness::Json, path: &str) -> f64 {
-    doc.at(path).and_then(|v| v.as_f64()).unwrap_or_else(|| panic!("no number at {path}"))
+fn num(doc: &Json, path: &str) -> f64 {
+    match doc.at(path) {
+        Some(Json::Num(n)) => *n,
+        _ => panic!("no number at {path}"),
+    }
 }
 
-fn text<'a>(doc: &'a pvec_bench::harness::Json, path: &str) -> &'a str {
+fn text<'a>(doc: &'a Json, path: &str) -> &'a str {
     doc.at(path).and_then(|v| v.as_str()).unwrap_or_else(|| panic!("no string at {path}"))
 }
 
@@ -80,7 +83,7 @@ fn issue_g15_the_pins_become_provenance_harness_and_the_corpus_lock_digest() {
     assert_eq!(text(&doc, "family"), "bench-run");
     assert_eq!(text(&doc, "provenance.pvec.commit"), COMMIT);
     assert_eq!(text(&doc, "provenance.commit"), COMMIT);
-    assert_eq!(doc.at("provenance.pvec.dirty").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(doc.at("provenance.pvec.dirty"), Some(&Json::Bool(false)));
     assert_eq!(text(&doc, "provenance.lockfileHash"), "d278c993cd36605b");
     assert_eq!(text(&doc, "provenance.node.rustc"), "rustc_1.99.1_(58cf8f9c3_2026-10-13)");
     assert_eq!(text(&doc, "provenance.kernel"), "Linux_6.8.0-117-generic");
@@ -99,8 +102,8 @@ fn issue_g15_a_dirty_pin_is_a_commit_and_a_dirty_flag() {
     let csv = rows_file().replace(COMMIT, &format!("{COMMIT}-dirty"));
     let (doc, _) = run(&extras(), &csv);
     assert_eq!(text(&doc, "provenance.pvec.commit"), COMMIT);
-    assert_eq!(doc.at("provenance.pvec.dirty").and_then(|v| v.as_bool()), Some(true));
-    assert_eq!(doc.at("provenance.dirty").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(doc.at("provenance.pvec.dirty"), Some(&Json::Bool(true)));
+    assert_eq!(doc.at("provenance.dirty"), Some(&Json::Bool(true)));
     assert_eq!(text(&doc, "harness.commit"), COMMIT);
 }
 
@@ -202,11 +205,11 @@ fn issue_g15_a_fixture_with_no_digest_is_named_and_a_csv_without_pins_is_refused
 #[test]
 fn issue_g15_the_quiet_verdict_is_in_the_load_block() {
     let (doc, _) = run(&extras(), &rows_file());
-    assert_eq!(doc.at("load.quiet").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(doc.at("load.quiet"), Some(&Json::Bool(false)));
     let load = LoadRun::parse(QUIET_LOAD).unwrap();
     let e = extras();
     let (doc, _) = export(&rows_file(), &load, |k| e.get(k).map(|v| v.to_string()), |_| None).unwrap();
-    assert_eq!(doc.at("load.quiet").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(doc.at("load.quiet"), Some(&Json::Bool(true)));
 }
 
 #[test]

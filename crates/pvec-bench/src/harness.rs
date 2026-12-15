@@ -1,6 +1,4 @@
-//! The measuring rules every baseline report is taken with (issue E1.4, pvec#334): five warm-ups and thirty runs,
-//! a median with its p95, p99 and spread, the pin columns that say what was measured, the A/A rules and the
-//! cgroup peak. Nothing here starts a process or opens a socket.
+//! The measuring rules every baseline report is taken with.
 
 use std::collections::BTreeMap;
 
@@ -199,8 +197,7 @@ pub struct LoadRun {
 }
 
 impl LoadRun {
-    /// The `start`, `sample` and `end` lines the sampler in `tools/bench-host.sh` writes. A file without a start,
-    /// an end or a sample, or with a line that is none of those, is an error.
+    /// The `start`, `sample` and `end` lines of the load sampler, an error for anything else.
     pub fn parse(text: &str) -> Result<LoadRun, String> {
         let (mut start, mut end, mut samples) = (None, None, Vec::new());
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
@@ -260,19 +257,9 @@ impl Json {
         })
     }
 
-    /// The number, if this is one.
-    pub fn as_f64(&self) -> Option<f64> {
-        if let Json::Num(n) = self { Some(*n) } else { None }
-    }
-
     /// The string, if this is one.
     pub fn as_str(&self) -> Option<&str> {
         if let Json::Str(s) = self { Some(s) } else { None }
-    }
-
-    /// The boolean, if this is one.
-    pub fn as_bool(&self) -> Option<bool> {
-        if let Json::Bool(b) = self { Some(*b) } else { None }
     }
 
     /// Whether this is `null`.
@@ -285,7 +272,7 @@ impl Json {
         match self {
             Json::Null => "null".into(),
             Json::Bool(b) => b.to_string(),
-            Json::Num(n) if n.fract() == 0.0 && n.abs() < 9e15 => format!("{}", *n as i64),
+            Json::Num(n) if n.fract() == 0.0 && n.abs() < (1u64 << 53) as f64 => format!("{}", *n as i64),
             Json::Num(n) => format!("{n}"),
             Json::Str(s) => {
                 let mut out = String::from("\"");
@@ -360,8 +347,7 @@ fn kind_and_unit(metric: &str) -> (&'static str, &'static str) {
     (kind, if spread { "ratio" } else { unit })
 }
 
-/// The digest of the artifact an entry of the corpus builds: FNV-1a over its bytes, the `artifact` digest
-/// of `issue_413_corpus_digests`. An entry the corpus does not know has none.
+/// The FNV-1a digest of the artifact a corpus entry builds, none for an unknown entry.
 pub fn fixture_digest(entry: &str) -> Option<String> {
     let bytes = crate::Spec::named(entry)?.artifact().ok()?;
     let hash = bytes
@@ -370,11 +356,7 @@ pub fn fixture_digest(entry: &str) -> Option<String> {
     Some(format!("fnv1a64:{hash:#018x}"))
 }
 
-/// A `bench-run` document from pinned report rows and the load samples of the job that took them. `get` gives
-/// the run fields the rows never carried (`suite`, `role`, `host_name`, `os`, `arch`, `ncpu`,
-/// `container_cpus`, `container_memory`, `emulated`, `allow_dirty`, `cargo`, `build_profile`, `build_flags`,
-/// `rustflags`, `debug_assertions`, `driver`, `queue_job`, `ticket`), `digest` the digest of a fixture. The
-/// second value names every field the schema requires that came out empty.
+/// A `bench-run` document from report rows and load samples, with the fields it could not fill named.
 pub fn export(
     csv: &str,
     load: &LoadRun,
@@ -471,6 +453,7 @@ pub fn export(
                     ),
                 ),
                 ("after", obj(sample(last_load))),
+                ("quiet", Json::Bool(load.quiet())),
             ]),
         ),
         (
@@ -535,6 +518,8 @@ pub fn export(
         "provenance.kernel",
         "provenance.node.rustc",
         "provenance.node.cargo",
+        "provenance.node.buildProfile",
+        "provenance.node.debugAssertions",
         "provenance.lockfileHash",
         "harness.name",
         "harness.version",
@@ -548,6 +533,13 @@ pub fn export(
             .filter(|i| empty(&format!("fixtures.{i}.digest")))
             .map(|i| format!("fixtures[{i}].digest")),
     );
+    if rows.iter().any(|(_, metric, _)| kind_and_unit(metric).0 == "time") && empty("harness.queueJob") {
+        let at = unfilled.iter().position(|p| p == "harness.driver").map_or(unfilled.len(), |i| i + 1);
+        unfilled.insert(at, "harness.queueJob".into());
+    }
+    if entries.is_empty() {
+        unfilled.push("fixtures".into());
+    }
     if host.is_none() {
         unfilled.push("rows[].host".into());
     }
