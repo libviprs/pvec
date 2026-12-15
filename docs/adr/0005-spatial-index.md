@@ -50,3 +50,24 @@ Switch to M4 if, on the P8.3 corpus, M4's interactive bytes come within 5% of M2
 ranges, or if more than 1% of leaves in a real drawing have bounds wider than 25% of the world side (on
 `stress-long` the widest leaf is 0.958 and M2 still wins). Switch to M3 only if a 4-byte reference plus an
 entity-offset table (not built) brings its interactive bytes within 5% of M2's with under twice the ranges.
+
+
+## Addendum, 15 December 2026 (issue 517): the index gate charges both sides the same reads
+
+`index-vs-best-alternative` compared the shipped arm, measured on the real reader with the open, the directory, the record chunks and the arenas included, against alternatives whose model charges only the payload of the entities a leaf holds. On spline-heavy-1e5, spline-heavy-1e6 and huge-coordinate-1e5 the open, directory, records and arenas alone are over the bytes limit with zero hot bytes, so the gate was judging how it counts and not the layout.
+
+What each arm is charged, per mid-zoom viewport, at a 64 KiB merge gap:
+
+| read | shipped arm (before) | alternatives (before) | both sides (after) |
+|---|---|---|---|
+| open | charged | not charged | charged |
+| directory | charged | not charged | charged |
+| records | charged, whole chunks | not charged | charged, same bytes |
+| arenas | charged | not charged | charged, same bytes |
+| payload of the hot blocks | charged | charged | charged |
+
+The open, directory, records and arenas reads do not depend on the index layout, so the alternatives are charged the shipped arm's own counts: the mean per mid viewport of the real reader's requests and bytes for those four classes (`docs/bench/leaf-gate-classes.csv`, shipped layout, mid scope, divided by the number of viewports), added to each alternative's mid ranges and bytes before the best alternative is picked. The added reads are the real reader's raw requests, not merged again with the alternative's own payload, while the shipped arm's ranges are merged at a 64 KiB gap. That can overstate an alternative's ranges by at most the merges the shipped arm gets per viewport (1.14 to 2.26 on these seven entries), and the smallest ranges margin after the change is 5.06 (spline-heavy-1e5), so no ranges verdict depends on it. On bytes the shipped arm's merged total is within 0.5% of the sum of its class bytes on every entry, so the bytes half doesn't depend on it either. The shipped arm is untouched.
+
+Nothing else changed, and no threshold moved: the limit is still never more ranges than the best alternative and never over 1.25 times its bytes, `INDEX_MAX_BYTES_FACTOR`, `rules.toml` and `verdicts()` stay as they were, so the status the gate prints is unchanged. `docs/bench/index-accounting.csv` carries both accountings side by side, from the committed counts only, and `crates/pvec-bench/tests/issue_517_index_accounting.rs` recomputes every column from them.
+
+Re-judged on the shipped layout: the ranges half passes on 5 of 7 entries under the old accounting and on 7 of 7 under the new one (spline-heavy-1e5 and spline-heavy-1e6 were failing on the missing charge). The bytes half passes on 0 of 7 before and on 1 of 7 after (spline-heavy-1e6, 12,219,822 bytes against 1.25 times 13,519,964). The other six stay over on bytes by their hot blocks alone, so the layout, not the count, is what fails them, and that is for the next design to answer before the v1 tag.
