@@ -30,7 +30,8 @@ fn issue_488_the_freeze_table_has_no_leaf_sub_blocks_row_and_the_index_row_point
     let row = freeze_row("spatial index + straddler strategy");
     for needle in [
         "LAYOUT.md",
-        "and sub-blocks (capability 31, withdrawn) left it red on 7 of 7 at every swept point (docs/bench/LEAF-GATE.md); what is next is pvec#517 and pvec#518",
+        "and sub-blocks (capability 31, withdrawn) left it red on 7 of 7 at every swept point (docs/bench/LEAF-GATE.md); under the accounting of pvec#517",
+        "what is next is pvec#522",
     ] {
         assert!(row.contains(needle), "{row}");
     }
