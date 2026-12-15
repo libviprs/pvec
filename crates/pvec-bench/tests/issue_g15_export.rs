@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const COMMIT: &str = "c7650a9461fdc03692659366e7140449bea94897";
+const QUIET_LOAD: &str = "start 1700000000\nsample 1700000000 0.40\nsample 1700000010 2.00\nsample 1700000020 1.00\nend 1700000025\n";
 const LOAD: &str = "start 1700000000\nsample 1700000000 0.40\nsample 1700000010 2.50\nsample 1700000020 1.00\nend 1700000025\n";
 
 fn rows_file() -> String {
@@ -28,6 +29,8 @@ fn extras() -> BTreeMap<&'static str, &'static str> {
         ("cargo", "cargo 1.99.1"),
         ("driver", "crates/pvec-bench/benches/layout.rs"),
         ("queue_job", "pvec-g-t"),
+        ("build_profile", "release"),
+        ("debug_assertions", "false"),
     ])
 }
 
@@ -169,7 +172,10 @@ fn issue_g15_rows_that_never_had_the_run_fields_are_exported_with_those_named() 
             "provenance.containerLimits",
             "provenance.emulated",
             "provenance.node.cargo",
+            "provenance.node.buildProfile",
+            "provenance.node.debugAssertions",
             "harness.driver",
+            "harness.queueJob",
             "rows[].host",
         ]
     );
@@ -191,4 +197,22 @@ fn issue_g15_a_fixture_with_no_digest_is_named_and_a_csv_without_pins_is_refused
     assert_eq!(unfilled.len(), 1);
     assert!(unfilled[0].starts_with("fixtures[") && unfilled[0].ends_with("].digest"));
     assert!(export("table,entry,metric,value\nx,y,z,1\n", &load, |_| None, |_| None).is_err());
+}
+
+#[test]
+fn issue_g15_the_quiet_verdict_is_in_the_load_block() {
+    let (doc, _) = run(&extras(), &rows_file());
+    assert_eq!(doc.at("load.quiet").and_then(|v| v.as_bool()), Some(false));
+    let load = LoadRun::parse(QUIET_LOAD).unwrap();
+    let e = extras();
+    let (doc, _) = export(&rows_file(), &load, |k| e.get(k).map(|v| v.to_string()), |_| None).unwrap();
+    assert_eq!(doc.at("load.quiet").and_then(|v| v.as_bool()), Some(true));
+}
+
+#[test]
+fn issue_g15_a_csv_without_an_entry_column_names_the_fixtures() {
+    let csv = rows_file().replacen(",entry,", ",entri,", 1);
+    let (doc, unfilled) = run(&extras(), &csv);
+    assert_eq!(unfilled, ["fixtures"]);
+    assert!(doc.at("fixtures.0").is_none());
 }
