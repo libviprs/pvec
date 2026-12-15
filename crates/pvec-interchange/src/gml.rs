@@ -375,6 +375,8 @@ pub const MAPPING: &[MappingRow] = &[
     row!("clip", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("background_fill", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("entity_link", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
+    row!("source_revision", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
+    row!("identity", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!(
         "raster",
         Component,
