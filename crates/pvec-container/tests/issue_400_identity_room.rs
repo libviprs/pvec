@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 mod support;
 
 use pvec_capabilities::{CapabilityId, Declared, Requirement, Version};
@@ -176,7 +178,8 @@ fn issue_400_kinds_15_and_16_are_owned_by_capability_30() {
     assert!(CAPABILITY_OWNED_KINDS.contains(&(15, "identity_lookup", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
     assert!(CAPABILITY_OWNED_KINDS.contains(&(16, "identity_index", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
     assert!(CAPABILITY_OWNED_KINDS.contains(&(17, "identity_map", cap(30))), "{CAPABILITY_OWNED_KINDS:?}");
-    assert_eq!(CAPABILITY_OWNED_KINDS.len(), 9);
+    assert!(CAPABILITY_OWNED_KINDS.contains(&(18, "leaf_subblocks", cap(31))), "{CAPABILITY_OWNED_KINDS:?}");
+    assert_eq!(CAPABILITY_OWNED_KINDS.len(), 10);
 }
 
 #[test]
