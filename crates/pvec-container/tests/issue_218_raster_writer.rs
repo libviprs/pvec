@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 mod support;
 
 use pvec_components::{RASTER_CAPABILITY, RasterId, Stream, encode_rasters};

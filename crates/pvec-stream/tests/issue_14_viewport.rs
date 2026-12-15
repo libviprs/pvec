@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec_container::reader::RangeRequest;
 use pvec_container::source::{MemorySource, Recording};
 use pvec_container::writer::{ContainerWriter, EntityMeta, WriterConfig};

@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 #[path = "support/counting_alloc.rs"]
 mod counting_alloc;
 mod support;

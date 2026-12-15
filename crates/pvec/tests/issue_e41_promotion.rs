@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 #![cfg(feature = "unstable-stream")]
 
 use pvec_checks::public_api_snapshot_of_text;

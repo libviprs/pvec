@@ -23,14 +23,18 @@ fn issue_399_profiles_note_has_the_six_cells_each_with_its_job() {
 #[test]
 fn issue_399_profiles_note_has_both_build_paragraphs_and_the_lost_cells_section() {
     let note = read("docs/bench/PROFILES.md");
-    for heading in ["## Build PVec like this: native", "## Build PVec like this: wasm", "## Cells that lost"] {
+    for heading in ["## Build PVec like this: native", "## Build PVec like this: wasm", "## Cells that lost"]
+    {
         assert!(note.contains(heading), "PROFILES.md has no heading {heading}");
     }
 }
 
 #[test]
 fn issue_399_readme_links_the_profiles_note() {
-    assert!(read("README.md").contains("docs/bench/PROFILES.md"), "README.md does not link docs/bench/PROFILES.md");
+    assert!(
+        read("README.md").contains("docs/bench/PROFILES.md"),
+        "README.md does not link docs/bench/PROFILES.md"
+    );
 }
 
 #[test]
@@ -67,7 +71,9 @@ fn issue_399_turns_script_queues_the_six_cells_in_order_through_the_baseline_arm
     let script = read("tools/e26-turns.sh");
     let mut at = 0;
     for cell in CELLS {
-        let found = script[at..].find(cell).unwrap_or_else(|| panic!("e26-turns.sh does not list {cell} after position {at}"));
+        let found = script[at..]
+            .find(cell)
+            .unwrap_or_else(|| panic!("e26-turns.sh does not list {cell} after position {at}"));
         at += found + cell.len();
     }
     assert!(script.contains("tools/baseline.sh\" profile"), "e26-turns.sh does not call the profile arm");
@@ -86,5 +92,8 @@ fn issue_399_e26_directory_names_every_cell() {
 
 #[test]
 fn issue_399_note_names_the_turns_script() {
-    assert!(read("docs/bench/PROFILES.md").contains("tools/e26-turns.sh"), "PROFILES.md does not name tools/e26-turns.sh");
+    assert!(
+        read("docs/bench/PROFILES.md").contains("tools/e26-turns.sh"),
+        "PROFILES.md does not name tools/e26-turns.sh"
+    );
 }

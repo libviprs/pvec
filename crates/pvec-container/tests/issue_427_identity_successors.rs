@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 mod support;
 
 use pvec_container::identity::{IdentityTable, Keyed, Previous, Resolution, carry, prove_successors};

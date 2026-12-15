@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 mod support;
 
 use pvec_components::{Calibration, Provenance, ScaleClaim, SourceRevision};

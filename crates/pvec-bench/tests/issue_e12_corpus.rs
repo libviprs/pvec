@@ -1,3 +1,4 @@
+#![allow(missing_docs)]
 use pvec_bench::{bounds, build, build_revisions, counts};
 use pvec_container::blocks::raster::KIND_TILES;
 use pvec_container::source::MemorySource;
