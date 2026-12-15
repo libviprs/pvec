@@ -2,6 +2,10 @@
 
 Part of #334. These are the raw rows of the MERCURY runs (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1) at the pinned commit `c7650a9461fdc03692659366e7140449bea94897`, taken from a clean tree through the bench queue (jobs `pvec-e14-aa-*` and `pvec-e14-baseline-*`, 2026-12-12 22:48Z to 2026-12-13 05:36Z). Every row carries the pin columns. The P8 reports that used to sit at the names `layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and `raster.csv` (and the four Markdown reports next to them) are archived byte for byte in `p8/`; the files at those names are now the arm64 baseline of these rows.
 
+## New rows go to the store
+
+New baseline rows are not added to the tables below. They go to the benchmark store in libviprs-bench, and `tools/report/build.sh` there builds the report page (`report/index.html`) from it in one command. The rules are in the rulebook, [docs/BENCHMARKS.md](https://github.com/libviprs/libviprs-bench/blob/main/docs/BENCHMARKS.md), under "After a run". The tables here stay as the dated record. Part of libviprs-bench#174.
+
 ## Where the rows are
 
 | Run | Layout | Geometry | Progressive | Step |
