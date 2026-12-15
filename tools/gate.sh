@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Local gate: fmt, clippy, the full test suite and the wasm32 build of the geometry crate, run on
-# MARS (native x86_64) in a throw-away container through the shared wrapper. Nothing but ssh,
-# docker and tar runs on this machine.
-#
-#   tools/gate.sh [rust-image] [extra cargo test args...]
-#
-# The scratch tree is removed afterwards. Set NAS_SH to point at a different wrapper.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,6 +16,8 @@ rustc --version; uname -m
 tools/exponent-check.sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
+tools/compat-old-reader.sh /tmp/old-reader
+export PVEC_OLD_READER=/tmp/old-reader/release/compat-old-reader
 cargo test --workspace --locked $*
 for d in spikes/*/; do
   echo == spike \$d

@@ -91,19 +91,20 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pvec-capabilities"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "pvec-components"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-capabilities",
  "pvec-entity",
+ "pvec-numeric",
 ]
 
 [[package]]
 name = "pvec-container"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "lz4_flex",
  "miniz_oxide",
@@ -117,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "pvec-entity"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-geometry",
  "pvec-numeric",
@@ -125,14 +126,14 @@ dependencies = [
 
 [[package]]
 name = "pvec-geometry"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "pvec-numeric",
 ]
 
 [[package]]
 name = "pvec-numeric"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "r-efi"
