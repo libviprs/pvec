@@ -23,37 +23,6 @@ pub static LEAF_SUBBLOCK_BYTES: AtomicU32 = AtomicU32::new(0);
 /// Entity order a sweep writes in: 0 as generated, 1 Hilbert, 2 slabs.
 pub static LEAF_ORDER: AtomicU8 = AtomicU8::new(0);
 
-fn in_leaf_order(shapes: &[Shape]) -> Vec<Shape> {
-    let order = LEAF_ORDER.load(Ordering::Relaxed);
-    if order == 0 {
-        return shapes.to_vec();
-    }
-    let boxes: Vec<[f64; 4]> = shapes.iter().map(Shape::bounds).collect();
-    let all =
-        boxes.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |u, b| {
-            [u[0].min(b[0]), u[1].min(b[1]), u[2].max(b[2]), u[3].max(b[3])]
-        });
-    let unit = |v: f64, lo: f64, hi: f64| ((v - lo) / (hi - lo).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
-    let cell = |b: &[f64; 4]| {
-        let (x, y) = (unit((b[0] + b[2]) / 2.0, all[0], all[2]), unit((b[1] + b[3]) / 2.0, all[1], all[3]));
-        ((x * 65535.0) as u32, (y * 65535.0) as u32)
-    };
-    let slabs = (shapes.len() as f64 / f64::from(CELL_CAPACITY)).sqrt().ceil().max(1.0) as u32;
-    let mut keyed: Vec<(u64, u64, usize)> = boxes
-        .iter()
-        .enumerate()
-        .map(|(i, b)| {
-            let (x, y) = cell(b);
-            match order {
-                1 => (pvec_container::blocks::raster::hilbert_key(1 << 16, x, y), 0, i),
-                _ => (u64::from((x * slabs) >> 16), u64::from(y), i),
-            }
-        })
-        .collect();
-    keyed.sort_unstable();
-    keyed.into_iter().map(|k| shapes[k.2].clone()).collect()
-}
-
 /// A B-spline: the numbers that vary together per curve.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SplineData {
@@ -269,8 +238,40 @@ pub fn artifact_at(
     cell_capacity: u32,
     rasters: &[RasterIn],
 ) -> Result<Vec<u8>, String> {
-    let ordered = in_leaf_order(shapes);
-    let shapes = ordered.as_slice();
+    let order = LEAF_ORDER.load(Ordering::Relaxed);
+    let ordered: Vec<Shape>;
+    let shapes = if order == 0 {
+        shapes
+    } else {
+        let boxes: Vec<[f64; 4]> = shapes.iter().map(Shape::bounds).collect();
+        let all = boxes
+            .iter()
+            .fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |u, b| {
+                [u[0].min(b[0]), u[1].min(b[1]), u[2].max(b[2]), u[3].max(b[3])]
+            });
+        let unit = |v: f64, lo: f64, hi: f64| ((v - lo) / (hi - lo).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+        let cell = |b: &[f64; 4]| {
+            let (x, y) =
+                (unit((b[0] + b[2]) / 2.0, all[0], all[2]), unit((b[1] + b[3]) / 2.0, all[1], all[3]));
+            ((x * 65535.0) as u32, (y * 65535.0) as u32)
+        };
+        let slabs = (shapes.len() as f64 / f64::from(CELL_CAPACITY)).sqrt().ceil().max(1.0) as u32;
+        let mut keyed: Vec<(u64, u64, usize)> = boxes
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let (x, y) = cell(b);
+                match order {
+                    1 => (pvec_container::blocks::raster::hilbert_key(1 << 16, x, y), 0, i),
+                    _ => (u64::from((x * slabs) >> 16), u64::from(y), i),
+                }
+            })
+            .collect();
+        keyed.sort_unstable();
+        let reordered: Vec<Shape> = keyed.into_iter().map(|k| shapes[k.2].clone()).collect();
+        ordered = reordered;
+        ordered.as_slice()
+    };
     let (_, all) = summarise(shapes);
     let config = WriterConfig {
         unit,

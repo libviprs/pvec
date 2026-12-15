@@ -30,7 +30,7 @@ Sub-block target 16, 32, 64 and 128 KiB, merge gap 64, 128 and 256 KiB, and thre
 | architectural-1e6 | 8.78 / 1,223,623 | hilbert sub16 gap64: 20.98 / 1,985,865 (1.62x) | id sub128 gap256: 9.74 / 3,599,864 |
 | spline-heavy-1e6 | 8.34 / 5,887,375 | hilbert sub16 gap64: 22.74 / 7,049,031 (1.20x) | str sub128 gap256: 10.2 / 11,804,901 |
 
-Read it row by row: the byte half is met on one entry only (spline-heavy-1e6, by Hilbert packing at 16 and 32 KiB with gap 64), and those points make 2.6 to 2.7 times the ranges. The ranges half is met on three entries only (architectural-1e5, mep-1e5, industrial-1e5), at 4 to 7 times the bytes allowed. A smaller sub-block buys bytes with ranges, a wider gap buys ranges with bytes, and the packing order does not move either enough to matter. The two halves do not meet because the best alternatives are tight records of the payload alone, with no table, no checksum and no leaf bounds to test against, while a sub-block is read whole when its (loose) bounds touch the window.
+Read it row by row: the byte half is met on one entry only (spline-heavy-1e6, by Hilbert packing at 16 and 32 KiB with gap 64), and those points make 2.6 to 2.7 times the ranges. The ranges half is met on three entries only (architectural-1e5, mep-1e5, industrial-1e5), at 3.5 to 6.6 times the bytes allowed. A smaller sub-block buys bytes with ranges, a wider gap buys ranges with bytes, and the packing order does not move either enough to matter. The two halves do not meet because the best alternatives are tight records of the payload alone, with no table, no checksum and no leaf bounds to test against, while a sub-block is read whole when its (loose) bounds touch the window.
 
 ## Timed turn
 
