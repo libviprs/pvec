@@ -231,44 +231,8 @@ caps = 29:optional:1.0
 outcome = open
 geometry = same
 
-case old-reader-leaf-subblocks-file-refused-by-name
-reader = s_old
-base = mixed
-caps = 31:required:1.0
-garbage = 18:31:64
-outcome = refuse
-rule = NEGOTIATE-01
-named = 31
-
-case raster-reader-leaf-subblocks-file-refused-by-name
-reader = s_raster
-base = mixed
-caps = 31:required:1.0
-garbage = 18:31:64
-outcome = refuse
-rule = NEGOTIATE-01
-named = 31
-
-case reader-0-1-0-leaf-subblocks-file-refused-by-name
-reader = r010
-base = mixed
-caps = 31:required:1.0
-garbage = 18:31:64
-outcome = refuse
-rule = NEGOTIATE-01
-named = 31
-
 case current-reader-withdrawn-capability-31-file-refused-by-name
 reader = v1
-base = mixed
-caps = 31:required:1.0
-garbage = 18:31:64
-outcome = refuse
-rule = NEGOTIATE-01
-named = 31
-
-case reader-1-5-0-leaf-subblocks-file-refused-by-name
-reader = s_150
 base = mixed
 caps = 31:required:1.0
 garbage = 18:31:64

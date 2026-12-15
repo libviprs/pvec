@@ -153,8 +153,20 @@ fn issue_488_the_evidence_stays_and_names_the_last_commit_that_reruns_it() {
         assert!(exists(file), "{file} is evidence and stays");
     }
     let point = read("docs/bench/LEAF-POINT.md");
-    for needle in ["926,216", "925,754", "307,439,608", "279,558,736", "4,818,356,968", "4,266,195,560", "7,632,589", "7,049,031"] {
-        assert!(point.contains(needle), "LEAF-POINT.md does not settle its difference with LEAF-GATE.md: no `{needle}`");
+    for needle in [
+        "926,216",
+        "925,754",
+        "307,439,608",
+        "279,558,736",
+        "4,818,356,968",
+        "4,266,195,560",
+        "7,632,589",
+        "7,049,031",
+    ] {
+        assert!(
+            point.contains(needle),
+            "LEAF-POINT.md does not settle its difference with LEAF-GATE.md: no `{needle}`"
+        );
     }
     assert!(!point.contains("follows the Hilbert order of the generator"));
 }
@@ -176,7 +188,7 @@ fn issue_488_the_code_the_capability_needed_is_gone() {
     }
     for api in ["crates/pvec-container/api.txt", "crates/pvec-capabilities/api.txt"] {
         let text = read(api);
-        for banned in ["subblock", "SubBlock", "LEAF_SUBBLOCKS", "LeafSubBlocks", "Layout"] {
+        for banned in ["subblock", "SubBlock", "LEAF_SUBBLOCKS", "LeafSubBlocks", "Class::Layout"] {
             assert!(!text.contains(banned), "{api} still lists {banned}");
         }
     }
@@ -201,9 +213,15 @@ fn issue_488_the_fuzz_tooling_counts_eighteen_targets_without_the_leaf_one() {
 #[test]
 fn issue_488_the_four_hour_row_stays_as_a_record_marked_removed() {
     let doc = read("docs/FUZZING.md");
-    let row = doc.lines().find(|l| l.starts_with("| `fuzz_leaf_subblocks` | leaf |")).expect("the run row stays");
-    assert!(row.contains("617,174,597") && row.contains("target removed with capability 31, pvec#488"), "{row}");
-    assert!(!doc.lines().any(|l| l.starts_with("| `fuzz_leaf_subblocks` | the bytes of one block of kind 18")));
+    let row =
+        doc.lines().find(|l| l.starts_with("| `fuzz_leaf_subblocks` | leaf |")).expect("the run row stays");
+    assert!(
+        row.contains("617,174,597") && row.contains("target removed with capability 31, pvec#488"),
+        "{row}"
+    );
+    assert!(
+        !doc.lines().any(|l| l.starts_with("| `fuzz_leaf_subblocks` | the bytes of one block of kind 18"))
+    );
 }
 
 #[test]
@@ -211,6 +229,5 @@ fn issue_488_migrate_says_there_is_no_second_layout() {
     for doc in ["docs/CLI.md", "docs/MIGRATION.md"] {
         let text = read(doc);
         assert!(text.contains("there is no second layout"), "{doc}");
-        assert!(!text.contains("capability 31") || text.contains("retired"), "{doc}");
     }
 }

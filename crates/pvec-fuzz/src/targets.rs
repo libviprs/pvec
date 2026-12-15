@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 pub type Target = fn(&[u8]) -> String;
 
 /// The targets by name.
-pub const TARGETS: [(&str, Target); 21] = [
+pub const TARGETS: [(&str, Target); 20] = [
     ("fuzz_header", fuzz_header),
     ("fuzz_directory_traversal", fuzz_directory_traversal),
     ("fuzz_immediate_blocks", fuzz_immediate_blocks),
@@ -42,7 +42,6 @@ pub const TARGETS: [(&str, Target); 21] = [
     ("fuzz_identity_blocks", crate::identity::fuzz_identity_blocks),
     ("fuzz_id_map", crate::identity::fuzz_id_map),
     ("fuzz_identity_carry", crate::identity::fuzz_identity_carry),
-    ("fuzz_leaf_subblocks", fuzz_leaf_subblocks),
 ];
 
 fn input(data: &[u8]) -> Cow<'_, [u8]> {
@@ -768,34 +767,6 @@ pub fn fuzz_source_revision(data: &[u8]) -> String {
     );
     assert!(r.label.len() <= MAX_SOURCE_LABEL);
     "ok".to_string()
-}
-
-/// The sub-blocked leaf (kind 18, capability 31, ADR 0024) over hostile bytes: the table is parsed and every count, offset and length is checked.
-pub fn fuzz_leaf_subblocks(data: &[u8]) -> String {
-    use pvec_container::subblocks::{decode_part, parse_table, table_len};
-    let Ok(block_len) = u32::try_from(data.len()) else {
-        return "long".to_string();
-    };
-    let table = match parse_table(data, block_len) {
-        Ok(t) => t,
-        Err(e) => return e.rule().to_string(),
-    };
-    assert!(table_len(table.entries.len() as u32) <= data.len() as u64);
-    let mut reached = "ok";
-    let mut end = table_len(table.entries.len() as u32);
-    for (i, e) in table.entries.iter().enumerate() {
-        let (from, to) = (u64::from(e.offset), u64::from(e.offset) + u64::from(e.stored_length));
-        assert!(
-            from >= end && to <= data.len() as u64,
-            "a table that parses names a range the block cannot hold"
-        );
-        end = to;
-        match decode_part(&table, i, &data[from as usize..to as usize]) {
-            Ok(decoded) => assert_eq!(decoded.len(), e.decoded_length as usize),
-            Err(err) => reached = err.rule(),
-        }
-    }
-    reached.to_string()
 }
 
 /// The scene plan and the clip tree (`pvec-scene`, `docs/PAINT.md` sections 2.2 and 5.3) over hostile paint order and clip payloads.

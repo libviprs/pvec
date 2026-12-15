@@ -39,7 +39,7 @@ fn the_committed_policy_numbers_are_the_ones_the_document_states() {
 #[test]
 fn the_v1_registry_round_trips_through_its_snapshot_text() {
     let s = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(s.entries.len(), 31);
+    assert_eq!(s.entries.len(), 30);
     assert!(s.entries.iter().all(|e| e.status == Status::Active));
     let since = |id: u32| match id {
         21 => Version::new(1, 1, 0),
@@ -243,7 +243,6 @@ fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entri
  {
     let mut new = Snapshot::from_registry(&Registry::v1());
     new.format_version = Version::new(1, 5, 0);
-    new.entries.retain(|e| e.id < 31);
     let mut old = new.clone();
     old.format_version = Version::new(1, 4, 0);
     old.entries.retain(|e| e.id < 29);
@@ -256,30 +255,10 @@ fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entri
     assert_eq!(added, vec!["source_revision", "identity"]);
 }
 
-#[test]
-fn the_step_from_1_5_0_to_1_6_0_that_adds_the_leaf_subblocks_entry_is_a_legal_non_breaking_one() {
-    let new = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(new.format_version, Version::new(1, 6, 0));
-    let mut old = new.clone();
-    old.format_version = Version::new(1, 5, 0);
-    old.entries.retain(|e| e.id < 31);
-    assert_eq!(
-        lint_transition(&old, &new),
-        vec![],
-        "31 is a required layout capability at 1.0.0, min reader 1.0.0"
-    );
-    let added: Vec<_> = new
-        .entries
-        .iter()
-        .filter(|e| e.id >= 31)
-        .map(|e| (e.name.as_str(), e.class.as_str(), e.requirement.as_str()))
-        .collect();
-    assert_eq!(added, vec![("leaf_subblocks", "layout", "required")]);
-}
-
 fn published_0_1_0() -> Snapshot {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/registry-0.1.0.toml");
-    Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.1.0.toml")).expect("it parses")
+    Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.1.0.toml"))
+        .expect("it parses")
 }
 
 #[test]

@@ -7,8 +7,8 @@ use crate::blocks::hot::{HotBlockView, HotError};
 use crate::blocks::raster::{IndexError, RasterIndex, Tile};
 use crate::blocks::sniff::{TileRefusal, max_tile_bytes, sniff_tile};
 use crate::compress::CodecError;
+use crate::directory::BlockEntry;
 use crate::directory::DirectoryError;
-use crate::directory::{BlockEntry, BlockKind};
 use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
     IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
@@ -20,10 +20,6 @@ use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, Lim
 use crate::negotiate::{PartialOpen, ReaderCapabilities, Refusal};
 use crate::source::{AsyncBlockSource, BlockSource, Bytes, SourceError};
 use crate::spill_writer::ByteSink;
-use crate::subblocks::{
-    LEAF_SUBBLOCKS_KIND, SubBlockError, SubBlockTable, TABLE_PROBE_BYTES, declared_count, decode_part,
-    parse_table, table_len,
-};
 use crate::{ContainerError, Header, Manifest};
 use pvec_capabilities::{Reader, Registry};
 use pvec_components::{
@@ -220,18 +216,6 @@ impl From<IdentityError> for ReadError {
     fn from(e: IdentityError) -> ReadError {
         ReadError::Identity(e)
     }
-}
-
-fn subblock_error(e: SubBlockError) -> ReadError {
-    ReadError::Layout { rule: e.rule(), detail: e.to_string() }
-}
-
-fn subblock_entry(entry: &BlockEntry) -> Result<(), ReadError> {
-    let whole = entry.kind == LEAF_SUBBLOCKS_KIND
-        && u32::from(entry.capability) == pvec_capabilities::ids::LEAF_SUBBLOCKS.get()
-        && entry.codec == 0
-        && entry.stored_length == entry.uncompressed_length;
-    if whole { Ok(()) } else { Err(subblock_error(SubBlockError::Disagrees)) }
 }
 
 impl From<LimitExceeded> for ReadError {
@@ -1026,87 +1010,6 @@ impl<S: BlockSource> ContainerReader<S> {
                     .ok_or(ReadError::NoSuchBlock { id: id.0, blocks: self.entries().len() })
             })
             .collect()
-    }
-
-    /// The blocks of kind 18, the sub-blocked leaves, in directory order.
-    pub fn leaf_subblock_blocks(&self) -> Vec<BlockId> {
-        let skipped = |i: usize| self.shared.core.is_skipped(BlockId(i as u32));
-        (0..self.entries().len())
-            .filter(|i| self.entries()[*i].kind == LEAF_SUBBLOCKS_KIND && !skipped(*i))
-            .map(|i| BlockId(i as u32))
-            .collect()
-    }
-
-    /// The table of a sub-blocked leaf: one range of at most 4 KiB when the leaf has 72 sub-blocks or fewer, two otherwise. The count is checked against the block's length and `MAX_SUBBLOCKS` before the second range is sized by it.
-    pub fn subblock_table(&self, id: BlockId) -> Result<SubBlockTable, ReadError> {
-        let entry = *self.shared.core.check_readable(id)?;
-        subblock_entry(&entry)?;
-        let probe = entry.stored_length.min(TABLE_PROBE_BYTES);
-        let mut head = self.fetch(entry.offset, probe)?;
-        let count = declared_count(&head, entry.stored_length).map_err(subblock_error)?;
-        let wanted = table_len(count) as u32;
-        if wanted > probe {
-            head = self.fetch(entry.offset, wanted)?;
-        }
-        let table = parse_table(&head, entry.stored_length).map_err(subblock_error)?;
-        let total: u64 = table.entries.iter().map(|e| u64::from(e.count)).sum();
-        if total != u64::from(entry.count) {
-            return Err(subblock_error(SubBlockError::Disagrees));
-        }
-        Ok(table)
-    }
-
-    /// One sub-block of a leaf as a decoded hot block, fetched alone: its range is checked against the table, its checksum against its entry.
-    pub fn read_subblock(
-        &self,
-        id: BlockId,
-        table: &SubBlockTable,
-        index: usize,
-    ) -> Result<Arc<DecodedBlock>, ReadError> {
-        let entry = *self.shared.core.check_readable(id)?;
-        subblock_entry(&entry)?;
-        let part = *table.entries.get(index).ok_or_else(|| subblock_error(SubBlockError::Disagrees))?;
-        let end = u64::from(part.offset) + u64::from(part.stored_length);
-        if end > u64::from(entry.stored_length) {
-            return Err(subblock_error(SubBlockError::Range { index: index as u32 }));
-        }
-        let limits = self.shared.core.limits;
-        let ceiling = u64::from(part.stored_length).saturating_mul(u64::from(limits.max_expansion_ratio));
-        if u64::from(part.decoded_length) > ceiling {
-            return Err(ReadError::Limit(LimitExceeded {
-                limit: LimitKind::ExpansionRatio,
-                declared: u64::from(part.decoded_length),
-                ceiling,
-            }));
-        }
-        limits.check(LimitKind::BlockBytes, u64::from(part.decoded_length))?;
-        limits.check(LimitKind::EntitiesPerBlock, u64::from(part.count))?;
-        self.shared.acct.charge_work(u64::from(part.stored_length) + u64::from(part.decoded_length))?;
-        let room = self.shared.reserve(u64::from(part.decoded_length))?;
-        let _in_flight = self.shared.reserve_as(
-            ByteClass::Encoded,
-            u64::from(part.stored_length) + u64::from(part.decoded_length) / 2 * 3,
-        )?;
-        let stored = self.fetch(entry.offset + u64::from(part.offset), part.stored_length)?;
-        let decoded = decode_part(table, index, &stored).map_err(subblock_error)?;
-        let view = HotBlockView::parse(&decoded).map_err(ReadError::Hot)?;
-        if view.len() != part.count as usize || view.kind().id() != entry.subtype {
-            return Err(subblock_error(SubBlockError::Disagrees));
-        }
-        let as_hot = BlockEntry {
-            offset: entry.offset + u64::from(part.offset),
-            stored_length: part.stored_length,
-            uncompressed_length: part.decoded_length,
-            count: part.count,
-            cell: entry.cell,
-            bounds: Some(part.bounds),
-            kind: BlockKind::Hot.id(),
-            subtype: entry.subtype,
-            flags: entry.flags,
-            codec: table.codec.id(),
-            capability: 0,
-        };
-        Ok(Arc::new(DecodedBlock::new(id, as_hot, AlignedBytes::from_bytes_in(&decoded, None), room)))
     }
 
     /// How many chunks the advanced curves are in (0 when the file has none).

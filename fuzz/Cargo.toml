@@ -158,10 +158,3 @@ path = "fuzz_targets/fuzz_identity_carry.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "fuzz_leaf_subblocks"
-path = "fuzz_targets/fuzz_leaf_subblocks.rs"
-test = false
-doc = false
-bench = false

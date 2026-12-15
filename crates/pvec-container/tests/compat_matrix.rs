@@ -41,7 +41,7 @@ fn reader_named(name: &str) -> ReaderCapabilities {
     let mut r = ReaderCapabilities::v1();
     match name {
         "s_old" => {
-            r = (14..=31).fold(r, |r, id| r.without(CapabilityId::new(id)));
+            r = (14..=30).fold(r, |r, id| r.without(CapabilityId::new(id)));
             r.version = Version::new(1, 0, 0);
         }
         "s_raster" => {
@@ -54,8 +54,7 @@ fn reader_named(name: &str) -> ReaderCapabilities {
                 .without(CapabilityId::new(27))
                 .without(CapabilityId::new(28))
                 .without(CapabilityId::new(29))
-                .without(CapabilityId::new(30))
-                .without(CapabilityId::new(31));
+                .without(CapabilityId::new(30));
             r.version = Version::new(1, 1, 0);
         }
         "s_new" => {
@@ -75,10 +74,6 @@ fn reader_named(name: &str) -> ReaderCapabilities {
                 .collect();
             r = (1..=99).filter(|id| !known.contains(id)).fold(r, |r, id| r.without(CapabilityId::new(id)));
             r.version = Version::new(1, 4, 0);
-        }
-        "s_150" => {
-            r = r.without(CapabilityId::new(31));
-            r.version = Version::new(1, 5, 0);
         }
         "v1" => {}
         other => panic!("unknown reader {other}"),

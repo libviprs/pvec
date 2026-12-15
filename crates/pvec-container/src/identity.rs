@@ -1051,8 +1051,7 @@ pub(crate) fn entity_count(entries: &[crate::directory::BlockEntry]) -> u64 {
     entries
         .iter()
         .filter(|e| {
-            ((e.kind == crate::directory::BlockKind::Hot.id()
-                || e.kind == crate::subblocks::LEAF_SUBBLOCKS_KIND)
+            (e.kind == crate::directory::BlockKind::Hot.id()
                 && e.cell < crate::directory::STRADDLER_CELL_FIRST)
                 || e.kind == crate::directory::BlockKind::Records.id()
         })

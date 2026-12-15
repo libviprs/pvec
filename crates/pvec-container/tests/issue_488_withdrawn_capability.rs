@@ -16,7 +16,11 @@ fn file(declare_31: bool, capability_on_block: u16) -> Art {
     rebuild(&base, Integrity::Full, |m, blocks| {
         if declare_31 {
             let id = CapabilityId::new(31);
-            m.capabilities.push(Declared { id, requirement: Requirement::Required, version: Version::new(1, 0, 0) });
+            m.capabilities.push(Declared {
+                id,
+                requirement: Requirement::Required,
+                version: Version::new(1, 0, 0),
+            });
             m.capabilities.sort_by_key(|d| d.id);
         }
         blocks.push(RawBlock {
@@ -47,7 +51,8 @@ fn issue_488_v1_refuses_a_file_that_declares_capability_31_required_naming_31() 
 #[test]
 fn issue_488_the_open_refuses_before_any_block_is_read() {
     let f = file(true, 31);
-    let err = ContainerReader::open(MemorySource::new(f.bytes), ReaderConfig::default()).err().expect("refused");
+    let err =
+        ContainerReader::open(MemorySource::new(f.bytes), ReaderConfig::default()).err().expect("refused");
     assert_eq!(err.rule(), "NEGOTIATE-01");
 }
 

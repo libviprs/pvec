@@ -19,7 +19,8 @@ fn issue_488_the_retired_entry_names_the_capability_and_the_reason() {
     let registry = Registry::v1();
     let entry = registry.retired().iter().find(|r| r.id == id31()).expect("31 is retired");
     assert_eq!(entry.name, "leaf_subblocks");
-    for needle in ["failed the index gate on counts", "withdrawn before any release", "ADR 0024", "pvec#488"] {
+    for needle in ["failed the index gate on counts", "withdrawn before any release", "ADR 0024", "pvec#488"]
+    {
         assert!(entry.reason.contains(needle), "the reason lacks `{needle}`: {}", entry.reason);
     }
 }

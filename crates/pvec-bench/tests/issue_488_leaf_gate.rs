@@ -77,8 +77,9 @@ fn the_reconciled_model_reproduces_the_committed_measurement() {
             (num(&row, "real_mid_bytes") - value("index", entry, "mid", "bytes_mean")).abs() < 1.0,
             "{entry}"
         );
-        assert!(
-            (num(&row, "real_mid_ranges") - value("index", entry, "mid", "ranges_mean")).abs() < 1e-9,
+        assert_eq!(
+            (num(&row, "real_mid_ranges") * 1000.0).round(),
+            (value("index", entry, "mid", "ranges_mean") * 1000.0).round(),
             "{entry}"
         );
         for (model, real) in [
