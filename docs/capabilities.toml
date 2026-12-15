@@ -303,12 +303,6 @@ min_reader = "1.0.0"
 status = "active"
 status_since = "1.0.0"
 
-[[capability]]
+[[retired]]
 id = 31
 name = "leaf_subblocks"
-class = "layout"
-version = "1.0.0"
-requirement = "required"
-min_reader = "1.0.0"
-status = "active"
-status_since = "1.0.0"

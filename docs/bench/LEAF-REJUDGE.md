@@ -1,5 +1,7 @@
 # Timed re-judging of the two leaf gates on files written with sub-blocks (E3.4, step 3 of pvec#344, part of #430)
 
+Capability 31 is withdrawn before any release (pvec#488, ADR 0024 addendum), so the driver below is removed and `dffc703` is the last commit that reruns it. This report and `leaf-rejudge.csv` stay as the record.
+
 ADR 0024 chose option A: leaf 32,768 with sub-blocks of about 64 KiB, capability 31, block kind 18, written when
 `ContainerWriter::leaf_subblock_bytes` is set (pvec#470). The ADR left one thing open: `index-vs-best-alternative` and
 `block-size-within-10pct` are re-judged on files written with the option, without touching a threshold, in a MERCURY turn.

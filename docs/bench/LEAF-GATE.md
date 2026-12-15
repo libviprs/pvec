@@ -184,9 +184,4 @@ For reference, the `rtree-16` block arm is not an index arm and does not pass th
 
 ## Rerun
 
-```
-tools/leaf-gate-real.sh nas e488-real OUT [ENTRY...]
-tools/leaf-gate-sweep.sh nas e488-sweep OUT SWEEP_OUT [ENTRY...]
-```
-
-Both run in containers on the host named, through `dh.sh`. The first writes the plain and the sub-block files for 16, 32, 64 and 128 KiB and reads the 200 viewports with the real reader (`benches/leafgate.rs`); the second is the model and the sweep.
+The drivers that produced these files (`benches/leafgate.rs`, `benches/rejudge.rs`, `spikes/leaf-gate`, `tools/leaf-gate-real.sh`, `tools/leaf-gate-sweep.sh` and `tools/leaf-subblock-rejudge.sh`) need the writer option of capability 31, which is withdrawn (pvec#488) and removed. `dffc703` is the last commit that reruns them. Every CSV and report stays, losers included.

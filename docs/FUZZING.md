@@ -4,7 +4,7 @@ This is the hardening report for issue P7.8 (pvec#59), and how to rerun it. The 
 
 ## What is fuzzed
 
-The twenty-one targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> String`, the string being the rule that refused the input or `ok`), so the same code runs under libFuzzer, under the stable-Rust smoke driver and in `cargo test`. The libFuzzer entry points are in `fuzz/fuzz_targets/`, a workspace of its own because `libfuzzer-sys` builds C++ and the root `Cargo.lock` is kept free of native source.
+The twenty targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> String`, the string being the rule that refused the input or `ok`), so the same code runs under libFuzzer, under the stable-Rust smoke driver and in `cargo test`. The libFuzzer entry points are in `fuzz/fuzz_targets/`, a workspace of its own because `libfuzzer-sys` builds C++ and the root `Cargo.lock` is kept free of native source.
 
 | target | input | what it holds the reader to |
 |---|---|---|
@@ -25,7 +25,6 @@ The twenty-one targets are plain functions in `crates/pvec-fuzz` (`fn(&[u8]) -> 
 | `fuzz_budget_walk` | `[local ceiling][host cap][host says no every nth call]`, then pairs of `[op][size or index]` (pvec#337, issue 350) | the accountant and the host hold the same bytes after every step; a refusal leaves both where they were and a local refusal never reaches the host; the host never holds more than it allowed or is released bytes it did not hold; every reservation dropped leaves both at zero |
 | `fuzz_identity_blocks` | `[entities: u8][header length: u16 le]`, the header block bytes, then one id page (kind 13 and 14, `docs/IDENTITY.md`, issue 347) | the section is refused whole with its `IDENT-NN` or `LIMIT-20` rule and the file still opens with every block in place; one that is read has an id below `next_id` for every entity, no id twice, no `changed_at` above the ordinal, ids equal to entity ids at ordinal 0, and every id resolves `Exact` at its own revision; nothing is sized from a count before the bytes are checked |
 | `fuzz_id_map` | one id map (`PVIM`, `docs/IDENTITY.md`) | refused with `IDENT-09` or encoded back to the same bytes, which also says its keys are strictly ascending, with every id below `next_id`; the key count fits the bytes |
-| `fuzz_leaf_subblocks` | the bytes of one block of kind 18, a sub-blocked leaf (capability 31, issue 430) | the count, every offset and every length are checked against the block before anything is sized by them (SUBBLK-01 to SUBBLK-06); a table that parses names ranges inside the block, in order, and each sub-block it names decodes to its declared length or is refused by its checksum or its codec (SUBBLK-07, SUBBLK-08) |
 | `fuzz_identity_carry` | `[revisions][alphabet]` then a script of keys and digests per revision, or with the top bit set a previous map with bits flipped (issue 347) | no id live for two keys, a key keeps its id, a key not in the previous map gets an id at or above its `next_id`, no retired id comes back and each answers `Gone`, `next_id` never falls, the map a compile writes parses and is named by the header's digest; a previous map that is not the parent's is refused with `IDENT-07` |
 | `fuzz_vector_plan` | a 64 byte frame (viewport, scale, prefetch margin, tier budget, decoded budget), then a container with a spatial directory (pvec#345) | the plan has `decoded_bytes` per request equal to the sum over its blocks, the classes add up to the requests, and a plan under a decoded budget is under it unless it is one request holding one block |
 | `fuzz_source_revision` | one source revision record (kind 12, `docs/SOURCE_REVISION.md`, issue 346) | a record that parses encodes back to the same bytes; its label is inside 255 bytes and is UTF-8; the size is held to `LIMIT-19` before anything is read |
@@ -50,7 +49,7 @@ Each target asserts these, so a parser that accepts something it should have ref
 
 `fuzz_budget_walk` is the seventeenth (issue 350, `HostBudget` of pvec#337). Its seeds are nine scripts by hand (nothing refused, the host refusing, the local ceiling refusing, both, a drop of nothing, a host with a cap of zero) and thirty-two from a fixed generator. They run in `cargo test -p pvec-fuzz --test targets` and `--test issue_e43_targets` and reach `ok`, `host`, `local` and `both`. It runs in `tools/fuzz.sh` with the others. It ran 14,400 s under libFuzzer on native arm64 (run macBm) in the four hour run of issue 410.
 
-Issue 350 asked for four more things. `fuzz_leaf_subblocks` is built (capability 31, pvec#430) and `fuzz_decompress_boundary` is extended over `decompress_into` and a recycled buffer (pvec#336). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) cover the other two rows. The four hour run per target has been made: nineteen targets in the four hour run of issue 410 below, and `fuzz_vector_plan` and `fuzz_decompress_boundary` in the long run of issue 350. If pvec#488 changes the leaf sub-block code, `fuzz_leaf_subblocks` needs its four hours again.
+Issue 350 asked for four more things. `fuzz_leaf_subblocks` was built (capability 31, pvec#430) and is removed with the capability (pvec#488), and `fuzz_decompress_boundary` is extended over `decompress_into` and a recycled buffer (pvec#336). The seeds of `fuzz_vector_plan` (the plan under a decoded budget, pvec#345) and `fuzz_spill_writer` (byte identity with the streaming writer, pvec#343) cover the other two rows. The four hour run per target has been made: eighteen targets in the four hour run of issue 410 below (and the removed `fuzz_leaf_subblocks`, kept as a record), and `fuzz_vector_plan` and `fuzz_decompress_boundary` in the long run of issue 350.
 
 ## Run of issue 410 (2026-12-13)
 
@@ -101,7 +100,6 @@ The table is written by `tools/fuzz-table.sh --write <run root>` from the driver
 | `fuzz_identity_blocks` | idn | amd64 | 14400 | 35,397,239 | 2,458 | 431 | 23 / 589 | 0 | done |
 | `fuzz_identity_carry` | idn | amd64 | 14400 | 46,791,470 | 3,249 | 546 | 29 / 1887 | 0 | done |
 | `fuzz_immediate_blocks` | merM | arm64 | 14400 | 1,126,786,787 | 78,249 | 507 | 46 / 91 | 0 | done (also mercury 7200 s) |
-| `fuzz_leaf_subblocks` | leaf | amd64 | 14400 | 617,174,597 | 42,859 | 173 | 74 / 703 | 0 | done (also idn 0 s) |
 | `fuzz_raster_archive` | macA | arm64 | 14400 | 22,615,812 | 1,570 | 763 | 1091 / 3839 | 0 | done |
 | `fuzz_raster_headers` | merM | arm64 | 14400 | 1,016,965,495 | 70,622 | 506 | 147 / 1230 | 0 | done (also mercury 7200 s) |
 | `fuzz_raster_index` | merM | arm64 | 14400 | 978,657,434 | 67,962 | 413 | 69 / 103 | 0 | done (also mercury 5400 s) |
@@ -110,10 +108,16 @@ The table is written by `tools/fuzz-table.sh --write <run root>` from the driver
 | `fuzz_source_revision` | macBm | arm64 | 14400 | 3,100,881,955 | 215,339 | 487 | 47 / 61 | 0 | done (also macB 5400 s) |
 | `fuzz_spill_writer` | macBm | arm64 | 14400 | 2,029,587 | 140 | 492 | 61 / 2109 | 0 | done (also macB 5400 s) |
 
-19 of 19 targets show 14400 s with no crash, 0 running, 0 stopped short, 0 did not run, 0 with a crash or a bad exit after running.
+18 of 18 targets show 14400 s with no crash, 0 running, 0 stopped short, 0 did not run, 0 with a crash or a bad exit after running.
 <!-- fuzz-410-table:end -->
 
-The three `idn` identity rows are the run on MARS (native x86_64, 28 cpus, from the source pushed at 8eca036, finished 2026-12-14 11:47Z, `-rss_limit_mb=1000 -timeout=10`, eight chunks of 1,800 s per target): they ran the full 14,400 s each with no artifact and no non-zero exit. `fuzz_leaf_subblocks` did not run in that pass, because the source that was pushed had no `fuzz_leaf_subblocks` bin in `fuzz/Cargo.toml` ("no bin target named `fuzz_leaf_subblocks`" in all eight chunks, zero executions). It got its own run directory `leaf` on MARS (native x86_64, same flags, eight chunks of 1,800 s, driver done 2026-12-14 15:59Z): 617,174,597 executions, peak 173 MB, corpus 74 to 703, no artifact and no non-zero exit. That makes 19 of 19 targets at 14,400 s with no crash. No timing was taken on either run.
+### Removed target
+
+| target | run | arch | wall s | executions | exec/s | peak RSS MB | corpus before / after | crashes | state |
+|---|---|---|---|---|---|---|---|---|---|
+| `fuzz_leaf_subblocks` | leaf | amd64 | 14400 | 617,174,597 | 42,859 | 173 | 74 / 703 | 0 | done (also idn 0 s), target removed with capability 31, pvec#488 |
+
+The three `idn` identity rows are the run on MARS (native x86_64, 28 cpus, from the source pushed at 8eca036, finished 2026-12-14 11:47Z, `-rss_limit_mb=1000 -timeout=10`, eight chunks of 1,800 s per target): they ran the full 14,400 s each with no artifact and no non-zero exit. `fuzz_leaf_subblocks` did not run in that pass, because the source that was pushed had no `fuzz_leaf_subblocks` bin in `fuzz/Cargo.toml` ("no bin target named `fuzz_leaf_subblocks`" in all eight chunks, zero executions). It got its own run directory `leaf` on MARS (native x86_64, same flags, eight chunks of 1,800 s, driver done 2026-12-14 15:59Z): 617,174,597 executions, peak 173 MB, corpus 74 to 703, no artifact and no non-zero exit. That made 19 of 19 targets at 14,400 s with no crash. The target is gone now, so the table above counts 18 and the row of the run stays below as a record. No timing was taken on either run.
 
 ## Seed corpus
 
