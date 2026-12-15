@@ -104,7 +104,8 @@ fn the_new_columns_are_recomputed_from_the_committed_counts() {
             .iter()
             .filter(|a| a["entry"] == entry && a["kind"] == "index" && a["gap_kib"] == "64")
             .collect();
-        let least = |key: &str, add: f64| arms.iter().map(|a| num(a, key) + add).fold(f64::INFINITY, f64::min);
+        let least =
+            |key: &str, add: f64| arms.iter().map(|a| num(a, key) + add).fold(f64::INFINITY, f64::min);
         assert!(close(num(row, "old_best_alt_ranges"), least("mid_ranges", 0.0)), "{entry}");
         assert!(close(num(row, "old_best_alt_bytes"), least("mid_bytes", 0.0)), "{entry}");
         assert!(close(num(row, "new_best_alt_ranges"), least("mid_ranges", fr)), "{entry}");
@@ -139,9 +140,8 @@ fn the_old_accounting_column_is_what_the_gate_prints_today() {
 #[test]
 fn the_adr_carries_the_addendum_that_names_what_is_counted() {
     let adr = repo_file("docs/adr/0005-spatial-index.md");
-    let (_, addendum) = adr
-        .split_once("## Addendum, 15 December 2026 (issue 517)")
-        .expect("the addendum heading");
+    let (_, addendum) =
+        adr.split_once("## Addendum, 15 December 2026 (issue 517)").expect("the addendum heading");
     for word in ["open", "directory", "records", "arenas", "payload", "both sides", "no threshold moved"] {
         assert!(addendum.contains(word), "{word}");
     }
