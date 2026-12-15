@@ -1,11 +1,7 @@
-//! Extension governance (P3.5): a custom geometry extension has to earn its place. The checker names
-//! each missing artifact on its own, extensions are optional unless an ADR is listed, and STEP
-//! behaviour may not be recorded as exact without a passing round-trip fixture.
 #![allow(missing_docs)]
 
 use pvec_capabilities::*;
 
-/// A complete proposal, section by section, so a test can drop one at a time.
 const SECTIONS: [(&str, &str); 7] = [
     (
         "Part 42 constructs considered",
@@ -92,10 +88,8 @@ fn an_empty_or_placeholder_section_counts_as_missing() {
 #[test]
 fn the_part_42_argument_must_name_a_construct_and_say_why_it_fails() {
     let base = proposal_without(None);
-    // a section with prose and no construct entry
     let prose = base.replace(SECTIONS[0].1, "No existing construct is suitable for this curve at all.\n");
     assert_eq!(problems(&prose), vec![ProposalProblem::Missing(MissingArtifact::Part42Argument)]);
-    // a construct with no reason
     let bare = base.replace(SECTIONS[0].1, "- `hyperbola`:\n");
     assert_eq!(problems(&bare), vec![ProposalProblem::Missing(MissingArtifact::Part42Argument)]);
 }
@@ -134,7 +128,6 @@ fn step_may_not_be_recorded_as_exact_without_a_passing_round_trip_fixture() {
         "The curve is written as an exact HYPERBOLA entity and read back to the same locus.\n",
     );
     assert_eq!(problems(&exact), vec![ProposalProblem::ExactStepWithoutRoundTrip]);
-    // with a fixture that records a passing round trip the exact claim is accepted
     let with_proof = exact.replace(
         "hyperbola-arc-synthetic: KNOWN_TRUTH_EXACT",
         "hyperbola-arc-synthetic: KNOWN_TRUTH_EXACT; round-trip: passing",
@@ -150,8 +143,6 @@ fn gis_behaviour_that_is_not_exact_names_a_fidelity_class() {
     let unnamed = base.replace("fidelity class: display", "");
     assert_eq!(problems(&unnamed), vec![ProposalProblem::Missing(MissingArtifact::GisBehaviour)]);
 }
-
-// ---------------------------------------------------------------- the registration gate
 
 fn extension(id: u32, name: &'static str) -> Capability {
     Capability {
@@ -251,12 +242,10 @@ fn the_registered_step_behaviour_must_agree_with_the_proposal() {
     let id = next_id(&r);
     let mut e = extension(id, "claims_exact");
     e.step = StepBehaviour::ExactForm;
-    // the proposal says bounded approximation, the entry says exact form
     assert_eq!(
         r.register_extension(e.clone(), &proposal_without(None)).unwrap_err(),
         ExtensionError::StepClaimMismatch("claims_exact")
     );
-    // an exact entry needs an exact proposal with a passing fixture
     let exact = proposal_without(None)
         .replace(
             SECTIONS[4].1,
@@ -274,7 +263,9 @@ fn extension_ids_stay_dense_and_an_extension_names_no_construct() {
     let mut r = Registry::v1();
     let id = next_id(&r);
     r.register_extension(extension(id, "hyperbola_arc"), &proposal_without(None)).unwrap();
-    let ids: Vec<u32> = r.entries().iter().map(|c| c.id.get()).collect();
+    let mut ids: Vec<u32> = r.entries().iter().map(|c| c.id.get()).collect();
+    ids.extend(r.retired().iter().map(|t| t.id.get()));
+    ids.sort();
     assert_eq!(ids, (1..=ids.len() as u32).collect::<Vec<_>>());
     let mut named = extension(id + 1, "names_a_construct");
     named.iso_construct = "line";
@@ -284,8 +275,6 @@ fn extension_ids_stay_dense_and_an_extension_names_no_construct() {
         ExtensionError::ExtensionNamesConstruct("names_a_construct")
     );
 }
-
-// ---------------------------------------------------------------- negotiation with extensions
 
 fn reader(version: Version, implemented: &[CapabilityId]) -> Reader {
     Reader { version, implemented: implemented.to_vec() }

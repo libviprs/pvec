@@ -1,6 +1,3 @@
-//! Independent component streams (P3.7): framing that makes an unknown stream skippable without parsing
-//! its payload, the typed payloads that refer to entities by `EntityId`, and the independence of all of
-//! it from the geometry.
 #![allow(missing_docs)]
 
 use pvec_capabilities::{
@@ -23,8 +20,6 @@ fn reader_knowing(all: &[CapabilityId]) -> Reader {
 
 const ALL: [CapabilityId; 6] =
     [ids::LAYER, ids::LINE_STYLE, ids::TEXT, ids::HATCH, ids::SOURCE_PROVENANCE, ids::DWG_SEMANTICS];
-
-// ---------------------------------------------------------------- the registry side
 
 #[test]
 fn the_six_component_streams_are_registered_optional_with_their_own_ids_and_versions() {
@@ -58,11 +53,9 @@ fn no_component_stream_declares_a_geometry_capability_id() {
             reg().entries().iter().filter(|g| g.class == Class::Geometry).map(|g| g.id.get()).collect();
         assert!(!geometry_ids.contains(&c.id.get()), "{} reuses a geometry id", c.name);
     }
-    // and the stream reader rejects a stream that carries one
     let bad =
         encode_streams(&[Stream { capability: ids::LINE, version: Version::new(1, 0, 0), payload: vec![] }]);
     assert_eq!(bad.unwrap_err(), StreamError::GeometryCapability(ids::LINE));
-    // a hand-built frame with a geometry id is refused on read as well
     let mut b =
         encode_streams(&[Stream { capability: ids::LAYER, version: Version::new(1, 0, 0), payload: vec![] }])
             .unwrap();
@@ -87,21 +80,17 @@ fn bumping_a_component_streams_version_leaves_every_geometry_capability_version_
     for c in after.entries().iter().filter(|c| c.class == Class::Geometry) {
         assert_eq!(c.version, Version::new(1, 0, 0), "{}", c.name);
     }
-    // only a component can be bumped this way, and only upwards
     assert!(after.bump_component_version(ids::LINE, Version::new(2, 1, 0)).is_err());
     assert!(after.bump_component_version(ids::LAYER, Version::new(1, 0, 5)).is_err());
     assert!(after.bump_component_version(ids::LAYER, Version::new(2, 1, 0)).is_err(), "equal is not a bump");
     assert!(after.bump_component_version(CapabilityId::new(9999), Version::new(2, 0, 0)).is_err());
 }
 
-// ---------------------------------------------------------------- framing
-
 fn stream(cap: CapabilityId, payload: &[u8]) -> Stream {
     let version = reg().get(cap).map_or(Version::new(1, 0, 0), |c| c.version);
     Stream { capability: cap, version, payload: payload.to_vec() }
 }
 
-/// Bytes before the first frame, from docs/COMPONENT_STREAMS.md.
 const SET_HEADER: usize = 16;
 
 #[test]
@@ -121,7 +110,6 @@ fn streams_round_trip_through_the_framing() {
 
 #[test]
 fn an_unknown_stream_is_reported_skipped_without_parsing_its_payload_and_is_not_an_error() {
-    // The unknown stream's payload is garbage on purpose: nothing may read it.
     let alien = CapabilityId::new(40_000);
     let streams = vec![stream(ids::LAYER, b"ok"), stream(alien, &[0xff; 37]), stream(ids::TEXT, b"fine")];
     let b = encode_streams(&streams).unwrap();
@@ -149,7 +137,6 @@ fn a_stream_from_a_newer_major_version_is_skipped_not_misread() {
     let opened = read_streams(&b, &reg(), &reader_knowing(&ALL)).unwrap();
     assert!(opened.streams.is_empty());
     assert_eq!(opened.skipped[0].reason, SkipReason::IncompatibleVersion);
-    // a newer minor of the same major is read
     let mut s = stream(ids::TEXT, b"x");
     s.version = Version::new(1, 4, 0);
     let opened = read_streams(&encode_streams(&[s]).unwrap(), &reg(), &reader_knowing(&ALL)).unwrap();
@@ -173,7 +160,6 @@ fn a_reader_implementing_none_of_the_streams_skips_them_all_and_negotiation_stil
     };
     let n = reg().negotiate(&nobody, &file).unwrap();
     assert_eq!(n.skipped.len(), 6);
-    // declaring a component required is refused by the registry
     let mut required = file.clone();
     required.capabilities[0].requirement = Requirement::Required;
     assert!(reg().negotiate(&nobody, &required).is_err());
@@ -200,16 +186,13 @@ fn the_framing_refuses_every_truncation_and_every_lie() {
         read_streams(&c, &reg(), &reader_knowing(&ALL)).unwrap_err(),
         StreamError::Truncated | StreamError::TooMany
     ));
-    // a payload length past the end of the buffer
     let mut c = b.clone();
     let len_at = SET_HEADER + 12;
     c[len_at..len_at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(read_streams(&c, &reg(), &reader_knowing(&ALL)).unwrap_err(), StreamError::Truncated);
-    // trailing bytes
     let mut c = b.clone();
     c.extend_from_slice(&[0; 8]);
     assert!(read_streams(&c, &reg(), &reader_knowing(&ALL)).is_err());
-    // non-zero padding after a 5 byte payload
     let mut c = b.clone();
     c[SET_HEADER + 16 + 5] = 1;
     assert_eq!(read_streams(&c, &reg(), &reader_knowing(&ALL)).unwrap_err(), StreamError::NonZeroPadding);
@@ -265,7 +248,6 @@ fn every_geometry_capability_id_is_refused_as_a_stream_on_write_and_on_read() {
             StreamError::GeometryCapability(g),
             "read {g:?}"
         );
-        // and a reader that knows nothing refuses it too: it is not skippable as "unknown"
         assert!(read_streams(&b, &r, &reader_knowing(&[])).is_err(), "nobody {g:?}");
     }
 }
@@ -284,8 +266,6 @@ fn bumping_any_one_component_leaves_every_geometry_version_and_every_other_compo
         }
     }
 }
-
-// ---------------------------------------------------------------- the raster stream (issue 217)
 
 fn raster_payload() -> Vec<u8> {
     encode_rasters(&[Placement {
@@ -314,8 +294,8 @@ fn the_raster_stream_has_the_next_dense_id_after_semantic_class_and_is_never_req
         r.entries().iter().filter(|c| c.class != Class::Geometry).map(|c| c.id.get()).collect();
     assert_eq!(
         ids_after_geometry,
-        (14..=28).collect::<Vec<u32>>(),
-        "dense, 21 right after semantic_class (20), 22 (calibration, ADR 0019) after it, then 23 and 24 (the paint model, ADR 0021)"
+        (14..=30).collect::<Vec<u32>>(),
+        "dense, 21 right after semantic_class (20), 22 (calibration, ADR 0019) after it, then 23 and 24 (the paint model, ADR 0021), then 25 to 30"
     );
     let c = r.get(RASTER_CAPABILITY).expect("registered");
     assert_eq!((c.id.get(), c.name, c.requirement), (21, "raster", Requirement::Optional));
