@@ -118,7 +118,7 @@ fn issue_488_the_release_notes_say_withdrawn_before_release() {
     let carries = section(&doc, "## What 0.2.0 carries");
     assert!(carries.contains("retired id 31"), "{carries}");
     let limits = section(&doc, "## Known limitations");
-    for needle in ["Leaf sub-blocks", "measured, built, withdrawn before release", "#488"] {
+    for needle in ["Leaf sub-blocks", "measured, built, withdrawn before release", "#488", "0 of 36"] {
         assert!(limits.contains(needle), "the limitations lack `{needle}`");
     }
     assert!(!limits.contains("experimental") && !limits.contains("#490"), "{limits}");
@@ -131,7 +131,7 @@ fn issue_488_the_release_notes_say_withdrawn_before_release() {
 fn issue_488_tuning_closes_the_e3_4_row_as_measured_not_adopted_withdrawn() {
     let doc = read("docs/bench/TUNING.md");
     let section = section(&doc, "## E3.4 leaf sub-blocks");
-    for needle in ["measured, not adopted, withdrawn", "287.4%", "#488", "LEAF-GATE.md"] {
+    for needle in ["measured, not adopted, withdrawn", "287.4%", "#488", "LEAF-GATE.md", "0 of 36"] {
         assert!(section.contains(needle), "the section lacks `{needle}`");
     }
 }
@@ -229,5 +229,6 @@ fn issue_488_migrate_says_there_is_no_second_layout() {
     for doc in ["docs/CLI.md", "docs/MIGRATION.md"] {
         let text = read(doc);
         assert!(text.contains("there is no second layout"), "{doc}");
+        assert!(!text.contains("capability 31") || text.contains("retire"), "{doc}");
     }
 }
