@@ -29,7 +29,7 @@ fn num(row: &BTreeMap<String, String>, key: &str) -> f64 {
 }
 
 fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+    (a - b).abs() <= 0.000001 * a.abs().max(b.abs()).max(1.0)
 }
 
 #[test]

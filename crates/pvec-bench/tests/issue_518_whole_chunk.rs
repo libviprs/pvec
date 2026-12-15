@@ -28,7 +28,7 @@ fn num(row: &BTreeMap<String, String>, key: &str) -> f64 {
 }
 
 fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+    (a - b).abs() <= 0.000001 * a.abs().max(b.abs()).max(1.0)
 }
 
 fn flag(row: &BTreeMap<String, String>, key: &str) -> bool {
@@ -133,7 +133,10 @@ fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_nu
                 "{entry} {prefix}bytes margin"
             );
         }
-        assert!(num(&row, "hot_only_mid_bytes") <= b + 1e-6, "{entry}: the hot part cannot exceed the whole");
+        assert!(
+            num(&row, "hot_only_mid_bytes") <= b + 0.000001,
+            "{entry}: the hot part cannot exceed the whole"
+        );
     }
 }
 
