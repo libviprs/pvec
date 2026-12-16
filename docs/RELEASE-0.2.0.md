@@ -142,7 +142,25 @@ The first run, on main at `d6c36c84`, was red on both architectures: 5 real test
 
 ### libviprs
 
-The libviprs half of the record (gate F at the `epic-e` tip, release PR libviprs#1923) is added when that run finishes.
+Gate F for libviprs ran at the `epic-e` tip `2e130df1` (release PR libviprs#1923, into main at `ba9c3a3f`, mergeable, no conflict), 2026-12-16. I ran the Test job cells of `.github/workflows/ci.yml` as shards 1 to 7 with `--no-fail-fast`, in `rust:1.99.1-bookworm` containers with `RUSTFLAGS=-Dwarnings`, no swap, and reran every failing test alone with `--exact --test-threads=1`. The counts below are after those reruns.
+
+| Host | Limits | Shards |
+|---|---|---|
+| MacBook arm64 | 2 CPUs, 3 GB | 1 to 7, plus shard 8 (`pvec_1079_provider_default`, `jpeg_tile_format`, `miri_ignore_convention`: 22 and 15 passed, 0 failed) |
+| NAS amd64 | 2 CPUs, 8 GB | 1 to 7 |
+
+Arm64 and amd64 agree cell for cell. Each cell of shards 1 to 6 shows one failure, the pvec-convert cells (4a and 4c) show five, and nothing else fails. For example, shard 1 is 4599 passed, 1 failed, 49 ignored, shard 4a is 6124 passed, 5 failed, 90 ignored, and the pvec gates of shard 7 (fidelity 51, view 23, classification 8, determinism 4, end_to_end byte_identical 2) are 88 tests, all green on both hosts.
+
+Expected red, all of it carried to libviprs#1835 as owner-only registry pins:
+
+* `issue_1819_every_pvec_crate_libviprs_builds_against_comes_from_crates_io` fails in every cell of shards 1 to 6.
+* In pvec-convert cells 4a and 4c, four registry-pin tests fail as well: `the_pins_are_the_code_and_none_is_blank` and `changing_a_pinned_value_in_code_without_the_document_turns_it_red` (`pvec_integration_contract`), `the_pin_and_the_code_agree` and `changing_what_the_code_does_without_the_pin_turns_it_red` (`pvec_version_compat`). They read the registry version of a pvec crate, so they stay red until the crates are published.
+
+There is no new red. The one flake is `control_a_requirement_with_a_live_release_resolves_1213`, which failed once on the MacBook in shard 6b with "Failed to connect to index.crates.io:443" inside the test's own cargo probe. It passed alone on the rerun and did not fail on the NAS, so it is the network and not the product.
+
+The earlier libviprs gate was red, and #1926 to #1932 fixed it: the first run's other failures (`adr_normalized_geometry`, `pvec_1102_ordering`, `vips_claims`, `pvec_1752_pin`, `pvec_1429_bench_corpus`, `pvec_1787`, `pvec_1332`, `pvec_1330_seed_corpus`, and a false red in the `pvec_drift` example) are all green at `2e130df1`.
+
+Not run: `--features pdfium`, the libviprs-tests integration job, shard 8 on the NAS, and the static checks (clippy, MSRV, docs).
 
 ## Not done by this change
 
