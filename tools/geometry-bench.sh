@@ -26,6 +26,6 @@ bench "for K in \$(seq 1 $REPEAT); do
 rust "for K in \$(seq 1 $REPEAT); do cargo bench -q -p pvec-bench --bench harness -- pin /work/out/run\$K/geometry.rows.csv > /work/out/run\$K/geometry.pinned.csv; done"
 for K in $(seq 1 "$REPEAT"); do
   D2=$OUT/$PLAT; [ "$K" = 1 ] || D2=$OUT/$PLAT/run$K
-  mkdir -p "$D2"; fetch "out/run$K/geometry.pinned.csv" > "$D2/geometry.rows.csv"; fetch "out/run$K/prototype.kv" > "$D2/prototype.kv"
+  mkdir -p "$D2"; fetch "out/run$K/geometry.pinned.csv" > "$D2/geometry.rows.csv"; fetch "out/run$K/prototype.kv" > "$D2/prototype.kv"; fetch "out/load.samples" > "$D2/geometry.load.samples"
   echo "rows: $(wc -l < "$D2/geometry.rows.csv") in $D2"
 done

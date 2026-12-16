@@ -36,6 +36,6 @@ bench "O=/work/out
 rust "for K in \$(seq 1 $REPEAT); do cargo bench -q -p pvec-bench --bench harness -- pin /work/out/run\$K/progressive.rows.csv > /work/out/run\$K/progressive.pinned.csv; done"
 for K in $(seq 1 "$REPEAT"); do
   D2=$OUT/$PLAT; [ "$K" = 1 ] || D2=$OUT/$PLAT/run$K
-  mkdir -p "$D2"; fetch "out/run$K/progressive.pinned.csv" > "$D2/progressive.rows.csv"
+  mkdir -p "$D2"; fetch "out/run$K/progressive.pinned.csv" > "$D2/progressive.rows.csv"; fetch "out/load.samples" > "$D2/progressive.load.samples"
   echo "rows: $(wc -l < "$D2/progressive.rows.csv") in $D2"
 done

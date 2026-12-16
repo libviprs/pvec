@@ -51,7 +51,7 @@ rust() { slot_take || return 1; local rc=0; bh_run "$1" || rc=$?; slot_release; 
 
 load_wrap() {
   local f=${BH_LOAD_FILE:-/work/out/load.samples} n=${BH_LOAD_INTERVAL:-10} p=${BH_LOADAVG:-/proc/loadavg}
-  printf '%s\n' "mkdir -p \$(dirname $f); echo \"start \$(date +%s)\" > $f
+  printf '%s\n' "mkdir -p \$(dirname $f); S=0; while [ \$(cut -d' ' -f1 $p | cut -d. -f1) -ge 2 ] && [ \$S -lt 90 ]; do sleep 10; S=\$((S+1)); done; echo \"start \$(date +%s)\" > $f
 ( while :; do echo \"sample \$(date +%s) \$(cut -d' ' -f1 $p)\" >> $f; sleep $n; done ) & LS=\$!
 trap 'kill \$LS 2>/dev/null; echo \"end \$(date +%s)\" >> $f' EXIT
 $1"
