@@ -113,6 +113,55 @@ Open at the time of writing, from the EPIC E checklist (#330) and the acceptance
 * Packaging: no crate has a `readme` field or a README, and no package carries the license text although `license = "MIT"` is set. crates.io accepts both, but the registry pages will be empty and the MIT notice is not shipped. Adding the files is a small change that should land before the bump.
 * A `LICENSE` and `readme` decision, a signed or annotated tag decision and the registry token are the maintainer's.
 
+## Full-suite record
+
+Run on pvec main at `40e60268`, 2026-12-15, 19:53Z to 21:58Z. This is the gate (`tools/gate.sh`, command by command) split into tasks so each one resumes and a failed one retries once. No bump, no tag, no publish. The nine-crate dry run below is the same one the bump plan describes, with `--locked`.
+
+| Host | Image | Limits |
+|---|---|---|
+| arm64 | `rust:1.99.1-bookworm` (clippy, rustfmt and wasm32 added by rustup in the container) | 2 CPUs, 3 GB, no swap |
+| amd64 | `pvec-rust:1.99.1` | 2 CPUs, 6 GB, no swap |
+
+| Task | arm64 | amd64 |
+|---|---|---|
+| `tools/exponent-check.sh`, `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, wasm32 build of `pvec-geometry` and `pvec-container` | pass | pass |
+| spikes (fmt, clippy `-D warnings`, test per spike) | 12 of 12 run pass, 66 tests; `step-hdf` skipped, that image has no libhdf5 | 13 of 13 pass, 72 tests, `step-hdf` included |
+| shard 1: numeric, geometry, entity, capabilities, codec, components, testkit, hermetic, sources, scene, interchange, fuzz | 1033 passed, 0 failed, 7 ignored | same counts |
+| shard 2: container, stream, facade, wasm, harness, conformance, corpus | 1469 passed, 0 failed, 11 ignored | same counts |
+| shard 3: checks | 197 passed, 0 failed | same counts |
+| shard 4: bench | 226 passed, 0 failed, 11 ignored | same counts |
+| `cargo publish --dry-run --locked --allow-dirty` for the nine crates at 0.2.0 | exit 0, 9 of 9 reach "aborting upload due to dry run" | same |
+
+Each host: 2925 passed, 0 failed, 29 ignored over the four shards, plus the spike tests. `issue_e42_walk` passes with `PVEC_OLD_READER` set by the gate wiring (`tools/compat-old-reader.sh`, release build). No flakes, no retries. The only warning is the known "only one of license or license-file is necessary" on each manifest.
+
+`step-hdf` runs only in the amd64 gate image, so on arm64 it is not covered by this record.
+
+### The earlier red gate
+
+The first run, on main at `d6c36c84`, was red on both architectures: 5 real test failures (registry snapshots for ids 30, 31 and 32, `source_revision` rows in the `gml_21` and `step_19` tables, and the owned-kinds count), `PVEC_OLD_READER` not set by the gate script, rustfmt diffs in two checks tests, 29 clippy `missing_docs` errors on integration test crate roots, and four spikes whose `Cargo.lock` could not satisfy `--locked`. #529 and its four PRs fixed those, and the run above is the rerun on the result.
+
+### libviprs
+
+Gate F for libviprs ran at the `epic-e` tip `2e130df1` (release PR libviprs#1923, into main at `ba9c3a3f`, mergeable, no conflict), 2026-12-16. I ran the Test job cells of `.github/workflows/ci.yml` as shards 1 to 7 with `--no-fail-fast`, in `rust:1.99.1-bookworm` containers with `RUSTFLAGS=-Dwarnings`, no swap, and reran every failing test alone with `--exact --test-threads=1`. The counts below are after those reruns.
+
+| Host | Limits | Shards |
+|---|---|---|
+| MacBook arm64 | 2 CPUs, 3 GB | 1 to 7, plus shard 8 (`pvec_1079_provider_default`, `jpeg_tile_format`, `miri_ignore_convention`: 22 and 15 passed, 0 failed) |
+| NAS amd64 | 2 CPUs, 8 GB | 1 to 7 |
+
+Arm64 and amd64 agree cell for cell, except 6b, where the MacBook had the one crates.io flake (4608 passed, 2 failed, 49 ignored against 4609, 1, 49 on the NAS). Every cell of shards 1 to 6 that runs the root test suite (all but 2b and 4b, which are green) shows one failure, the pvec-convert cells (4a and 4c) show five, and nothing else fails. For example, shard 1 is 4599 passed, 1 failed, 49 ignored, shard 4a is 6124 passed, 5 failed, 90 ignored, and the pvec gates of shard 7 (fidelity 51, view 23, classification 8, determinism 4, end_to_end byte_identical 2) are 88 tests, all green on both hosts.
+
+Expected red, all of it carried to libviprs#1835 as owner-only registry pins:
+
+* `issue_1819_every_pvec_crate_libviprs_builds_against_comes_from_crates_io` fails in every one of those cells.
+* In pvec-convert cells 4a and 4c, four registry-pin tests fail as well: `the_pins_are_the_code_and_none_is_blank` and `changing_a_pinned_value_in_code_without_the_document_turns_it_red` (`pvec_integration_contract`), `the_pin_and_the_code_agree` and `changing_what_the_code_does_without_the_pin_turns_it_red` (`pvec_version_compat`). They read the registry version of a pvec crate, so they stay red until the crates are published.
+
+There is no new red. The one flake is `control_a_requirement_with_a_live_release_resolves_1213`, which failed once on the MacBook in shard 6b with "Failed to connect to index.crates.io:443" inside the test's own cargo probe. It passed alone on the rerun and did not fail on the NAS, so it is the network and not the product.
+
+The earlier libviprs gate was red, and #1926 to #1932 fixed it: the first run's other failures (`adr_normalized_geometry`, `pvec_1102_ordering`, `vips_claims`, `pvec_1752_pin`, `pvec_1429_bench_corpus`, `pvec_1787`, `pvec_1332`, `pvec_1330_seed_corpus`, and a false red in the `pvec_drift` example) are all green at `2e130df1`.
+
+Not run: `--features pdfium`, the libviprs-tests integration job, shard 8 on the NAS, and the static checks (clippy, MSRV, docs).
+
 ## Not done by this change
 
 * No version was bumped, no tag was created or signed, no crate was published, no token was used.
