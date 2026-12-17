@@ -1,5 +1,7 @@
 > P8 record, taken on MARS (x86_64) and MERCURY (arm64), not re-run, superseded by `LAYOUT.md` one level up (arm64 baseline at c7650a9).
 
+G3.2 note: the soa decode row of architectural-1e5 below (73,788 MiB/s) is not comparable with the arm64 baseline: it is above copy bandwidth, and the E1.4 harness at c7650a9 reads 150M entities per second with 5 warm-ups and 30 runs (#513).
+
 # Layout, index and compression benchmark (P8.3)
 
 This measures the shipped container against the alternatives it beat in phase 1, on the pinned corpus, so that the P8.7

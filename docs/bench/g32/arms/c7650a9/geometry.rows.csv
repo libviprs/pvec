@@ -1,0 +1,920 @@
+eval,synthetic,linux-aarch64,line,identity,,point_at_ns,5.373312404777996,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,identity,,point_at_ns_p95,5.518545495458396,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,identity,,point_at_ns_p99,5.708209171473423,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,identity,,point_at_ns_spread,0.06447633307562874,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,identity,,derivative_ns,5.682450049432807,first derivative from the right
+eval,synthetic,linux-aarch64,line,identity,,derivative_ns_p95,5.6966973535762815,first derivative from the right
+eval,synthetic,linux-aarch64,line,identity,,derivative_ns_p99,5.805804095690763,first derivative from the right
+eval,synthetic,linux-aarch64,line,identity,,derivative_ns_spread,0.023024866816311697,first derivative from the right
+eval,synthetic,linux-aarch64,line,identity,,bounds_ns,16.59595898397275,
+eval,synthetic,linux-aarch64,line,identity,,bounds_ns_p95,19.705402181680608,
+eval,synthetic,linux-aarch64,line,identity,,bounds_ns_p99,22.408683493474832,
+eval,synthetic,linux-aarch64,line,identity,,bounds_ns_spread,0.3538198261703498,
+eval,synthetic,linux-aarch64,line,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,line,translation,,point_at_ns,5.374598975754903,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,translation,,point_at_ns_p95,5.609910877472764,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,translation,,point_at_ns_p99,5.665370988257138,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,translation,,point_at_ns_spread,0.0563105362044957,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,translation,,derivative_ns,5.68673829262301,first derivative from the right
+eval,synthetic,linux-aarch64,line,translation,,derivative_ns_p95,5.811365248281745,first derivative from the right
+eval,synthetic,linux-aarch64,line,translation,,derivative_ns_p99,5.934759541236852,first derivative from the right
+eval,synthetic,linux-aarch64,line,translation,,derivative_ns_spread,0.045664620592014434,first derivative from the right
+eval,synthetic,linux-aarch64,line,translation,,bounds_ns,16.719521280512808,
+eval,synthetic,linux-aarch64,line,translation,,bounds_ns_p95,20.06589842579513,
+eval,synthetic,linux-aarch64,line,translation,,bounds_ns_p99,21.86534688534913,
+eval,synthetic,linux-aarch64,line,translation,,bounds_ns_spread,0.3189909911035558,
+eval,synthetic,linux-aarch64,line,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,line,uniform-scale,,point_at_ns,5.395298408059513,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,uniform-scale,,point_at_ns_p95,5.4553086417061945,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,uniform-scale,,point_at_ns_p99,5.467546969741138,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,uniform-scale,,point_at_ns_spread,0.019523561663704277,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,uniform-scale,,derivative_ns,5.68402099609375,first derivative from the right
+eval,synthetic,linux-aarch64,line,uniform-scale,,derivative_ns_p95,5.764459573997642,first derivative from the right
+eval,synthetic,linux-aarch64,line,uniform-scale,,derivative_ns_p99,5.81532234312996,first derivative from the right
+eval,synthetic,linux-aarch64,line,uniform-scale,,derivative_ns_spread,0.024395226657545524,first derivative from the right
+eval,synthetic,linux-aarch64,line,uniform-scale,,bounds_ns,16.610540342888925,
+eval,synthetic,linux-aarch64,line,uniform-scale,,bounds_ns_p95,22.429568998516675,
+eval,synthetic,linux-aarch64,line,uniform-scale,,bounds_ns_p99,22.45370353738564,
+eval,synthetic,linux-aarch64,line,uniform-scale,,bounds_ns_spread,0.3561727768959064,
+eval,synthetic,linux-aarch64,line,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,line,rotation-scale,,point_at_ns,5.468097379314365,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,rotation-scale,,point_at_ns_p95,5.53826830538378,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,rotation-scale,,point_at_ns_p99,5.751666891163793,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,rotation-scale,,point_at_ns_spread,0.07127623042811132,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,rotation-scale,,derivative_ns,5.677946769785216,first derivative from the right
+eval,synthetic,linux-aarch64,line,rotation-scale,,derivative_ns_p95,5.762732355849548,first derivative from the right
+eval,synthetic,linux-aarch64,line,rotation-scale,,derivative_ns_p99,5.816444808717758,first derivative from the right
+eval,synthetic,linux-aarch64,line,rotation-scale,,derivative_ns_spread,0.025471818838984025,first derivative from the right
+eval,synthetic,linux-aarch64,line,rotation-scale,,bounds_ns,16.564007564045937,
+eval,synthetic,linux-aarch64,line,rotation-scale,,bounds_ns_p95,20.773423997341016,
+eval,synthetic,linux-aarch64,line,rotation-scale,,bounds_ns_p99,21.1103312879982,
+eval,synthetic,linux-aarch64,line,rotation-scale,,bounds_ns_spread,0.27656575372922804,
+eval,synthetic,linux-aarch64,line,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,line,chain-offset,,point_at_ns,5.468598505276352,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,chain-offset,,point_at_ns_p95,5.521977436111634,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,chain-offset,,point_at_ns_p99,5.52426018772355,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,chain-offset,,point_at_ns_spread,0.011648086401137504,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,line,chain-offset,,derivative_ns,5.685894945457624,first derivative from the right
+eval,synthetic,linux-aarch64,line,chain-offset,,derivative_ns_p95,5.7300928115844725,first derivative from the right
+eval,synthetic,linux-aarch64,line,chain-offset,,derivative_ns_p99,5.737920761108398,first derivative from the right
+eval,synthetic,linux-aarch64,line,chain-offset,,derivative_ns_spread,0.011049816096330949,first derivative from the right
+eval,synthetic,linux-aarch64,line,chain-offset,,bounds_ns,16.566097497723256,
+eval,synthetic,linux-aarch64,line,chain-offset,,bounds_ns_p95,17.944668610994142,
+eval,synthetic,linux-aarch64,line,chain-offset,,bounds_ns_p99,19.813774014075577,
+eval,synthetic,linux-aarch64,line,chain-offset,,bounds_ns_spread,0.1983003088445536,
+eval,synthetic,linux-aarch64,line,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,polyline,identity,,point_at_ns,3.553918054861616,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,identity,,point_at_ns_p95,3.5756802623964425,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,identity,,point_at_ns_p99,3.6205274257735303,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,identity,,point_at_ns_spread,0.02148991293217206,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,identity,,derivative_ns,4.124099194553413,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,identity,,derivative_ns_p95,4.1907870993188645,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,identity,,derivative_ns_p99,4.279053732613537,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,identity,,derivative_ns_spread,0.04116446008826866,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,identity,,bounds_ns,55.66451405292209,
+eval,synthetic,linux-aarch64,polyline,identity,,bounds_ns_p95,60.06137291800128,
+eval,synthetic,linux-aarch64,polyline,identity,,bounds_ns_p99,61.879772472280884,
+eval,synthetic,linux-aarch64,polyline,identity,,bounds_ns_spread,0.11504994441054728,
+eval,synthetic,linux-aarch64,polyline,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,polyline,translation,,point_at_ns,3.557409253166717,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,translation,,point_at_ns_p95,3.6102482352669782,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,translation,,point_at_ns_p99,3.8042902649685555,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,translation,,point_at_ns_spread,0.07458065089259948,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,translation,,derivative_ns,4.183768146114263,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,translation,,derivative_ns_p95,4.513924413582616,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,translation,,derivative_ns_p99,5.093606736924913,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,translation,,derivative_ns_spread,0.23487848398216182,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,translation,,bounds_ns,55.568796489746326,
+eval,synthetic,linux-aarch64,polyline,translation,,bounds_ns_p95,56.483068366670686,
+eval,synthetic,linux-aarch64,polyline,translation,,bounds_ns_p99,56.918919226566295,
+eval,synthetic,linux-aarch64,polyline,translation,,bounds_ns_spread,0.02593656858104631,
+eval,synthetic,linux-aarch64,polyline,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,point_at_ns,3.492221214657738,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,point_at_ns_p95,3.530133962171845,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,point_at_ns_p99,3.533515004064306,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,point_at_ns_spread,0.013296484958499017,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,derivative_ns,4.1150359078739465,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,derivative_ns_p95,4.159349506404124,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,derivative_ns_p99,4.19548932038401,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,derivative_ns_spread,0.021187708995892802,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,bounds_ns,55.55106170159919,
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,bounds_ns_p95,57.0581106986368,
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,bounds_ns_p99,57.900133939599804,
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,bounds_ns_spread,0.04418625196486683,
+eval,synthetic,linux-aarch64,polyline,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,point_at_ns,3.5592610479558555,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,point_at_ns_p95,4.0513243548638,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,point_at_ns_p99,4.179283750355922,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,point_at_ns_spread,0.17588440493801494,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,derivative_ns,4.115435859594452,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,derivative_ns_p95,4.162913097034801,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,derivative_ns_p99,4.16893574107777,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,derivative_ns_spread,0.01456719420060274,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,bounds_ns,55.57088413327516,
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,bounds_ns_p95,58.01107536196015,
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,bounds_ns_p99,58.143834501364424,
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,bounds_ns_spread,0.048234979336615046,
+eval,synthetic,linux-aarch64,polyline,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,polyline,chain-offset,,point_at_ns,3.4909594726562503,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,chain-offset,,point_at_ns_p95,3.524093510554387,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,chain-offset,,point_at_ns_p99,3.594115971583946,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,chain-offset,,point_at_ns_spread,0.030321795778246452,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,polyline,chain-offset,,derivative_ns,4.1645625020467065,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,chain-offset,,derivative_ns_p95,4.244189792209202,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,chain-offset,,derivative_ns_p99,4.315332749310662,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,chain-offset,,derivative_ns_spread,0.04944977396545976,first derivative from the right
+eval,synthetic,linux-aarch64,polyline,chain-offset,,bounds_ns,57.02569045237095,
+eval,synthetic,linux-aarch64,polyline,chain-offset,,bounds_ns_p95,57.14853750152383,
+eval,synthetic,linux-aarch64,polyline,chain-offset,,bounds_ns_p99,57.67787086306595,
+eval,synthetic,linux-aarch64,polyline,chain-offset,,bounds_ns_spread,0.038807675807341624,
+eval,synthetic,linux-aarch64,polyline,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,circle,identity,,point_at_ns,20.210225534963087,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,identity,,point_at_ns_p95,20.3398685664921,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,identity,,point_at_ns_p99,20.39615749782986,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,identity,,point_at_ns_spread,0.013442234729245342,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,identity,,derivative_ns,21.092136076126977,first derivative from the right
+eval,synthetic,linux-aarch64,circle,identity,,derivative_ns_p95,21.42669748705487,first derivative from the right
+eval,synthetic,linux-aarch64,circle,identity,,derivative_ns_p99,21.437460965888445,first derivative from the right
+eval,synthetic,linux-aarch64,circle,identity,,derivative_ns_spread,0.025450466339920454,first derivative from the right
+eval,synthetic,linux-aarch64,circle,identity,,bounds_ns,106.13146073075742,
+eval,synthetic,linux-aarch64,circle,identity,,bounds_ns_p95,108.37791117660656,
+eval,synthetic,linux-aarch64,circle,identity,,bounds_ns_p99,108.78416835846868,
+eval,synthetic,linux-aarch64,circle,identity,,bounds_ns_spread,0.031414556475236416,
+eval,synthetic,linux-aarch64,circle,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,circle,translation,,point_at_ns,20.263184264466005,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,translation,,point_at_ns_p95,24.65615234375,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,translation,,point_at_ns_p99,24.6677490234375,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,translation,,point_at_ns_spread,0.22537131500261662,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,translation,,derivative_ns,20.94111494584517,first derivative from the right
+eval,synthetic,linux-aarch64,circle,translation,,derivative_ns_p95,21.31601377975109,first derivative from the right
+eval,synthetic,linux-aarch64,circle,translation,,derivative_ns_p99,21.39322325240734,first derivative from the right
+eval,synthetic,linux-aarch64,circle,translation,,derivative_ns_spread,0.0266085937349055,first derivative from the right
+eval,synthetic,linux-aarch64,circle,translation,,bounds_ns,105.97729578720077,
+eval,synthetic,linux-aarch64,circle,translation,,bounds_ns_p95,107.07235395728644,
+eval,synthetic,linux-aarch64,circle,translation,,bounds_ns_p99,107.51155748279817,
+eval,synthetic,linux-aarch64,circle,translation,,bounds_ns_spread,0.019577636390358196,
+eval,synthetic,linux-aarch64,circle,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,circle,uniform-scale,,point_at_ns,20.230292016333276,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,uniform-scale,,point_at_ns_p95,20.447669135199654,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,uniform-scale,,point_at_ns_p99,20.754825892073384,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,uniform-scale,,point_at_ns_spread,0.03419065887191098,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,uniform-scale,,derivative_ns,21.078090974654273,first derivative from the right
+eval,synthetic,linux-aarch64,circle,uniform-scale,,derivative_ns_p95,23.81638088474026,first derivative from the right
+eval,synthetic,linux-aarch64,circle,uniform-scale,,derivative_ns_p99,24.416254069010417,first derivative from the right
+eval,synthetic,linux-aarch64,circle,uniform-scale,,derivative_ns_spread,0.17048686337263022,first derivative from the right
+eval,synthetic,linux-aarch64,circle,uniform-scale,,bounds_ns,105.77398596003391,
+eval,synthetic,linux-aarch64,circle,uniform-scale,,bounds_ns_p95,106.98694945230488,
+eval,synthetic,linux-aarch64,circle,uniform-scale,,bounds_ns_p99,107.88736334867664,
+eval,synthetic,linux-aarch64,circle,uniform-scale,,bounds_ns_spread,0.022835885679646013,
+eval,synthetic,linux-aarch64,circle,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,circle,rotation-scale,,point_at_ns,20.28475885076837,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,rotation-scale,,point_at_ns_p95,20.880225441672586,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,rotation-scale,,point_at_ns_p99,20.88242132013494,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,rotation-scale,,point_at_ns_spread,0.04217282938442293,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,rotation-scale,,derivative_ns,21.253506364493532,first derivative from the right
+eval,synthetic,linux-aarch64,circle,rotation-scale,,derivative_ns_p95,21.618101591222427,first derivative from the right
+eval,synthetic,linux-aarch64,circle,rotation-scale,,derivative_ns_p99,21.69723762063419,first derivative from the right
+eval,synthetic,linux-aarch64,circle,rotation-scale,,derivative_ns_spread,0.03265568646584809,first derivative from the right
+eval,synthetic,linux-aarch64,circle,rotation-scale,,bounds_ns,139.95134561567164,
+eval,synthetic,linux-aarch64,circle,rotation-scale,,bounds_ns_p95,141.71465481408706,
+eval,synthetic,linux-aarch64,circle,rotation-scale,,bounds_ns_p99,142.84247410115782,
+eval,synthetic,linux-aarch64,circle,rotation-scale,,bounds_ns_spread,0.022372468344868456,
+eval,synthetic,linux-aarch64,circle,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,circle,chain-offset,,point_at_ns,20.37697211371528,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,chain-offset,,point_at_ns_p95,20.928313515403055,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,chain-offset,,point_at_ns_p99,21.57241569967831,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,chain-offset,,point_at_ns_spread,0.06770797135322393,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,circle,chain-offset,,derivative_ns,21.04337414828214,first derivative from the right
+eval,synthetic,linux-aarch64,circle,chain-offset,,derivative_ns_p95,21.270738623608118,first derivative from the right
+eval,synthetic,linux-aarch64,circle,chain-offset,,derivative_ns_p99,21.296054573946222,first derivative from the right
+eval,synthetic,linux-aarch64,circle,chain-offset,,derivative_ns_spread,0.019010742022710653,first derivative from the right
+eval,synthetic,linux-aarch64,circle,chain-offset,,bounds_ns,105.81438820122744,
+eval,synthetic,linux-aarch64,circle,chain-offset,,bounds_ns_p95,107.72834329044117,
+eval,synthetic,linux-aarch64,circle,chain-offset,,bounds_ns_p99,108.2178879559095,
+eval,synthetic,linux-aarch64,circle,chain-offset,,bounds_ns_spread,0.026620314873218077,
+eval,synthetic,linux-aarch64,circle,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,ellipse,identity,,point_at_ns,20.25665987454928,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,identity,,point_at_ns_p95,20.468579779730902,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,identity,,point_at_ns_p99,21.35862625476926,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,identity,,point_at_ns_spread,0.0585728191555858,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,identity,,derivative_ns,21.301850784656615,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,identity,,derivative_ns_p95,23.201863861083986,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,identity,,derivative_ns_p99,23.650555732922676,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,identity,,derivative_ns_spread,0.12278364003909968,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,identity,,bounds_ns,106.02139338817278,
+eval,synthetic,linux-aarch64,ellipse,identity,,bounds_ns_p95,109.36447034639608,
+eval,synthetic,linux-aarch64,ellipse,identity,,bounds_ns_p99,109.66232090643275,
+eval,synthetic,linux-aarch64,ellipse,identity,,bounds_ns_spread,0.03973681782526787,
+eval,synthetic,linux-aarch64,ellipse,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,ellipse,translation,,point_at_ns,20.257665948553402,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,translation,,point_at_ns_p95,23.001785278320313,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,translation,,point_at_ns_p99,23.75333480834961,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,translation,,point_at_ns_spread,0.18458629162658166,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,translation,,derivative_ns,21.037015454522496,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,translation,,derivative_ns_p95,21.827202933175222,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,translation,,derivative_ns_p99,21.85656956263951,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,translation,,derivative_ns_spread,0.04540104567085621,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,translation,,bounds_ns,105.83313588515591,
+eval,synthetic,linux-aarch64,ellipse,translation,,bounds_ns_p95,107.26882151029749,
+eval,synthetic,linux-aarch64,ellipse,translation,,bounds_ns_p99,107.47227117721229,
+eval,synthetic,linux-aarch64,ellipse,translation,,bounds_ns_spread,0.019386540491679736,
+eval,synthetic,linux-aarch64,ellipse,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,point_at_ns,20.273022326794297,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,point_at_ns_p95,20.589897927273526,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,point_at_ns_p99,20.604984583479634,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,point_at_ns_spread,0.025179750977484983,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,derivative_ns,21.34561583053234,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,derivative_ns_p95,21.756118594898897,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,derivative_ns_p99,21.861050560360862,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,derivative_ns_spread,0.03969350354114898,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,bounds_ns,105.66673745516457,
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,bounds_ns_p95,106.96640785420945,
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,bounds_ns_p99,107.69462511486331,
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,bounds_ns_spread,0.021521330676176984,
+eval,synthetic,linux-aarch64,ellipse,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,point_at_ns,20.438106621636287,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,point_at_ns_p95,20.71596707119031,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,point_at_ns_p99,20.732997251360604,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,point_at_ns_spread,0.028094113245807285,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,derivative_ns,21.35271365143532,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,derivative_ns_p95,21.742236328125,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,derivative_ns_p99,22.048604329427082,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,derivative_ns_spread,0.044476060375282435,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,bounds_ns,139.27604630867498,
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,bounds_ns_p95,141.05837751955477,
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,bounds_ns_p99,142.76501122868453,
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,bounds_ns_spread,0.026648454861255593,
+eval,synthetic,linux-aarch64,ellipse,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,point_at_ns,20.439307318793404,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,point_at_ns_p95,21.430544121320857,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,point_at_ns_p99,22.495413431307163,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,point_at_ns_spread,0.11246249701464632,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,derivative_ns,21.07958388054508,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,derivative_ns_p95,21.69355899586397,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,derivative_ns_p99,21.750853056066177,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,derivative_ns_spread,0.04128541822752218,first derivative from the right
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,bounds_ns,105.62719445026536,
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,bounds_ns_p95,106.86368816959198,
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,bounds_ns_p99,108.0491616731966,
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,bounds_ns_spread,0.025414833530850344,
+eval,synthetic,linux-aarch64,ellipse,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,trimmed,identity,,point_at_ns,19.26903610564115,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,identity,,point_at_ns_p95,19.368105597245066,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,identity,,point_at_ns_p99,19.373459344161184,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,identity,,point_at_ns_spread,0.01910574475801907,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,identity,,derivative_ns,24.538070882161456,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,identity,,derivative_ns_p95,26.54431063887002,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,identity,,derivative_ns_p99,26.669365482053895,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,identity,,derivative_ns_spread,0.10231026734132301,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,identity,,bounds_ns,69.19541858856088,
+eval,synthetic,linux-aarch64,trimmed,identity,,bounds_ns_p95,70.05203274432158,
+eval,synthetic,linux-aarch64,trimmed,identity,,bounds_ns_p99,70.1293801421092,
+eval,synthetic,linux-aarch64,trimmed,identity,,bounds_ns_spread,0.01527037481152719,
+eval,synthetic,linux-aarch64,trimmed,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,trimmed,translation,,point_at_ns,19.341951711554277,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,translation,,point_at_ns_p95,19.542009069564493,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,translation,,point_at_ns_p99,19.59549534574468,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,translation,,point_at_ns_spread,0.024823507621937514,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,translation,,derivative_ns,24.169543216103,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,translation,,derivative_ns_p95,24.439449055989584,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,translation,,derivative_ns_p99,24.675517578125,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,translation,,derivative_ns_spread,0.025859133969905954,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,translation,,bounds_ns,69.24136489761307,
+eval,synthetic,linux-aarch64,trimmed,translation,,bounds_ns_p95,70.01967186333084,
+eval,synthetic,linux-aarch64,trimmed,translation,,bounds_ns_p99,70.0814461883408,
+eval,synthetic,linux-aarch64,trimmed,translation,,bounds_ns_spread,0.014591541939319703,
+eval,synthetic,linux-aarch64,trimmed,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,point_at_ns,19.508245589885306,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,point_at_ns_p95,42.85316502770712,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,point_at_ns_p99,175.1198954264323,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,point_at_ns_spread,7.98619509112271,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,derivative_ns,24.158835561651934,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,derivative_ns_p95,24.32410390753495,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,derivative_ns_p99,24.642660319010417,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,derivative_ns_spread,0.023585024161738136,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,bounds_ns,69.16932105701486,
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,bounds_ns_p95,70.08887186004785,
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,bounds_ns_p99,70.14036084305805,
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,bounds_ns_spread,0.01564439776123605,
+eval,synthetic,linux-aarch64,trimmed,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,point_at_ns,19.47693322193449,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,point_at_ns_p95,19.646790200091424,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,point_at_ns_p99,19.800184024277552,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,point_at_ns_spread,0.03016917596026879,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,derivative_ns,24.176135414525085,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,derivative_ns_p95,24.417105305989583,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,derivative_ns_p99,24.523067220052084,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,derivative_ns_spread,0.017655347352168727,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,bounds_ns,123.46162872420706,
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,bounds_ns_p95,131.2400747130459,
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,bounds_ns_p99,133.1840243252841,
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,bounds_ns_spread,0.08205271704604557,
+eval,synthetic,linux-aarch64,trimmed,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,point_at_ns,19.01607332524565,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,point_at_ns_p95,19.19769350687663,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,point_at_ns_p99,19.312746710526316,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,point_at_ns_spread,0.017221854564866447,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,derivative_ns,24.157765438682155,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,derivative_ns_p95,24.38011892218339,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,derivative_ns_p99,24.597902018229167,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,derivative_ns_spread,0.0208454799540381,first derivative from the right
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,bounds_ns,69.1632579669519,
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,bounds_ns_p95,69.93280527375802,
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,bounds_ns_p99,77.13416214215202,
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,bounds_ns_spread,0.11663268249430712,
+eval,synthetic,linux-aarch64,trimmed,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,composite,identity,,point_at_ns,55.988940614642516,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,identity,,point_at_ns_p95,57.53101348876953,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,identity,,point_at_ns_p99,58.25063133239746,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,identity,,point_at_ns_spread,0.046395099961919886,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,identity,,derivative_ns,79.57414499918619,first derivative from the right
+eval,synthetic,linux-aarch64,composite,identity,,derivative_ns_p95,86.3095370205966,first derivative from the right
+eval,synthetic,linux-aarch64,composite,identity,,derivative_ns_p99,96.87760844983552,first derivative from the right
+eval,synthetic,linux-aarch64,composite,identity,,derivative_ns_spread,0.22042099127651063,first derivative from the right
+eval,synthetic,linux-aarch64,composite,identity,,bounds_ns,342.79163240131584,
+eval,synthetic,linux-aarch64,composite,identity,,bounds_ns_p95,345.5768238761975,
+eval,synthetic,linux-aarch64,composite,identity,,bounds_ns_p99,346.5859663710273,
+eval,synthetic,linux-aarch64,composite,identity,,bounds_ns_spread,0.01250864727696321,
+eval,synthetic,linux-aarch64,composite,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,composite,translation,,point_at_ns,55.818552652994796,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,translation,,point_at_ns_p95,56.34589917732008,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,translation,,point_at_ns_p99,56.46750710227273,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,translation,,point_at_ns_spread,0.016168344048184895,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,translation,,derivative_ns,79.78403240701428,first derivative from the right
+eval,synthetic,linux-aarch64,composite,translation,,derivative_ns_p95,80.9515911599864,first derivative from the right
+eval,synthetic,linux-aarch64,composite,translation,,derivative_ns_p99,82.00089429772419,first derivative from the right
+eval,synthetic,linux-aarch64,composite,translation,,derivative_ns_spread,0.03266030080792427,first derivative from the right
+eval,synthetic,linux-aarch64,composite,translation,,bounds_ns,342.9350139447696,
+eval,synthetic,linux-aarch64,composite,translation,,bounds_ns_p95,348.2346765961396,
+eval,synthetic,linux-aarch64,composite,translation,,bounds_ns_p99,353.0389919051205,
+eval,synthetic,linux-aarch64,composite,translation,,bounds_ns_spread,0.03135927939338795,
+eval,synthetic,linux-aarch64,composite,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,composite,uniform-scale,,point_at_ns,55.9893271706321,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,uniform-scale,,point_at_ns_p95,56.82700787168561,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,uniform-scale,,point_at_ns_p99,56.96880548650568,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,uniform-scale,,point_at_ns_spread,0.024976131712283287,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,uniform-scale,,derivative_ns,79.8651361880095,first derivative from the right
+eval,synthetic,linux-aarch64,composite,uniform-scale,,derivative_ns_p95,81.45855182150136,first derivative from the right
+eval,synthetic,linux-aarch64,composite,uniform-scale,,derivative_ns_p99,81.97989024286684,first derivative from the right
+eval,synthetic,linux-aarch64,composite,uniform-scale,,derivative_ns_spread,0.03039259145621906,first derivative from the right
+eval,synthetic,linux-aarch64,composite,uniform-scale,,bounds_ns,343.0533673189466,
+eval,synthetic,linux-aarch64,composite,uniform-scale,,bounds_ns_p95,350.44568619207774,
+eval,synthetic,linux-aarch64,composite,uniform-scale,,bounds_ns_p99,350.92107971556885,
+eval,synthetic,linux-aarch64,composite,uniform-scale,,bounds_ns_spread,0.024939236124573626,
+eval,synthetic,linux-aarch64,composite,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,composite,rotation-scale,,point_at_ns,55.98524336381392,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,rotation-scale,,point_at_ns_p95,56.3929091944839,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,rotation-scale,,point_at_ns_p99,56.853519324100375,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,rotation-scale,,point_at_ns_spread,0.018752048152781087,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,rotation-scale,,derivative_ns,79.93330316958219,first derivative from the right
+eval,synthetic,linux-aarch64,composite,rotation-scale,,derivative_ns_p95,81.01351265285327,first derivative from the right
+eval,synthetic,linux-aarch64,composite,rotation-scale,,derivative_ns_p99,81.41963527513587,first derivative from the right
+eval,synthetic,linux-aarch64,composite,rotation-scale,,derivative_ns_spread,0.025383186671675953,first derivative from the right
+eval,synthetic,linux-aarch64,composite,rotation-scale,,bounds_ns,387.7616438180588,
+eval,synthetic,linux-aarch64,composite,rotation-scale,,bounds_ns_p95,398.8470450680272,
+eval,synthetic,linux-aarch64,composite,rotation-scale,,bounds_ns_p99,400.14663769197955,
+eval,synthetic,linux-aarch64,composite,rotation-scale,,bounds_ns_spread,0.0379599071911416,
+eval,synthetic,linux-aarch64,composite,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,composite,chain-offset,,point_at_ns,55.8188652269768,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,chain-offset,,point_at_ns_p95,56.5129745945786,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,chain-offset,,point_at_ns_p99,57.07399865352746,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,chain-offset,,point_at_ns_spread,0.02668287182136261,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,composite,chain-offset,,derivative_ns,79.51067606608072,first derivative from the right
+eval,synthetic,linux-aarch64,composite,chain-offset,,derivative_ns_p95,80.7493604577106,first derivative from the right
+eval,synthetic,linux-aarch64,composite,chain-offset,,derivative_ns_p99,81.10804814877717,first derivative from the right
+eval,synthetic,linux-aarch64,composite,chain-offset,,derivative_ns_spread,0.022684094348371337,first derivative from the right
+eval,synthetic,linux-aarch64,composite,chain-offset,,bounds_ns,342.7814270376462,
+eval,synthetic,linux-aarch64,composite,chain-offset,,bounds_ns_p95,351.98909065315314,
+eval,synthetic,linux-aarch64,composite,chain-offset,,bounds_ns_p99,354.20687783232626,
+eval,synthetic,linux-aarch64,composite,chain-offset,,bounds_ns_spread,0.03493150591309583,
+eval,synthetic,linux-aarch64,composite,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bezier,identity,,point_at_ns,132.4448678152902,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,identity,,point_at_ns_p95,134.59187970842635,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,identity,,point_at_ns_p99,136.513916015625,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,identity,,point_at_ns_spread,0.033056213835605905,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,identity,,derivative_ns,170.30093106356534,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,identity,,derivative_ns_p95,171.49873490767047,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,identity,,derivative_ns_p99,172.16410134055397,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,identity,,derivative_ns_spread,0.013077214931490118,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,identity,,bounds_ns,224.45083248563907,
+eval,synthetic,linux-aarch64,bezier,identity,,bounds_ns_p95,225.32980688370975,
+eval,synthetic,linux-aarch64,bezier,identity,,bounds_ns_p99,227.3378773642095,
+eval,synthetic,linux-aarch64,bezier,identity,,bounds_ns_spread,0.015021212920733329,
+eval,synthetic,linux-aarch64,bezier,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bezier,translation,,point_at_ns,132.33533368791853,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,translation,,point_at_ns_p95,133.6507524762835,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,translation,,point_at_ns_p99,133.91214425223214,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,translation,,point_at_ns_spread,0.013145838319886746,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,translation,,derivative_ns,170.44358132102275,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,translation,,derivative_ns_p95,172.68034778941762,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,translation,,derivative_ns_p99,173.9153719815341,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,translation,,derivative_ns_spread,0.02207277395186625,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,translation,,bounds_ns,224.40876316419337,
+eval,synthetic,linux-aarch64,bezier,translation,,bounds_ns_p95,227.01296156174334,
+eval,synthetic,linux-aarch64,bezier,translation,,bounds_ns_p99,227.0435457021792,
+eval,synthetic,linux-aarch64,bezier,translation,,bounds_ns_spread,0.013343712529139557,
+eval,synthetic,linux-aarch64,bezier,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,point_at_ns,132.44841221400668,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,point_at_ns_p95,134.8627188546317,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,point_at_ns_p99,135.18732561383928,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,point_at_ns_spread,0.02207387261435273,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,derivative_ns,170.27643099698153,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,derivative_ns_p95,172.2013272372159,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,derivative_ns_p99,173.24076149680397,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,derivative_ns_spread,0.01860508569509616,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,bounds_ns,224.41203925323123,
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,bounds_ns_p95,226.48538647342994,
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,bounds_ns_p99,229.1583348607038,
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,bounds_ns_spread,0.022567308543415206,
+eval,synthetic,linux-aarch64,bezier,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,point_at_ns,132.3584965297154,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,point_at_ns_p95,134.32794625418526,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,point_at_ns_p99,136.49412318638392,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,point_at_ns_spread,0.03254257162725948,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,derivative_ns,170.55478460138494,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,derivative_ns_p95,172.37819047407672,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,derivative_ns_p99,174.10495827414772,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,derivative_ns_spread,0.023403099326468706,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,bounds_ns,294.4999705559045,
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,bounds_ns_p95,297.0328332805573,
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,bounds_ns_p99,300.5975460737179,
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,bounds_ns_spread,0.02203650222878482,
+eval,synthetic,linux-aarch64,bezier,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bezier,chain-offset,,point_at_ns,132.44895935058594,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,chain-offset,,point_at_ns_p95,134.97552926199776,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,chain-offset,,point_at_ns_p99,136.82599748883928,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,chain-offset,,point_at_ns_spread,0.034775006593431794,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bezier,chain-offset,,derivative_ns,170.45121348987925,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,chain-offset,,derivative_ns_p95,183.95964965820312,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,chain-offset,,derivative_ns_p99,184.1254638671875,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,chain-offset,,derivative_ns_spread,0.0831399585138375,first derivative from the right
+eval,synthetic,linux-aarch64,bezier,chain-offset,,bounds_ns,224.4781182683102,
+eval,synthetic,linux-aarch64,bezier,chain-offset,,bounds_ns_p95,226.72740872823985,
+eval,synthetic,linux-aarch64,bezier,chain-offset,,bounds_ns_p99,229.126198985826,
+eval,synthetic,linux-aarch64,bezier,chain-offset,,bounds_ns_spread,0.02283763734892219,
+eval,synthetic,linux-aarch64,bezier,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns,25.31947807416524,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_p95,25.673186408148872,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_p99,28.248939866286058,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_spread,0.11782016713170944,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,identity,,derivative_ns,33.48357599431819,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,identity,,derivative_ns_p95,34.04465625904225,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,identity,,derivative_ns_p99,34.091091579861114,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,identity,,derivative_ns_spread,0.019576406914737835,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,identity,,bounds_ns,51.75551857883773,
+eval,synthetic,linux-aarch64,bspline3,identity,,bounds_ns_p95,52.34043692775793,
+eval,synthetic,linux-aarch64,bspline3,identity,,bounds_ns_p99,53.30826238060041,
+eval,synthetic,linux-aarch64,bspline3,identity,,bounds_ns_spread,0.031413699782385424,
+eval,synthetic,linux-aarch64,bspline3,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,translation,,point_at_ns,25.345066018300514,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,translation,,point_at_ns_p95,25.488882276746963,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,translation,,point_at_ns_p99,26.26320277622768,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,translation,,point_at_ns_spread,0.03797039481264775,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,translation,,derivative_ns,33.55256403142756,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,translation,,derivative_ns_p95,33.67313010475852,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,translation,,derivative_ns_p99,33.949666341145836,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,translation,,derivative_ns_spread,0.013176809290596631,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,translation,,bounds_ns,51.72836479679502,
+eval,synthetic,linux-aarch64,bspline3,translation,,bounds_ns_p95,52.26588109042257,
+eval,synthetic,linux-aarch64,bspline3,translation,,bounds_ns_p99,52.325817613572944,
+eval,synthetic,linux-aarch64,bspline3,translation,,bounds_ns_spread,0.029463885942007224,
+eval,synthetic,linux-aarch64,bspline3,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,point_at_ns,25.314479880136986,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,point_at_ns_p95,25.541758219401043,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,point_at_ns_p99,25.566624111599392,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,point_at_ns_spread,0.01204470180873185,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,derivative_ns,33.45895441228693,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,derivative_ns_p95,33.86746826171875,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,derivative_ns_p99,33.96972995334201,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,derivative_ns_spread,0.01641828539334785,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,bounds_ns,51.80678179195034,
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,bounds_ns_p95,52.547976684228225,
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,bounds_ns_p99,52.711158003485885,
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,bounds_ns_spread,0.0197427884965674,
+eval,synthetic,linux-aarch64,bspline3,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,point_at_ns,25.360813088613014,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,point_at_ns_p95,26.38498099190848,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,point_at_ns_p99,26.595546556555707,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,point_at_ns_spread,0.050354952427363896,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,derivative_ns,33.5583213112571,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,derivative_ns_p95,34.03453233506944,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,derivative_ns_p99,34.17233050311053,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,derivative_ns_spread,0.019399041591744676,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,bounds_ns,51.70746297981469,
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,bounds_ns_p95,52.3575407684575,
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,bounds_ns_p99,53.27206498579545,
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,bounds_ns_spread,0.05860717755590375,
+eval,synthetic,linux-aarch64,bspline3,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,point_at_ns,25.331236538821706,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,point_at_ns_p95,25.59053632948134,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,point_at_ns_p99,25.886923346720952,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,point_at_ns_spread,0.023230267443922193,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,derivative_ns,33.57332541725852,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,derivative_ns_p95,34.968046368293045,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,derivative_ns_p99,36.22081322763481,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,derivative_ns_spread,0.08074710511878928,first derivative from the right
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,bounds_ns,51.76012058780218,
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,bounds_ns_p95,52.36916790023461,
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,bounds_ns_p99,52.535323041577946,
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,bounds_ns_spread,0.04261797134608476,
+eval,synthetic,linux-aarch64,bspline3,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline7,identity,,point_at_ns,117.98645210266113,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,identity,,point_at_ns_p95,118.76448440551758,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,identity,,point_at_ns_p99,119.85722351074219,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,identity,,point_at_ns_spread,0.0228582214411541,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,identity,,derivative_ns,100.51727134303043,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,identity,,derivative_ns_p95,102.06644015842014,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,identity,,derivative_ns_p99,102.38235134548611,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,identity,,derivative_ns_spread,0.020221310841669036,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,identity,,bounds_ns,68.35675260644503,
+eval,synthetic,linux-aarch64,bspline7,identity,,bounds_ns_p95,71.76477342314759,
+eval,synthetic,linux-aarch64,bspline7,identity,,bounds_ns_p99,71.82473523441091,
+eval,synthetic,linux-aarch64,bspline7,identity,,bounds_ns_spread,0.05262765029572555,
+eval,synthetic,linux-aarch64,bspline7,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline7,translation,,point_at_ns,118.08968925476074,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,translation,,point_at_ns_p95,120.41940689086914,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,translation,,point_at_ns_p99,120.94026184082031,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,translation,,point_at_ns_spread,0.032512909605569636,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,translation,,derivative_ns,100.44090993780839,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,translation,,derivative_ns_p95,101.77864583333333,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,translation,,derivative_ns_p99,102.27864922417535,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,translation,,derivative_ns_spread,0.01947606876684567,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,translation,,bounds_ns,68.31259143521845,
+eval,synthetic,linux-aarch64,bspline7,translation,,bounds_ns_p95,69.10753906825889,
+eval,synthetic,linux-aarch64,bspline7,translation,,bounds_ns_p99,69.56590137631696,
+eval,synthetic,linux-aarch64,bspline7,translation,,bounds_ns_spread,0.019747789083603494,
+eval,synthetic,linux-aarch64,bspline7,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,point_at_ns,117.91398048400879,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,point_at_ns_p95,119.03103256225586,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,point_at_ns_p99,120.34978866577148,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,point_at_ns_spread,0.02508288258895032,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,derivative_ns,100.4308728669819,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,derivative_ns_p95,102.6345452202691,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,derivative_ns_p99,103.17706976996527,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,derivative_ns_spread,0.029232632841434535,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,bounds_ns,68.25897159847793,
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,bounds_ns_p95,68.43672901459854,
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,bounds_ns_p99,68.58272905998537,
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,bounds_ns_spread,0.005572821787763608,
+eval,synthetic,linux-aarch64,bspline7,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,point_at_ns,118.06219482421875,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,point_at_ns_p95,119.4039192199707,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,point_at_ns_p99,120.13362884521484,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,point_at_ns_spread,0.02402555457158056,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,derivative_ns,101.37075002569901,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,derivative_ns_p95,102.4051005045573,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,derivative_ns_p99,102.74036661783855,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,derivative_ns_spread,0.015129721497741335,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,bounds_ns,68.26820755060434,
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,bounds_ns_p95,74.35101358049167,
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,bounds_ns_p99,75.59354599854932,
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,bounds_ns_spread,0.10848884782682318,
+eval,synthetic,linux-aarch64,bspline7,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,point_at_ns,117.91278839111328,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,point_at_ns_p95,119.90522766113281,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,point_at_ns_p99,119.90808868408203,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,point_at_ns_spread,0.02403577726784067,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,derivative_ns,101.38340036492599,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,derivative_ns_p95,110.73267678653492,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,derivative_ns_p99,124.3109375,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,derivative_ns_spread,0.22860573936572792,first derivative from the right
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,bounds_ns,68.83957282623496,
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,bounds_ns_p95,72.58528907943636,
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,bounds_ns_p99,72.81168938334886,
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,bounds_ns_spread,0.06672322907870637,
+eval,synthetic,linux-aarch64,bspline7,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,nurbs,identity,,point_at_ns,47.051544189453125,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,identity,,point_at_ns_p95,47.59834485176282,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,identity,,point_at_ns_p99,47.98254707532051,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,identity,,point_at_ns_spread,0.021007152631860315,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,identity,,derivative_ns,117.04630851745605,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,identity,,derivative_ns_p95,118.61603927612305,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,identity,,derivative_ns_p99,119.43729782104492,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,identity,,derivative_ns_spread,0.02214008658707044,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,identity,,bounds_ns,49.081248854831955,
+eval,synthetic,linux-aarch64,nurbs,identity,,bounds_ns_p95,50.124076066616766,
+eval,synthetic,linux-aarch64,nurbs,identity,,bounds_ns_p99,50.17256903564166,
+eval,synthetic,linux-aarch64,nurbs,identity,,bounds_ns_spread,0.023601874831402362,
+eval,synthetic,linux-aarch64,nurbs,identity,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,nurbs,translation,,point_at_ns,47.05372971754808,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,translation,,point_at_ns_p95,51.25616794162326,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,translation,,point_at_ns_p99,51.85393778483073,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,translation,,point_at_ns_spread,0.10374634423421049,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,translation,,derivative_ns,116.93934059143066,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,translation,,derivative_ns_p95,118.33391189575195,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,translation,,derivative_ns_p99,118.45407485961914,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,translation,,derivative_ns_spread,0.014528487270398596,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,translation,,bounds_ns,49.08601396823087,
+eval,synthetic,linux-aarch64,nurbs,translation,,bounds_ns_p95,50.01648527528809,
+eval,synthetic,linux-aarch64,nurbs,translation,,bounds_ns_p99,50.08478231837607,
+eval,synthetic,linux-aarch64,nurbs,translation,,bounds_ns_spread,0.021944671742845482,
+eval,synthetic,linux-aarch64,nurbs,translation,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,point_at_ns,47.066446157602165,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,point_at_ns_p95,47.89438726963141,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,point_at_ns_p99,48.52374267578125,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,point_at_ns_spread,0.032199720362843014,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,derivative_ns,117.00315856933594,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,derivative_ns_p95,118.4790267944336,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,derivative_ns_p99,119.18235778808594,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,derivative_ns_spread,0.02001279617064291,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,bounds_ns,49.07419063629401,
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,bounds_ns_p95,49.532957127007606,
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,bounds_ns_p99,50.09527944005129,
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,bounds_ns_spread,0.022169354372275917,
+eval,synthetic,linux-aarch64,nurbs,uniform-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,point_at_ns,47.03354899088542,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,point_at_ns_p95,48.22686928196957,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,point_at_ns_p99,48.60117380242599,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,point_at_ns_spread,0.034872287493498556,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,derivative_ns,116.91558074951172,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,derivative_ns_p95,118.49015426635742,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,derivative_ns_p99,119.44397735595703,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,derivative_ns_spread,0.02326873835310175,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,bounds_ns,49.1022242232828,
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,bounds_ns_p95,50.550821268737195,
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,bounds_ns_p99,50.78124492200195,
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,bounds_ns_spread,0.03588347323613525,
+eval,synthetic,linux-aarch64,nurbs,rotation-scale,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,point_at_ns,47.04743840144231,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,point_at_ns_p95,47.22457494491186,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,point_at_ns_p99,47.5744143755008,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,point_at_ns_spread,0.012414367499048043,mean over 64 images of the base curve; 256 parameters each
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,derivative_ns,117.00165176391602,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,derivative_ns_p95,117.28520965576172,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,derivative_ns_p99,118.35585021972656,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,derivative_ns_spread,0.01378035041966457,first derivative from the right
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,bounds_ns,49.07628343925627,
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,bounds_ns_p95,49.74140326559847,
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,bounds_ns_p99,49.77893039184454,
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,bounds_ns_spread,0.01542470296673923,
+eval,synthetic,linux-aarch64,nurbs,chain-offset,,hit_test_ns,,there is no analytic hit test in the codebase yet (P7.5; pvec#56)
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns,25.227185,the reference cubic alone; 200;000 parameters; median of 30 after 5 warm-ups; as the prototype is measured
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_p95,25.40114,the reference cubic alone; 200;000 parameters; median of 30 after 5 warm-ups; as the prototype is measured
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_p99,25.446975,the reference cubic alone; 200;000 parameters; median of 30 after 5 warm-ups; as the prototype is measured
+eval,synthetic,linux-aarch64,bspline3,identity,,point_at_ns_spread,0.01168560820400679,the reference cubic alone; 200;000 parameters; median of 30 after 5 warm-ups; as the prototype is measured
+eval,synthetic,linux-aarch64,bspline3,identity,,prototype_point_at_ns,,the P1.3 prototype on the same curve and parameters (spikes/geometry-api corpus_eval)
+accuracy,synthetic,linux-aarch64,line,chain-offset,,error,0.00000000046551917876058724,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,line,chain-offset,,tolerance,0.00000002,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,polyline,chain-offset,,error,0.00000000046560444388887845,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,polyline,chain-offset,,tolerance,0.0000000629971427923521,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,circle,chain-offset,,error,0.0000000004656612873077393,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,circle,chain-offset,,tolerance,0.00000011313708498984762,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,ellipse,chain-offset,,error,0.00000000046563286559830885,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,ellipse,chain-offset,,tolerance,0.00000010252804494381037,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,trimmed,chain-offset,,error,0.00000000046563286559830885,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,trimmed,chain-offset,,tolerance,0.00000008284300987473185,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,composite,chain-offset,,error,0.0000000028031763577018864,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,composite,chain-offset,,tolerance,0.0000000194164878389476,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,bezier,chain-offset,,error,0.000000002775777829810977,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,bezier,chain-offset,,tolerance,0.000000021931712199461312,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,bspline3,chain-offset,,error,0.0000000023377992874884512,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,bspline3,chain-offset,,tolerance,0.00000004560701700396551,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,bspline7,chain-offset,,error,0.000000003280689497842104,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,bspline7,chain-offset,,tolerance,0.00000007694153624668539,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+accuracy,synthetic,linux-aarch64,nurbs,chain-offset,,error,0.0000000033265905585722066,world units; against the local frame placed with a two-sum
+accuracy,synthetic,linux-aarch64,nurbs,chain-offset,,tolerance,0.000000037947331922020554,P1.2 NP-04 tol(scale = curve diagonal; mag = offset)
+eval,huge-coordinate-1e5,linux-aarch64,mixed,chain-offset,,point_at_ns,11.804145833333333,6000 curves of the entry at their own coordinates
+eval,huge-coordinate-1e5,linux-aarch64,mixed,identity,,point_at_ns,12.01767822265625,the same curves moved to the origin by an exact translation
+tess,synthetic,linux-aarch64,line,identity,0.1,segments_per_curve,1,
+tess,synthetic,linux-aarch64,line,identity,0.1,ns_per_segment,300.140625,
+tess,synthetic,linux-aarch64,line,identity,0.1,ns_per_tess,300.140625,
+tess,synthetic,linux-aarch64,line,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,line,identity,0.1,facade_allocs_per_tess,4,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,0.1,achieved_error_px,0.0000000000025421149729252077,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,line,identity,0.25,segments_per_curve,1,
+tess,synthetic,linux-aarch64,line,identity,0.25,ns_per_segment,135.390625,
+tess,synthetic,linux-aarch64,line,identity,0.25,ns_per_tess,135.390625,
+tess,synthetic,linux-aarch64,line,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,line,identity,0.25,facade_allocs_per_tess,4,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,0.25,achieved_error_px,0.0000000000025421149729252077,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,line,identity,0.5,segments_per_curve,1,
+tess,synthetic,linux-aarch64,line,identity,0.5,ns_per_segment,144.515625,
+tess,synthetic,linux-aarch64,line,identity,0.5,ns_per_tess,144.515625,
+tess,synthetic,linux-aarch64,line,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,line,identity,0.5,facade_allocs_per_tess,4,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,0.5,achieved_error_px,0.0000000000025421149729252077,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,line,identity,1,segments_per_curve,1,
+tess,synthetic,linux-aarch64,line,identity,1,ns_per_segment,143.234375,
+tess,synthetic,linux-aarch64,line,identity,1,ns_per_tess,143.234375,
+tess,synthetic,linux-aarch64,line,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,line,identity,1,facade_allocs_per_tess,4,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,line,identity,1,achieved_error_px,0.0000000000025421149729252077,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,polyline,identity,0.1,segments_per_curve,15,
+tess,synthetic,linux-aarch64,polyline,identity,0.1,ns_per_segment,5.9875,
+tess,synthetic,linux-aarch64,polyline,identity,0.1,ns_per_tess,89.8125,
+tess,synthetic,linux-aarch64,polyline,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,polyline,identity,0.1,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.1,achieved_error_px,0.0000000000007218539297653207,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,polyline,identity,0.25,segments_per_curve,15,
+tess,synthetic,linux-aarch64,polyline,identity,0.25,ns_per_segment,5.771875,
+tess,synthetic,linux-aarch64,polyline,identity,0.25,ns_per_tess,86.578125,
+tess,synthetic,linux-aarch64,polyline,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,polyline,identity,0.25,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.25,achieved_error_px,0.0000000000007218539297653207,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,polyline,identity,0.5,segments_per_curve,15,
+tess,synthetic,linux-aarch64,polyline,identity,0.5,ns_per_segment,5.722916666666666,
+tess,synthetic,linux-aarch64,polyline,identity,0.5,ns_per_tess,85.84375,
+tess,synthetic,linux-aarch64,polyline,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,polyline,identity,0.5,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,0.5,achieved_error_px,0.0000000000007218539297653207,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,polyline,identity,1,segments_per_curve,15,
+tess,synthetic,linux-aarch64,polyline,identity,1,ns_per_segment,5.596875,
+tess,synthetic,linux-aarch64,polyline,identity,1,ns_per_tess,83.953125,
+tess,synthetic,linux-aarch64,polyline,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,polyline,identity,1,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,polyline,identity,1,achieved_error_px,0.0000000000007218539297653207,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,circle,identity,0.1,segments_per_curve,216,
+tess,synthetic,linux-aarch64,circle,identity,0.1,ns_per_segment,318.93988715277777,
+tess,synthetic,linux-aarch64,circle,identity,0.1,ns_per_tess,68891.015625,
+tess,synthetic,linux-aarch64,circle,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,circle,identity,0.1,facade_allocs_per_tess,13,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.1,achieved_error_px,0.07478896031224185,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,circle,identity,0.25,segments_per_curve,136,
+tess,synthetic,linux-aarch64,circle,identity,0.25,ns_per_segment,326.11052389705884,
+tess,synthetic,linux-aarch64,circle,identity,0.25,ns_per_tess,44351.03125,
+tess,synthetic,linux-aarch64,circle,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,circle,identity,0.25,facade_allocs_per_tess,11,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.25,achieved_error_px,0.18865034217662704,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,circle,identity,0.5,segments_per_curve,96,
+tess,synthetic,linux-aarch64,circle,identity,0.5,ns_per_segment,332.8680013020833,
+tess,synthetic,linux-aarch64,circle,identity,0.5,ns_per_tess,31955.328125,
+tess,synthetic,linux-aarch64,circle,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,circle,identity,0.5,facade_allocs_per_tess,11,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,0.5,achieved_error_px,0.37859362298348154,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,circle,identity,1,segments_per_curve,72,
+tess,synthetic,linux-aarch64,circle,identity,1,ns_per_segment,340.1911892361111,
+tess,synthetic,linux-aarch64,circle,identity,1,ns_per_tess,24493.765625,
+tess,synthetic,linux-aarch64,circle,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,circle,identity,1,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,circle,identity,1,achieved_error_px,0.6730057222813794,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,segments_per_curve,212,
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,ns_per_segment,360.28567216981133,
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,ns_per_tess,76380.5625,
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,facade_allocs_per_tess,13,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.1,achieved_error_px,0.09334548623887638,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,segments_per_curve,132,
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,ns_per_segment,357.7921401515151,
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,ns_per_tess,47228.5625,
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,facade_allocs_per_tess,12,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.25,achieved_error_px,0.23208516661424156,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,segments_per_curve,92,
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,ns_per_segment,362.6328125,
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,ns_per_tess,33362.21875,
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,0.5,achieved_error_px,0.4650135668840382,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,ellipse,identity,1,segments_per_curve,64,
+tess,synthetic,linux-aarch64,ellipse,identity,1,ns_per_segment,345.890380859375,
+tess,synthetic,linux-aarch64,ellipse,identity,1,ns_per_tess,22136.984375,
+tess,synthetic,linux-aarch64,ellipse,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,ellipse,identity,1,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,ellipse,identity,1,achieved_error_px,0.8860373689078537,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,segments_per_curve,104,
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,ns_per_segment,216.90670072115384,
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,ns_per_tess,22558.296875,
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,facade_allocs_per_tess,11,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.1,achieved_error_px,0.07544216031689387,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,segments_per_curve,72,
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,ns_per_segment,217.62565104166666,
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,ns_per_tess,15669.046875,
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.25,achieved_error_px,0.15740261287217522,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,segments_per_curve,48,
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,ns_per_segment,235.2802734375,
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,ns_per_tess,11293.453125,
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,0.5,achieved_error_px,0.3541453730077386,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,trimmed,identity,1,segments_per_curve,40,
+tess,synthetic,linux-aarch64,trimmed,identity,1,ns_per_segment,245.38984375,
+tess,synthetic,linux-aarch64,trimmed,identity,1,ns_per_tess,9815.59375,
+tess,synthetic,linux-aarch64,trimmed,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,trimmed,identity,1,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,trimmed,identity,1,achieved_error_px,0.5099551347357643,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,composite,identity,0.1,segments_per_curve,151,
+tess,synthetic,linux-aarch64,composite,identity,0.1,ns_per_segment,709.4449503311258,
+tess,synthetic,linux-aarch64,composite,identity,0.1,ns_per_tess,107126.1875,
+tess,synthetic,linux-aarch64,composite,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,composite,identity,0.1,facade_allocs_per_tess,12,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.1,achieved_error_px,0.07805486248738899,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,composite,identity,0.25,segments_per_curve,97,
+tess,synthetic,linux-aarch64,composite,identity,0.25,ns_per_segment,748.6810567010309,
+tess,synthetic,linux-aarch64,composite,identity,0.25,ns_per_tess,72622.0625,
+tess,synthetic,linux-aarch64,composite,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,composite,identity,0.25,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.25,achieved_error_px,0.19294756044368114,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,composite,identity,0.5,segments_per_curve,73,
+tess,synthetic,linux-aarch64,composite,identity,0.5,ns_per_segment,805.898330479452,
+tess,synthetic,linux-aarch64,composite,identity,0.5,ns_per_tess,58830.578125,
+tess,synthetic,linux-aarch64,composite,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,composite,identity,0.5,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,0.5,achieved_error_px,0.3176489671519172,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,composite,identity,1,segments_per_curve,57,
+tess,synthetic,linux-aarch64,composite,identity,1,ns_per_segment,839.0342653508771,
+tess,synthetic,linux-aarch64,composite,identity,1,ns_per_tess,47824.953125,
+tess,synthetic,linux-aarch64,composite,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,composite,identity,1,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,composite,identity,1,achieved_error_px,0.5360179447502842,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bezier,identity,0.1,segments_per_curve,104,
+tess,synthetic,linux-aarch64,bezier,identity,0.1,ns_per_segment,1329.8114483173076,
+tess,synthetic,linux-aarch64,bezier,identity,0.1,ns_per_tess,138300.390625,
+tess,synthetic,linux-aarch64,bezier,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bezier,identity,0.1,facade_allocs_per_tess,11,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.1,achieved_error_px,0.07587326058988299,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bezier,identity,0.25,segments_per_curve,68,
+tess,synthetic,linux-aarch64,bezier,identity,0.25,ns_per_segment,1421.7904411764705,
+tess,synthetic,linux-aarch64,bezier,identity,0.25,ns_per_tess,96681.75,
+tess,synthetic,linux-aarch64,bezier,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bezier,identity,0.25,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.25,achieved_error_px,0.19536184202242185,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bezier,identity,0.5,segments_per_curve,48,
+tess,synthetic,linux-aarch64,bezier,identity,0.5,ns_per_segment,1456.6458333333333,
+tess,synthetic,linux-aarch64,bezier,identity,0.5,ns_per_tess,69919,
+tess,synthetic,linux-aarch64,bezier,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bezier,identity,0.5,facade_allocs_per_tess,10,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,0.5,achieved_error_px,0.3561950397222995,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bezier,identity,1,segments_per_curve,36,
+tess,synthetic,linux-aarch64,bezier,identity,1,ns_per_segment,1493.5794270833333,
+tess,synthetic,linux-aarch64,bezier,identity,1,ns_per_tess,53768.859375,
+tess,synthetic,linux-aarch64,bezier,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bezier,identity,1,facade_allocs_per_tess,9,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bezier,identity,1,achieved_error_px,0.7805671974502736,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,segments_per_curve,255,
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,ns_per_segment,353.46513480392156,
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,ns_per_tess,90133.609375,
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,facade_allocs_per_tess,21,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.1,achieved_error_px,0.09475971055954482,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,segments_per_curve,160,
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,ns_per_segment,354.6212890625,
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,ns_per_tess,56739.40625,
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,facade_allocs_per_tess,21,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.25,achieved_error_px,0.23517646991088198,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,segments_per_curve,112,
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,ns_per_segment,362.48604910714283,
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,ns_per_tess,40598.4375,
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,facade_allocs_per_tess,20,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,0.5,achieved_error_px,0.4740103939503365,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline3,identity,1,segments_per_curve,81,
+tess,synthetic,linux-aarch64,bspline3,identity,1,ns_per_segment,367.7609953703704,
+tess,synthetic,linux-aarch64,bspline3,identity,1,ns_per_tess,29788.640625,
+tess,synthetic,linux-aarch64,bspline3,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline3,identity,1,facade_allocs_per_tess,20,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline3,identity,1,achieved_error_px,0.8971561347314564,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,segments_per_curve,234,
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,ns_per_segment,993.3185096153846,
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,ns_per_tess,232436.53125,
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,facade_allocs_per_tess,22,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.1,achieved_error_px,0.09159070970078387,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,segments_per_curve,146,
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,ns_per_segment,1013.396618150685,
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,ns_per_tess,147955.90625,
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,facade_allocs_per_tess,21,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.25,achieved_error_px,0.23252809922168607,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,segments_per_curve,108,
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,ns_per_segment,1025.3282696759259,
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,ns_per_tess,110735.453125,
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,facade_allocs_per_tess,20,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,0.5,achieved_error_px,0.47008960300766933,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,bspline7,identity,1,segments_per_curve,74,
+tess,synthetic,linux-aarch64,bspline7,identity,1,ns_per_segment,1074.3549408783783,
+tess,synthetic,linux-aarch64,bspline7,identity,1,ns_per_tess,79502.265625,
+tess,synthetic,linux-aarch64,bspline7,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,bspline7,identity,1,facade_allocs_per_tess,17,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,bspline7,identity,1,achieved_error_px,0.9141049922635772,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,segments_per_curve,217,
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,ns_per_segment,670.369887672811,
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,ns_per_tess,145470.265625,
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,facade_allocs_per_tess,20,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.1,achieved_error_px,0.0945257789729993,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,segments_per_curve,137,
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,ns_per_segment,674.2950501824818,
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,ns_per_tess,92378.421875,
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,facade_allocs_per_tess,20,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.25,achieved_error_px,0.23441129576609168,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,segments_per_curve,95,
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,ns_per_segment,668.6115131578947,
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,ns_per_tess,63518.09375,
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,facade_allocs_per_tess,19,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,0.5,achieved_error_px,0.4687766563692135,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,nurbs,identity,1,segments_per_curve,67,
+tess,synthetic,linux-aarch64,nurbs,identity,1,ns_per_segment,692.8069029850747,
+tess,synthetic,linux-aarch64,nurbs,identity,1,ns_per_tess,46418.0625,
+tess,synthetic,linux-aarch64,nurbs,identity,1,allocs_per_tess,1,the most allocation calls any one instance made; reallocations included
+tess,synthetic,linux-aarch64,nurbs,identity,1,facade_allocs_per_tess,19,allocation calls of the facade's Tessellate::tessellate; the most any one instance made
+tess,synthetic,linux-aarch64,nurbs,identity,1,achieved_error_px,0.9231810862285983,the most any instance deviated; against 4096 points of the exact curve
+tess,synthetic,linux-aarch64,all,identity,,simd_variance,,perf is not available in the container and pvec-geometry has no SIMD kernel; so there is no scalar against SIMD pair to measure
+summary,architectural-1e5,linux-aarch64,mix,identity,,weighted_point_at_ns,6.5974166418536,per-type cost weighted by the entry's capability counts; 100.0% of the entities mapped
+summary,architectural-1e5,linux-aarch64,mix,identity,0.5,weighted_ns_per_tess,2345.8128046875,at 0.5 px; same weights

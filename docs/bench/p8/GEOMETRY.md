@@ -1,5 +1,7 @@
 > P8 record, taken on MARS (x86_64) and MERCURY (arm64), not re-run, superseded by `GEOMETRY.md` one level up (arm64 baseline at c7650a9).
 
+G3.2 note: the bezier `point_at` identity row below (22.96 ns on arm64) is not comparable with the arm64 baseline. Three arms on one MERCURY turn, 2439e1c, c7650a9 and main fc956d7 with this file's `benches/geometry.rs`, all read 132.5 ns (#513, `docs/bench/g32/arms/`).
+
 # Geometry evaluation and tessellation benchmark (P8.4)
 
 This is the cost profile of the exact curve mathematics, per curve type, per transform and per error budget, so that

@@ -34,6 +34,8 @@ A missed threshold is a result and is recorded below. P8.6 and P8.7 decide what 
 
 The count verdicts (one allocation per tessellation, conic halving, error budget) read as in P8. The cubic reads 25.7 ns against 29.1 ns for the P1.3 prototype on a quiet host, so `bspline3-point-at-150ns` passes where P8 read FAIL on its 26.2 ns against 24.1 ns. The offset verdict reads 1.00x and passes again: the FAIL of the disturbed baseline was load. `walk-build-share-15pct` is the verdict of #398 and fails by the same margin as in `e398`, so the walk is not built.
 
+G3.2 (#513): the bezier `point_at` identity row reads 132.51 ns at 2439e1c (the P8 commit, 22.96 ns in P8), 132.44 ns at c7650a9 and 132.47 ns at main fc956d7 with the 2439e1c `benches/geometry.rs`, three arms back to back on one MERCURY turn (`pvec-g32-arms`, load 0.98 at most), so the move is not the code, the harness or the fixture: the same binaries read 132 ns on this host today and the P8 row is not comparable. The arms are in `docs/bench/g32/arms/`.
+
 ## Moved since P8
 
 - bspline3-point-at-150ns on linux-aarch64, P8 FAIL (point_at on the reference cubic 26.2 ns (limit 150 ns), P1.3 prototype 24.1 ns), now PASS (point_at on the reference cubic 25.7 ns (limit 150 ns), P1.3 prototype 29.1 ns).
