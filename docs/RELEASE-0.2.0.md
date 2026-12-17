@@ -1,8 +1,6 @@
-# PVec 0.2.0: release plan and notes (draft)
+# PVec 0.2.0: release plan and notes
 
-Status: draft, 2026-12-13, written against main at `89b94b3`. Nothing here bumps a version, tags, signs or publishes. The
-steps that do are listed at the end under "Not done by this change", and they stay with the maintainer. The text is a
-draft because several EPIC E issues are still open (see "What blocks publishing"); it is meant to be edited, not shipped as is.
+Status: ready for the maintainer, 2026-12-17, written against main at `b9a1b42` with the bump applied. This change bumps the nine manifests and the lock files to 0.2.0 and fixes the wording of the docs. It does not tag, sign or publish: those steps are listed at the end under "Not done by this change", and they stay with the maintainer.
 
 0.2.0 is the first release after 0.1.0 and goes out as all nine published crates at one version, since they pin each other with `=`.
 
@@ -49,11 +47,11 @@ I am not claiming more than the records say.
 * v1 is not tagged and `FREEZE-v1.md` still lists most rows NOT FROZEN, each with its reason. 0.2.0 is not a freeze.
 * The index, layout and progressive-tier gates that were red at 0.1.0 are not shown green by anything on main. The leaf sweep and the timed re-judging (`bench/LEAF-REJUDGE.md`) say what the layout bought: #344 closes as measured, built and withdrawn, and the red index gate is accepted red for 0.2.0 (#518), and for v1 by the addendum of #522.
 * Leaf sub-blocks were measured, built, withdrawn before release (#488). Capability 31 `leaf_subblocks` was on main from 13 to 15 December 2026 and no published release carried it. No sub-block size, merge gap or packing order passed both halves of `index-vs-best-alternative` on any entry (in `bench/LEAF-GATE.md` 0 of 54 points pass the bytes half and the best point per entry is 1.4x to 2.6x over on ranges and 2.0x to 3.3x over on bytes at once; in `bench/LEAF-POINT.md` 0 of 36 points pass both halves on any entry), so id 31 and block kind 18 went straight to the retired list and nothing about them ships. A drawing with straddler lists could not have been written with the layout, which `adr/0024-leaf-subblocks.md` records for a successor. The index gate is red in 0.2.0 and accepted as such: on the shipped layout a mid-zoom viewport never takes more ranges than the best alternative (7 of 7 entries) and takes more than 1.25 times its bytes on 6 of 7 (5.2x on architectural-1e6). A counted successor fixed the bytes on 7 of 7 and lost the ranges on that one entry (#518), so nothing was adopted. The last spike (#522) passed nothing under the gate's two halves (0 of 48 points, the best reads 13.94 ranges against 12.46 on architectural-1e6). ADR 0005 now judges one viewport cost on three links, the shipped layout is red under it as well (up to 3.7 times the cheapest alternative on architectural-1e6 at 5 Mbit/s) and no counted layout is inside it by the model error on all seven entries, so no further layout is tried and the red is accepted for v1 as well (ADR 0005, addendum of issue 522).
-* The four hour fuzz run is done for two targets (4.0 h each, x86_64 only); the other targets ran 1.94 h or less and neither architecture ran every target for 4 hours (`FUZZING.md`, "What is not claimed").
+* The four hour fuzz run is done for every target the repository has today: 18 of 18 targets show 14,400 s with no crash in the issue 410 table of `FUZZING.md` (15 on arm64, 3 on amd64), and `fuzz_vector_plan` and `fuzz_decompress_boundary` ran 4.0 h in the issue 350 run (x86_64). No target ran for 4 hours on both architectures, and the identity targets ran on amd64 only (`FUZZING.md`, "What is not claimed").
 * The second gate of the architecture spec for the 2D side (fidelity, memory and streaming across native, WebGPU and WebGL2) is shared with a viewer. The share here is native and wasm32, with no GPU, and these notes do not claim the whole gate.
 * Capability 30 (identity) is provisional in 0.2.0: the layout of kinds 14, 15, 16 and 17 (the id map kept in the artifact, IDENT-12, bit 3 of the identity header) and the page encodings may change before it is declared stable, and a change arrives as a new page encoding or a new kind, never as new meaning for existing bytes, so a 0.2.0 reader drops the section and keeps the file (#429, ADR 0023 addendum, `IDENTITY.md` section 9).
 * What a PDF's stable ids can and cannot promise is in `ENTITY_ID.md`; a PDF has no source handle, so its ids depend on content keys.
-* The crate packages carry no README and no license text of their own (see "What blocks publishing").
+* Each of the nine packages carries its own README and LICENSE (#392).
 
 ## How to go back
 
@@ -77,13 +75,13 @@ The facade's library is `pvec` (the registry name `pvec` belongs to another proj
 
 ## Version bump plan
 
-One commit on a release PR, after the blockers below are cleared, and not before:
+One commit on this release PR, the first after the red tests:
 
 * `version = "0.1.0"` becomes `"0.2.0"` in the `[package]` of the nine crates (`crates/pvec-numeric`, `pvec-geometry`, `pvec-entity`, `pvec-capabilities`, `pvec-codec`, `pvec-components`, `pvec-container`, `pvec-stream` and `crates/pvec`).
 * Every `version = "=0.1.0"` pin between them becomes `"=0.2.0"`.
-* `Cargo.lock` is refreshed with `cargo update -w` (the nine entries change, nothing else does) and committed.
+* `Cargo.lock` is refreshed with `cargo update -w` in a container (only the nine entries change, nothing else does), and so are the six spike lock files that carry pvec crates by path, so `--locked` still holds in the gate.
 * The other thirteen workspace members stay at `0.0.0` and `publish = false`.
-* `API.md`, `MIGRATION.md` and `FREEZE-v1.md` say 0.2.0 where they say "comes with 0.2.0".
+* `MIGRATION.md` says "Breaks in 0.2.0" where it said "come with 0.2.0", and `FREEZE-v1.md` dates its status line at this commit.
 
 A test (same file as above) fails if the nine versions differ or a pin names another version, so the bump cannot be done halfway.
 
@@ -103,15 +101,12 @@ The real upload order above is the only way to run each crate's own dry run to t
 
 ## What blocks publishing
 
-Open at the time of writing, from the EPIC E checklist (#330) and the acceptance of #352. None of these is something this change can close.
+Open on 2026-12-17. Every EPIC E child is closed, each by its own PR or as measured and not adopted with its row in `bench/TUNING.md`. #522 (the last index spike) closed in #539: the index gate asks for one viewport cost, the shipped layout is red and the red is accepted for v1 by the addendum of ADR 0005. #494 (fixture ids and the viewer handshake) closed in #538, which names the suite inventory of libviprs/libviprs-bench#164 and does not cite the tracker. What is left:
 
-* EPIC E children still open: #334 (baseline CSVs and the three link profiles), #335 (the ranking), #336, #342 (mmap measurement, #364 is a draft that is red by design), #344, #347, #348, #349, #350 (the four hour run of the new targets, #386 is a draft), #351, #366, #372 and #376. Each is closed by its own PR, or closed as "measured, not adopted" with its row in `bench/TUNING.md`, and any that stay out are listed in the final notes with their reason.
-* The release-commit benchmark reports (`docs/bench/`, raw CSVs beside them, the "what moved since the baseline" table) are MERCURY runs through the bench queue and do not exist yet. `FREEZE-v1.md` cannot say FROZEN for a row they decide until they do.
+* #515 (G3.7): the release-commit benchmark reports (`docs/bench/`, raw CSVs beside them, the "what moved since the baseline" table) are MERCURY runs through the bench queue pinned to the head of this PR, and `FREEZE-v1.md` is rewritten from them. Its result PR is stacked on this branch. `FREEZE-v1.md` cannot say FROZEN for a row they decide until then.
+* The gate (`tools/gate.sh`) at the head of this PR on arm64 and amd64 in containers. It ran green at `40e60268` (see "Full-suite record"); the rerun at the bump head is the release gate and is not part of this change.
 * The fixtures tag: the corpus lock digest and the contract fixtures are tagged with the release, which is the maintainer's tag.
-* The gate (`tools/gate.sh`) has to pass on arm64 and amd64 in containers at the release commit. I ran only the checks named in this change, and two things I saw on main will turn it red until someone fixes them: `tolerance_literals` fails on `crates/pvec-bench/src/tier0_cost.rs:43` (a `1e9` literal), which `tools/exponent-check.sh` runs, and `cargo fmt --all -- --check` shows diffs in `crates/pvec-bench/tests/issue_e31_corpus.rs` and other bench files.
-* `cargo-semver-checks` is not configured in the repository, and I did not add it to a gate. I ran it once by hand against the registry 0.1.0 (see "Dry runs"); its findings are exactly the breaks listed above.
-* Packaging: no crate has a `readme` field or a README, and no package carries the license text although `license = "MIT"` is set. crates.io accepts both, but the registry pages will be empty and the MIT notice is not shipped. Adding the files is a small change that should land before the bump.
-* A `LICENSE` and `readme` decision, a signed or annotated tag decision and the registry token are the maintainer's.
+* The merge of this PR, the signed or annotated tag decision, the registry token and `cargo publish` for the nine in order are the maintainer's.
 
 ## Full-suite record
 
@@ -164,6 +159,6 @@ Not run: `--features pdfium`, the libviprs-tests integration job, shard 8 on the
 
 ## Not done by this change
 
-* No version was bumped, no tag was created or signed, no crate was published, no token was used.
-* `FREEZE-v1.md` was brought up to date against main; it was not rewritten from new reports, because those reports are not there yet.
+* No tag was created or signed, no crate was published, no token was used.
+* `FREEZE-v1.md` was not rewritten from new reports, because those reports are #515 and come after this commit.
 * libviprs moving to the registry release, and the pin removal on its integration branch, follow the publish and are tracked there.

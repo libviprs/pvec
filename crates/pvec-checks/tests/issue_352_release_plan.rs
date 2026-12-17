@@ -174,7 +174,12 @@ fn issue_352_the_plan_is_shippable_and_its_blocker_list_matches_the_tracker() {
     assert!(!doc.contains("meant to be edited"), "the draft disclaimer is still there");
     let blocks = doc.split("## What blocks publishing").nth(1).expect("a \"What blocks publishing\" section");
     let blocks = blocks.split("\n## ").next().unwrap_or(blocks);
-    for stale in ["#334 (baseline", "#376", "are MERCURY runs through the bench queue and do not exist yet", "I ran only the checks named"] {
+    for stale in [
+        "#334 (baseline",
+        "#376",
+        "are MERCURY runs through the bench queue and do not exist yet",
+        "I ran only the checks named",
+    ] {
         assert!(!blocks.contains(stale), "the blocker list still carries `{stale}`");
     }
     assert!(blocks.contains("#515"), "the one open EPIC child (#515) is not named as a blocker");
@@ -189,9 +194,15 @@ fn issue_352_the_fuzz_line_says_what_the_four_hour_run_covers() {
     for stale in ["is done for two targets", "ran 1.94 h or less", "neither architecture ran every target"] {
         assert!(!doc.contains(stale), "the fuzz line still says `{stale}`");
     }
-    assert!(doc.contains("18 of 18 targets"), "the fuzz line does not carry the 18 of 18 count of FUZZING.md");
+    assert!(
+        doc.contains("18 of 18 targets"),
+        "the fuzz line does not carry the 18 of 18 count of FUZZING.md"
+    );
     let fuzzing = fs::read_to_string(repo_root().join("docs/FUZZING.md")).expect("docs/FUZZING.md");
-    assert!(fuzzing.contains("18 of 18 targets show 14400 s"), "FUZZING.md no longer has the count the plan quotes");
+    assert!(
+        fuzzing.contains("18 of 18 targets show 14400 s"),
+        "FUZZING.md no longer has the count the plan quotes"
+    );
 }
 
 #[test]

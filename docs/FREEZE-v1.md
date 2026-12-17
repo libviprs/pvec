@@ -1,6 +1,6 @@
 # PVec v1 freeze record
 
-Status: brought up to date against main at 89b94b3, 2026-12-13, for the 0.2.0 release (pvec#352). The first record was prepared for review on 2026-10-25. v1 is not tagged and nothing is released from this page. It records what v1
+Status: brought up to date against main at b9a1b42, 2026-12-17, for the 0.2.0 release (pvec#352). The first record was prepared for review on 2026-10-25. v1 is not tagged and nothing is released from this page. It records what v1
 promises, what is ready to be frozen, and what is not, so that whoever tags it can see the state in one place. It decides
 nothing that an ADR has not already decided, and it re-runs and amends no measurement.
 

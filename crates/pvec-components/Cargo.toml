@@ -1,6 +1,6 @@
 [package]
 name = "pvec-components"
-version = "0.1.0"
+version = "0.2.0"
 description = "Independent component streams: layer, line style, text, hatch, provenance, each skippable and each referring to entities by EntityId"
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,9 @@ publish = true
 # curve, which is what keeps it from moving a geometry verdict. The dev-dependencies are only for the
 # independence tests.
 [dependencies]
-pvec-capabilities = { path = "../pvec-capabilities", version = "=0.1.0" }
-pvec-entity = { path = "../pvec-entity", version = "=0.1.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.1.0" }
+pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.0" }
+pvec-entity = { path = "../pvec-entity", version = "=0.2.0" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
 
 [dev-dependencies]
 pvec-codec = { path = "../pvec-codec" }
