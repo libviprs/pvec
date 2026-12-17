@@ -85,23 +85,29 @@ fn a_row_is_frozen_only_when_its_result_file_exists_and_records_no_failure() {
 }
 
 #[test]
-fn a_row_is_accepted_red_only_by_an_adr_addendum_that_the_row_quotes_and_a_result_file_that_records_the_failure() {
+fn a_row_is_accepted_red_only_by_an_adr_addendum_that_the_row_quotes_and_a_result_file_that_records_the_failure()
+ {
     let adr = read("docs/adr/0005-spatial-index.md");
     for row in rows().iter().filter(|r| r[4] == "ACCEPTED RED") {
         assert!(row[1].contains("ADR"), "{}: no deciding ADR", row[0]);
         assert!(row[3].contains("addendum of issue"), "{}: the row names no addendum: {row:?}", row[0]);
         assert!(row[3].contains("the red is accepted for v1"), "{}: {row:?}", row[0]);
-        let files: Vec<&str> =
-            row[3].split(|c: char| c == ';' || c == ' ' || c == ',' || c == '(' || c == ')')
-                .filter(|f| f.starts_with("docs/bench/") && f.ends_with(".md"))
-                .collect();
+        let files: Vec<&str> = row[3]
+            .split(|c: char| c == ';' || c == ' ' || c == ',' || c == '(' || c == ')')
+            .filter(|f| f.starts_with("docs/bench/") && f.ends_with(".md"))
+            .collect();
         assert!(
             files.iter().any(|f| repo().join(f).exists() && read(f).contains(": FAIL")),
             "{}: no named result file records a failed gate: {row:?}",
             row[0]
         );
-        let issue = row[3].split("addendum of issue ").nth(1).and_then(|s| s.split_whitespace().next()).unwrap();
-        assert!(adr.contains(&format!("(issue {})", issue.trim_end_matches(|c: char| !c.is_ascii_digit()))), "{}", row[0]);
+        let issue =
+            row[3].split("addendum of issue ").nth(1).and_then(|s| s.split_whitespace().next()).unwrap();
+        assert!(
+            adr.contains(&format!("(issue {})", issue.trim_end_matches(|c: char| !c.is_ascii_digit()))),
+            "{}",
+            row[0]
+        );
     }
 }
 

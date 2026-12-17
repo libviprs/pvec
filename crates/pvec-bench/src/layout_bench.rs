@@ -1,11 +1,12 @@
 //! The thresholds and the verdicts of the layout, index and compression benchmark (issue P8.3).
 
+use crate::progressive_bench::LINKS;
+
 /// Failure if the shipped SoA immediate path decodes fewer than this many times the entities per second of the
 /// per-entity-record arm on the 10^6-entity architectural entry.
 pub const SOA_MIN_SPEEDUP: f64 = 3.0;
-/// Failure if the shipped index needs more than this multiple of the best alternative's bytes for the recorded
-/// mid-zoom viewports (and any more range reads than that alternative).
-pub const INDEX_MAX_BYTES_FACTOR: f64 = 1.25;
+/// Failure if the shipped index costs more than this multiple of the cheapest single alternative's mid-zoom viewport cost.
+pub const INDEX_MAX_COST_FACTOR: f64 = 1.25;
 /// Failure if index plus duplicated references exceed this share of the file on any entry.
 pub const INDEX_MAX_FILE_SHARE: f64 = 0.15;
 /// Failure if the chosen block size is more than this fraction above the best measured arm on total viewport
@@ -201,7 +202,7 @@ pub fn verdicts(rows: &[Row]) -> Vec<Verdict> {
 
         let (mut judged, mut failed) = (0, Vec::new());
         for entry in INDEX_ENTRIES {
-            let alts: Vec<&str> = here
+            let alts: Vec<(f64, f64)> = here
                 .iter()
                 .filter(|r| {
                     r.table == "index"
@@ -209,24 +210,30 @@ pub fn verdicts(rows: &[Row]) -> Vec<Verdict> {
                         && r.arm != "shipped"
                         && r.param == "mid"
                         && r.metric == "ranges_mean"
-                        && r.value.is_some()
                 })
-                .map(|r| r.arm.as_str())
+                .filter_map(|r| Some((r.value?, value("index", entry, r.arm.as_str(), "mid", "bytes_mean")?)))
                 .collect();
-            let best = |metric: &str| {
-                alts.iter()
-                    .filter_map(|a| value("index", entry, a, "mid", metric))
-                    .fold(f64::INFINITY, f64::min)
-            };
             if let (Some(sr), Some(sb)) = (
                 value("index", entry, "shipped", "mid", "ranges_mean"),
                 value("index", entry, "shipped", "mid", "bytes_mean"),
             ) && !alts.is_empty()
             {
                 judged += 1;
-                let (br, bb) = (best("ranges_mean"), best("bytes_mean"));
-                if sr > br || sb > INDEX_MAX_BYTES_FACTOR * bb {
-                    failed.push(format!("{entry} (shipped {sr:.2} ranges and {sb:.0} bytes against the best alternatives' {br:.2} and {bb:.0})"));
+                let br = alts.iter().map(|a| a.0).fold(f64::INFINITY, f64::min);
+                let bb = alts.iter().map(|a| a.1).fold(f64::INFINITY, f64::min);
+                let over: Vec<String> = LINKS
+                    .iter()
+                    .filter_map(|link| {
+                        let bytes_per_s = link.mbit_per_s? * 1_000_000.0 / 8.0;
+                        let cost =
+                            |ranges: f64, bytes: f64| ranges * link.rtt_ms / 1000.0 + bytes / bytes_per_s;
+                        let cheapest = alts.iter().map(|a| cost(a.0, a.1)).fold(f64::INFINITY, f64::min);
+                        let ratio = cost(sr, sb) / cheapest;
+                        (ratio > INDEX_MAX_COST_FACTOR).then(|| format!("{} {ratio:.2}x", link.name))
+                    })
+                    .collect();
+                if !over.is_empty() {
+                    failed.push(format!("{entry} ({}; shipped {sr:.2} ranges and {sb:.0} bytes against the best alternatives' {br:.2} and {bb:.0})", over.join(", ")));
                 }
             }
         }
@@ -235,12 +242,16 @@ pub fn verdicts(rows: &[Row]) -> Vec<Verdict> {
             (n, true) => (
                 Status::Pass,
                 format!(
-                    "{n} entries: never more ranges than the best alternative, never over {INDEX_MAX_BYTES_FACTOR}x its bytes"
+                    "{n} entries: one viewport cost on each baseline link, never over {INDEX_MAX_COST_FACTOR}x the cheapest alternative"
                 ),
             ),
             (n, false) => (
                 Status::Fail,
-                format!("{} of {n} entries over the limit: {}", failed.len(), failed.join("; ")),
+                format!(
+                    "{} of {n} entries over {INDEX_MAX_COST_FACTOR}x the cheapest alternative's viewport cost: {}",
+                    failed.len(),
+                    failed.join("; ")
+                ),
             ),
         };
         push(IDS[1], status, detail);

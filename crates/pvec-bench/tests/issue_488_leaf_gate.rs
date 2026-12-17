@@ -1,7 +1,7 @@
 #![allow(missing_docs)]
 
 use pvec_bench::harness::strip_pins;
-use pvec_bench::layout_bench::{BLOCK_MAX_OFF_BEST, INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR, parse_rows};
+use pvec_bench::layout_bench::{BLOCK_MAX_OFF_BEST, INDEX_ENTRIES, INDEX_MAX_COST_FACTOR, parse_rows};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -46,7 +46,7 @@ fn passes_by_point() -> BTreeMap<(String, u64, u64), (u32, u32, u32)> {
 
 #[test]
 fn the_thresholds_are_the_ones_of_the_first_judging() {
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(BLOCK_MAX_OFF_BEST, 0.10);
 }
 

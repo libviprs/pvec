@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR};
+use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_COST_FACTOR};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -33,7 +33,7 @@ fn close(a: f64, b: f64) -> bool {
 
 #[test]
 fn the_thresholds_did_not_move() {
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(INDEX_ENTRIES.len(), 7);
 }
 
@@ -115,7 +115,7 @@ fn the_new_columns_are_recomputed_from_the_committed_counts() {
             ("new", num(row, "new_best_alt_ranges"), num(row, "new_best_alt_bytes")),
         ] {
             let ranges_ok = num(row, "shipped_ranges") <= ranges;
-            let bytes_ok = num(row, "shipped_bytes") <= INDEX_MAX_BYTES_FACTOR * bytes;
+            let bytes_ok = num(row, "shipped_bytes") <= INDEX_MAX_COST_FACTOR * bytes;
             assert_eq!(row[&format!("{prefix}_ranges_ok")] == "1", ranges_ok, "{entry} {prefix}");
             assert_eq!(row[&format!("{prefix}_bytes_ok")] == "1", bytes_ok, "{entry} {prefix}");
         }

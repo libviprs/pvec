@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR};
+use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_COST_FACTOR};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ fn flag(row: &BTreeMap<String, String>, key: &str) -> bool {
 
 #[test]
 fn the_thresholds_did_not_move() {
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(INDEX_ENTRIES.len(), 7);
 }
 
@@ -119,7 +119,7 @@ fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_nu
             ("", num(&row, "gate_alt_ranges"), num(&row, "gate_alt_bytes")),
             ("same_gap_", num(&row, "same_gap_alt_ranges"), num(&row, "same_gap_alt_bytes")),
         ] {
-            let limit = INDEX_MAX_BYTES_FACTOR * ab;
+            let limit = INDEX_MAX_COST_FACTOR * ab;
             assert_eq!(flag(&row, &format!("{prefix}ranges_ok")), r <= ar, "{entry} {prefix}ranges");
             assert_eq!(flag(&row, &format!("{prefix}bytes_ok")), b <= limit, "{entry} {prefix}bytes");
             assert_eq!(
