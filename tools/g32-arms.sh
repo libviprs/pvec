@@ -46,7 +46,7 @@ case $cmd in
   run)
     "$QUEUE" dh pvec-g32-arms "$IMAGE" sh -c '
       mkdir -p /work/out
-      uname -m; rustc --version | tee /work/out/rustc.txt
+      uname -m | tee /work/out/arch.txt; uname -r > /work/out/kernel.txt; rustc --version | tee /work/out/rustc.txt
       for A in '"$ARMS"'; do
         F=/work/out/$A.load
         S=0; while [ $(cut -d" " -f1 /proc/loadavg | cut -d. -f1) -ge 2 ] && [ $S -lt 90 ]; do sleep 10; S=$((S+1)); done
@@ -60,6 +60,9 @@ case $cmd in
   collect)
     OUT=${2:?$USAGE}
     RUSTC=$("$DH" d mercury run --rm -v j-pvec-g32-arms:/v alpine:3.20 cat /v/out/rustc.txt | tr ' ,' '_;')
+    REMOTE() { "$DH" d mercury run --rm -v j-pvec-g32-arms:/v alpine:3.20 sh -c "cat /v/out/$1 2>/dev/null || echo not_recorded" | tr ' ' '_'; }
+    ARCH=$(REMOTE arch.txt)
+    KERNEL=$(REMOTE kernel.txt)
     for A in $ARMS; do
       mkdir -p "$OUT/$A"
       "$DH" d mercury run --rm -v j-pvec-g32-arms:/v alpine:3.20 cat "/v/out/$A.rows.csv" > "$OUT/$A/geometry.rows.csv"
@@ -69,6 +72,13 @@ case $cmd in
         echo "host=mercury"
         echo "image=$IMAGE"
         echo "rustc=$RUSTC"
+        echo "dirty=false"
+        echo "profile=release"
+        [ "$A" = main-old-geometry ] && echo "overlay=crates/pvec-bench/benches/geometry.rs from $P8_COMMIT"
+        echo "arch=$ARCH"
+        echo "cpu=not_recorded"
+        echo "kernel=$KERNEL"
+        echo "emulated=not_recorded"
       } > "$OUT/$A/run.kv"
     done
     ;;

@@ -1,6 +1,6 @@
 > P8 record, taken on MARS (x86_64) and MERCURY (arm64), not re-run, superseded by `GEOMETRY.md` one level up (arm64 baseline at c7650a9).
 
-G3.2 note: the bezier `point_at` identity row below (22.96 ns on arm64) is not comparable with the arm64 baseline. Three arms on one MERCURY turn, 2439e1c, c7650a9 and main fc956d7 with this file's `benches/geometry.rs`, all read 132.5 ns (#513, `docs/bench/g32/arms/`).
+G3.2 note: the bezier `point_at` identity row below (22.96 ns on arm64) and the composite one (28.95 ns) are not comparable with the arm64 baseline. These rows were written at e7b777f on the same host as the three arms of #513 (2439e1c, c7650a9 and main fc956d7 with this file's `benches/geometry.rs`), which read 132.5 ns for bezier and about 55.9 ns for composite, while 10 of 12 identity rows reproduce within about 4 percent. The P8 driver built without `--locked`, uploaded untracked and modified files and recorded no commit, so the source of the two rows cannot be proven; the slowdown looks specific to the M1 (about 20 ns on an M5 dry run) and the cause is not found (`docs/bench/g32/arms/`).
 
 # Geometry evaluation and tessellation benchmark (P8.4)
 
