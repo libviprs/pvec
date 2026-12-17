@@ -206,6 +206,40 @@ fn issue_352_the_fuzz_line_says_what_the_four_hour_run_covers() {
 }
 
 #[test]
+fn issue_352_the_fuzz_line_states_the_architectures_of_the_runs() {
+    let doc = fs::read_to_string(repo_root().join("docs/RELEASE-0.2.0.md")).expect("docs/RELEASE-0.2.0.md");
+    let line = doc.lines().find(|l| l.contains("18 of 18 targets")).expect("the fuzz line");
+    assert!(!line.contains("(x86_64)"), "the issue 350 run was native arm64 on the MacBook, not x86_64");
+    assert!(line.contains("MacBook"), "the fuzz line does not name the MacBook of the issue 350 run");
+    assert!(
+        !line.contains("No target ran for 4 hours on both architectures"),
+        "four targets ran 4 hours on both architectures"
+    );
+    for target in [
+        "fuzz_decompress_boundary",
+        "fuzz_directory_traversal",
+        "fuzz_raster_index",
+        "fuzz_raster_headers",
+    ] {
+        assert!(line.contains(target), "the fuzz line does not name `{target}` as a both architecture target");
+    }
+    assert!(line.contains("20 targets"), "the fuzz line does not say the repository has 20 targets");
+    let bins = fs::read_to_string(repo_root().join("fuzz/Cargo.toml")).expect("fuzz/Cargo.toml").matches("[[bin]]").count();
+    assert_eq!(bins, 20, "the fuzz line says 20 targets and fuzz/Cargo.toml has {bins}");
+}
+
+#[test]
+fn issue_352_the_plan_counts_the_members_and_the_semver_rows_agree() {
+    let doc = fs::read_to_string(repo_root().join("docs/RELEASE-0.2.0.md")).expect("docs/RELEASE-0.2.0.md");
+    assert!(!doc.contains("other thirteen workspace members"), "the other members are twelve of 21");
+    assert!(doc.contains("other twelve workspace members"), "the plan does not say twelve");
+    for l in doc.lines().filter(|l| l.contains("no semver update required")) {
+        assert!(!l.contains("and facade"), "a row lists facade as needing no update while it has 1 major");
+    }
+    assert!(doc.contains("fe4e471"), "the dry run table does not say which commit follows the recorded head");
+}
+
+#[test]
 fn issue_352_no_doc_says_a_break_comes_with_0_2_0() {
     for f in ["docs/API.md", "docs/MIGRATION.md", "docs/FREEZE-v1.md"] {
         let text = fs::read_to_string(repo_root().join(f)).unwrap_or_else(|e| panic!("{f}: {e}"));
