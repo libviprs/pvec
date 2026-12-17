@@ -353,7 +353,7 @@ fn a_verdict_built_only_from_metrics_with_spread_0_0000_has_the_same_status_in_b
         step_verdicts,
     );
 
-    assert_eq!(checked, 7, "arm64 verdicts that read only metrics with spread 0.0000");
+    assert_eq!(checked, 9, "arm64 verdicts that read only metrics with spread 0.0000");
 }
 
 fn g31_dir() -> PathBuf {
@@ -409,7 +409,10 @@ fn issue_512_every_g31_row_names_one_clean_pin() {
         let text = fs::read_to_string(&p).expect("a CSV");
         let mut lines = text.lines();
         let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
-        let at = header.iter().position(|h| *h == "commit").unwrap_or_else(|| panic!("{}: no commit", p.display()));
+        let at = header
+            .iter()
+            .position(|h| *h == "commit")
+            .unwrap_or_else(|| panic!("{}: no commit", p.display()));
         for l in lines {
             pins.insert(l.split(',').nth(at).expect("a commit").to_string());
         }
@@ -423,12 +426,35 @@ fn issue_512_every_g31_row_names_one_clean_pin() {
 #[test]
 fn issue_512_the_baseline_step_report_has_a_value_or_a_note_for_every_eligible_entry() {
     let entries = [
-        "arc-seam-001", "bezier-d3-001", "architectural-1e3", "architectural-1e5", "bspline-d3-001",
-        "bspline-d5-001", "bulge-arc-001", "bulge-arc-neg-001", "circle-001", "closed-by-endpoint-001",
-        "closed-periodic-001", "ellipse-001", "elliptical-arc-001", "huge-coordinate-1e5", "industrial-1e5",
-        "large-coords-001", "layer-state-001", "line-001", "lwpolyline-closed-001", "mep-1e5",
-        "nonunit-weight-001", "nurbs-d2-offconic-001", "nurbs-d3-001", "pathological-1e3", "polyline-001",
-        "polyline2d-001", "repeated-knot-c0-001", "spline-heavy-1e5", "tiny-radius-001",
+        "arc-seam-001",
+        "bezier-d3-001",
+        "architectural-1e3",
+        "architectural-1e5",
+        "bspline-d3-001",
+        "bspline-d5-001",
+        "bulge-arc-001",
+        "bulge-arc-neg-001",
+        "circle-001",
+        "closed-by-endpoint-001",
+        "closed-periodic-001",
+        "ellipse-001",
+        "elliptical-arc-001",
+        "huge-coordinate-1e5",
+        "industrial-1e5",
+        "large-coords-001",
+        "layer-state-001",
+        "line-001",
+        "lwpolyline-closed-001",
+        "mep-1e5",
+        "nonunit-weight-001",
+        "nurbs-d2-offconic-001",
+        "nurbs-d3-001",
+        "pathological-1e3",
+        "polyline-001",
+        "polyline2d-001",
+        "repeated-knot-c0-001",
+        "spline-heavy-1e5",
+        "tiny-radius-001",
     ];
     let path = g31_dir().join("baseline/step/linux-aarch64/rows.csv");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -449,7 +475,8 @@ fn issue_512_the_baseline_step_report_has_a_value_or_a_note_for_every_eligible_e
             );
         }
     }
-    let wasm = rows.iter().find(|r| r[entry] == "(artefact)" && r[arm] == "pvec").expect("the pvec artefact row");
+    let wasm =
+        rows.iter().find(|r| r[entry] == "(artefact)" && r[arm] == "pvec").expect("the pvec artefact row");
     let bytes: f64 = wasm[col("wasm_gz_bytes")].parse().expect("a wasm_gz_bytes value from the same pin");
     assert!(bytes > 0.0, "wasm_gz_bytes is {bytes}");
 }

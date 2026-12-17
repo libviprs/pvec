@@ -156,7 +156,11 @@ fn g31_pairs() -> Vec<(PathBuf, PathBuf)> {
 
 fn load_of(rows: &Path) -> PathBuf {
     let name = rows.file_name().and_then(|n| n.to_str()).expect("a name");
-    let load = if name == "rows.csv" { "load.samples".to_string() } else { name.replace(".rows.csv", ".load.samples") };
+    let load = if name == "rows.csv" {
+        "load.samples".to_string()
+    } else {
+        name.replace(".rows.csv", ".load.samples")
+    };
     rows.with_file_name(load)
 }
 
@@ -175,7 +179,11 @@ fn issue_512_the_spread_table_is_the_widest_difference_of_quiet_g31_pairs() {
     }
     let pairs: Vec<(&str, &str)> = texts.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
     let generated = aa_rules(&pairs).expect("the A/A rules");
-    assert_eq!(table(&generated, "spread"), table(&rules(), "spread"), "rules.toml is not the G3.1 A/A spread");
+    assert_eq!(
+        table(&generated, "spread"),
+        table(&rules(), "spread"),
+        "rules.toml is not the G3.1 A/A spread"
+    );
 }
 
 #[test]
@@ -186,9 +194,21 @@ fn issue_512_baseline_says_per_time_metric_whether_the_two_lines_are_armed() {
         assert!(section.contains(word), "the G3.1 section never says {word}");
     }
     let is_time = |m: &str| {
-        ["_ns", "_ns_p95", "_ns_p99", "_ns_spread", "_ms", "_s", "_s_p95", "_s_p99", "_s_spread", "per_s", "_mib_s"]
-            .iter()
-            .any(|s| m.ends_with(s))
+        [
+            "_ns",
+            "_ns_p95",
+            "_ns_p99",
+            "_ns_spread",
+            "_ms",
+            "_s",
+            "_s_p95",
+            "_s_p99",
+            "_s_spread",
+            "per_s",
+            "_mib_s",
+        ]
+        .iter()
+        .any(|s| m.ends_with(s))
             || m.starts_with("ns_per_")
             || m.contains("_ns_per_")
     };

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Runs the geometry benchmark (pvec#63, P8.4) on MERCURY, in containers only, through the bench queue: the P1.3
-# prototype on the reference cubic first, then `benches/geometry.rs`, whose pinned rows land in
-# OUT/<platform>/geometry.rows.csv (run2/ and up too when BH_REPEAT=2, the A/A).
-#
-#   tools/geometry-bench.sh JOB OUTDIR        JOB starts with pvec-e, for example pvec-e14-baseline-geometry
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/tools/bench-host.sh" "${1:?job name}"
