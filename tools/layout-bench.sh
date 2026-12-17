@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# Runs the layout, index and compression benchmark (pvec#62, P8.3) on MERCURY, in containers only, through the bench
-# queue. Per entry: the shipped half (`benches/layout.rs`: decode throughput, the shipped index and block size),
-# the index models and the block size sweep (`spikes/spatial-index corpus-index`) and the codecs
-# (`spikes/codec-sweep`), all on the same files, all writing tidy rows with the pin columns to
-# OUT/<platform>/layout.rows.csv (OUT/<platform>/run2/ and up too when BH_REPEAT=2, the A/A).
-#
-#   tools/layout-bench.sh JOB OUTDIR [ENTRY...]       JOB starts with pvec-e, for example pvec-e14-baseline-layout
-#
-# The build and the corpus files are made first (a build slot, not the queue). The queue turn covers the measurement.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/tools/bench-host.sh" "${1:?job name}"
@@ -42,6 +33,6 @@ bench "O=/work/out
 rust "for K in \$(seq 1 $REPEAT); do cargo bench -q -p pvec-bench --bench harness -- pin /work/out/run\$K/layout.rows.csv > /work/out/run\$K/layout.pinned.csv; done"
 for K in $(seq 1 "$REPEAT"); do
   D2=$OUT/$PLAT; [ "$K" = 1 ] || D2=$OUT/$PLAT/run$K
-  mkdir -p "$D2"; fetch "out/run$K/layout.pinned.csv" > "$D2/layout.rows.csv"
+  mkdir -p "$D2"; fetch "out/run$K/layout.pinned.csv" > "$D2/layout.rows.csv"; fetch "out/load.samples" > "$D2/layout.load.samples"
   echo "rows: $(wc -l < "$D2/layout.rows.csv") in $D2"
 done

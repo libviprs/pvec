@@ -267,7 +267,7 @@ fn the_pinned_rows_are_all_arm64_at_one_commit_and_the_new_document_names_the_di
     let commits: BTreeSet<&str> =
         text.lines().skip(1).map(|l| l.split(',').nth(at("commit")).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
-    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("b3f8a97")), "{commits:?}");
     assert!(new_rows().iter().all(|r| r.platform == A));
     let digest = corpus_digest();
     assert!(new_doc().contains(&digest), "LAYOUT.md does not name the corpus.lock.json digest {digest}");
@@ -304,7 +304,7 @@ fn the_document_records_every_verdict_including_failures_and_states_finding_4_as
 fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86_64_was_not_taken() {
     let d = new_doc();
     records_every_verdict(&d, &new_rows());
-    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken"] {
+    for needle in ["arm64", "b3f8a97", "Moved since P8", "p8/", "x86_64 not taken"] {
         assert!(d.contains(needle), "LAYOUT.md never says {needle:?}");
     }
 }

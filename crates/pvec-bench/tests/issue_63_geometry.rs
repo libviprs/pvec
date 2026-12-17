@@ -264,7 +264,7 @@ fn the_pinned_rows_are_at_one_commit() {
     let commits: BTreeSet<&str> =
         text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
-    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("b3f8a97")), "{commits:?}");
 }
 
 fn records_every_verdict(d: &str, rows: &[Row]) {
@@ -301,7 +301,7 @@ fn the_new_document_names_the_digest_records_every_verdict_lists_what_moved_sinc
     let digest = corpus_digest();
     assert!(d.contains(&digest), "GEOMETRY.md does not name the corpus.lock.json digest {digest}");
     records_every_verdict(&d, &new_rows());
-    for needle in ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken"] {
+    for needle in ["arm64", "b3f8a97", "Moved since P8", "p8/", "x86_64 not taken"] {
         assert!(d.contains(needle), "GEOMETRY.md never says {needle:?}");
     }
 }

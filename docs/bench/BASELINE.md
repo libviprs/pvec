@@ -56,6 +56,8 @@ The host was not quiet for these turns: the load on MERCURY was 14 to 17 during 
 
 ## The five reports at their names (issue 334)
 
+This section is history: G3.1 (last section) replaced the five CSV reports and the four Markdown reports with the rows of a quiet pin.
+
 `layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv` and `raster.csv` are the rows at the pinned commit `c7650a9`, with the pin columns: layout from `e14/baseline-rerun`, geometry, progressive and step from `e14/baseline`, raster as the raster entries of the progressive baseline. A cell that was not taken is a row with no value and a note: the 28 step entries beyond the four of the baseline, `architectural-1e6+r1`, and `wasm_gz_bytes` of the pvec arm (92,894 bytes at e34bc88 is in `e14/baseline-step-fixed`, #433). The four reports (`LAYOUT.md`, `GEOMETRY.md`, `PROGRESSIVE.md`, `STEP_COMPARISON.md`) are written from those rows; each has a "Moved since P8" list. The quiet geometry and step rows and the A/A pair are #492; the two numbers that read about five times worse than in P8 (SoA decode, bezier point_at) are #493.
 
 ## x86_64 rows: not taken
@@ -134,3 +136,109 @@ The tail retake is done: the drifting baseline was a disturbance and went away, 
 No timing here. For #493, the source and the generated code say it is not the bezier code: `pvec-geometry` differs between 2439e1c (P8) and main only in `detmath::hypot` inside `Point2::distance`, `Vector2::length` and `Bounds::diagonal`, none on the bezier path. `Bezier::eval` is 155 instructions and `casteljau` 149 at both commits (release asm, arm64, rustc 1.99.1), the synthetic control points, `variants()` and `params()` in `benches/geometry.rs` are identical, and no profile, feature or target-cpu changed. The only harness change is the statistic (median of 7 to median of 30 after 5 warm-ups). The quiet turns of #502 read bezier `point_at` identity at 132.2 and 132.4 ns, so load is excluded too. For soa decode, the P8 arm read 73,788 MiB/s on architectural-1e5, above copy bandwidth, so I read it as a block that was borrowed and not decoded; the E1.4 arm decodes every block (5 warm-ups, 30 runs). That reading is from source and has no timing behind it.
 
 Still to do, all timed, so held until the benchmark turns at the end: the three same-host arms on one queue turn (2439e1c, c7650a9, main with the 2439e1c `benches/geometry.rs`) reading bezier `point_at_ns` identity, then a bisect if arm 1 reads about 23 ns; the P8 bezier and soa notes in `docs/bench/p8/`; the one-line moves in LAYOUT.md and GEOMETRY.md; the FREEZE-v1.md statement of which soa reading the layout row is judged on. For #492: the step tail retake is in, and a reversed two-run step job, the progressive pair and baseline, a quiet layout pair, the `tools/aa-rules.sh` rewrite of `rules.toml` and the regenerated reports all need quiet turns.
+
+
+## G3.1 quiet turn of 2026-12-16 and 2026-12-17 (issue 512)
+
+One pin for every job: `b3f8a970d5d6e9d30707c99df0dbdaea27a6c705`, which is pvec main e7c90d61 plus two commits that only touch `crates/pvec-bench/tests` and `tools` (`git diff e7c90d61 b3f8a970d5d6e9d30707c99df0dbdaea27a6c705 -- 'crates/*/src' 'crates/*/benches' spikes Cargo.lock` is empty). Every job ran from a clean checkout of that commit through the bench queue on MERCURY (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1, lock hash `03ab2464c605959b`, corpus digest `9df09435a433a1d2`), one job at a time, and the load was sampled every 10 seconds inside the container through the whole pass of the pvec jobs. The settle loop before a pass waits for the host to read under 2 but gives up after 15 minutes and starts anyway, so what keeps the committed data quiet is the throw-away rule: a pass with any sample above 2 is thrown away and taken again. For the step jobs the OCCT evaluator runs go through `bench_raw`, outside the sampled window, so the Part 21 cold open and viewport times have no load samples (they are unarmed, so no margin rests on them). Rows: `docs/bench/g31/{aa,baseline}/linux-aarch64/` (`run2/` is the second run of an A/A, and every report has its `*.load.samples` next to it; both runs of a two-run job share the load file of the job).
+
+| Job | Start (Z) | Samples | Minutes | Mean load | Max load | Notes |
+|---|---|---|---|---|---|---|
+| `pvec-g31-aa-geometry` | 2026-12-16T16:04Z | 36 | 6 | 1.05 | 1.30 | forward then forward, two runs |
+| `pvec-g31-baseline-geometry` | 2026-12-16T16:10Z | 18 | 3 | 1.34 | 1.99 | one run |
+| `pvec-g31-aa-step (run 1)` | 2026-12-16T21:40Z | 312 | 52 | 1.02 | 1.89 | 29 entries forward |
+| `pvec-g31-aa-step (run 2)` | 2026-12-16T22:40Z | 312 | 52 | 1.00 | 1.19 | the same 29 entries in reverse order |
+| `pvec-g31-baseline-step` | 2026-12-17T00:47Z | 312 | 52 | 1.02 | 1.76 | 29 entries, one run |
+| `pvec-g31-aa-layout` | 2026-12-17T01:48Z | 123 | 20 | 1.05 | 1.90 | two runs |
+| `pvec-g31-baseline-layout` | 2026-12-17T02:09Z | 62 | 10 | 1.10 | 1.94 | one run |
+| `pvec-g31-aa-progressive` | 2026-12-17T02:52Z | 65 | 11 | 0.99 | 1.00 | two runs |
+| `pvec-g31-baseline-progressive` | 2026-12-17T03:35Z | 33 | 5 | 1.03 | 1.16 | one run |
+
+Thrown away, not committed: `pvec-g31-aa-step` ran three times before it came out quiet. The first pass (started 2026-12-16 16:13Z) was stopped by hand at 18:33Z because another team's non-bench container (a gate at about 200 percent CPU) took the host to an in-container load of 4.0 during run 2. The second pass (19:13Z) was stopped at 21:32Z when a second foreign gate container appeared during run 2. The third pass is the one committed. `pvec-g31-baseline-step` was stopped once at 00:38Z by my own watcher, which took the OCCT evaluator container of the job for a foreign one, so nothing about it was disturbed, and it was taken again. The other seven jobs were taken once.
+
+### The step pair is clean in the reversed order
+
+The step A/A is one job of two runs, the second in reverse entry order (`BH_ORDER=forward-reverse`). The shift of the tail that the pair of 2026-12-14 showed (run 2 slow on the last entries) is gone: viewport p95 of run 1 against run 2 over the 29 entries has a widest difference of 5.5 percent on pvec (median 0.5 to 1.2) and 8.5 percent on step-hdf, and the tail entries (20 to 28) are inside that. The Part 21 arm is the exception: it is the first read of a cold OCCT process per entry, and its widest cases (arc-seam-001 at 30.5 against 2.9 ms, bezier-d3-001) differ by 100 to 166 percent, so the Part 21 cold open and viewport times are not usable as margins and stay unarmed. Peak RSS differs 3.3 percent at most, and `encoded_bytes` and `compressed_bytes` are identical. `viewport_bytes_max` on step-hdf is not: it differs by up to 41 percent (bspline-d3-001 10058 against 8075, bulge-arc-001 5326 against 8088, nurbs-d2-offconic-001 10554 against 8601) because the best-p95 configuration flips between the runs. Its spread of 0.4118 is in `rules.toml`.
+
+### bounds_ns
+
+`bounds_ns` is still the widest of the geometry timings: the median difference is 1.8 percent but the widest case is 28.5 percent over 50 cases, so its spread is 0.2849 and neither line arms. It is no longer a shift of the whole run (the median signed difference is -0.5 percent, where the pair of 2026-12-14 had every case of run 1 above run 2), so the pair is not discarded: the metric stays unarmed because its widest case is wide, and it is said here in so many words. `point_at_ns` and `derivative_ns` are inside 2.1 percent widest, and `ns_per_tess` is 50.9 percent widest over 40 cases (a few small tessellations). The arming of `weighted_point_at_ns` (both lines) and of `weighted_ns_per_tess` rests on a single summary case each, and `curve_build_ns` on 7; the rule allows it, but whoever reads the armed list should know.
+
+### Which timing lines are armed
+
+A line is armed when it is at least `resolve` (3.0) times the spread of its metric, so the 15 percent line needs a spread of 0.0500 or less and the 5 percent line 0.0167 or less. Unarmed is an answer: the delta is shown and nothing is flagged. Counts, bytes and peaks with a spread of 0.0000 (49 metrics) are compared exactly. `rules.toml` is written by `tools/aa-rules.sh` from the four quiet pairs above (98 metrics), and `tools/rules-keep.sh` kept the `[adopt]` table. 12 of 47 time metrics arm the 15 percent line and 1 arm the 5 percent line.
+
+| Time metric | Spread | 15 percent line | 5 percent line |
+|---|---|---|---|
+| `bounds_ns` | 0.2849 | not armed | not armed |
+| `bounds_ns_p95` | 0.0402 | armed | not armed |
+| `bounds_ns_p99` | 0.0382 | armed | not armed |
+| `bounds_ns_spread` | 1.2407 | not armed | not armed |
+| `cold_open_ms` | 1.6579 | not armed | not armed |
+| `compress_mib_s` | 0.2447 | not armed | not armed |
+| `curve_build_ns` | 0.0196 | armed | not armed |
+| `curve_build_ns_p95` | 0.0217 | armed | not armed |
+| `curve_build_ns_p99` | 0.0169 | armed | not armed |
+| `curve_build_ns_spread` | 0.8060 | not armed | not armed |
+| `decompress_mib_s` | 0.1262 | not armed | not armed |
+| `derivative_ns` | 0.0209 | armed | not armed |
+| `derivative_ns_p95` | 0.1048 | not armed | not armed |
+| `derivative_ns_p99` | 0.1121 | not armed | not armed |
+| `derivative_ns_spread` | 1.6394 | not armed | not armed |
+| `directory_s` | 0.4270 | not armed | not armed |
+| `directory_s_p95` | 0.2296 | not armed | not armed |
+| `directory_s_p99` | 0.7113 | not armed | not armed |
+| `directory_s_spread` | 1.1598 | not armed | not armed |
+| `entities_per_s` | 0.0406 | armed | not armed |
+| `mib_per_s` | 0.0406 | armed | not armed |
+| `ns_per_segment` | 0.5095 | not armed | not armed |
+| `ns_per_tess` | 0.5095 | not armed | not armed |
+| `pass_s_p95` | 0.0762 | not armed | not armed |
+| `pass_s_p99` | 0.0968 | not armed | not armed |
+| `pass_s_spread` | 1.7757 | not armed | not armed |
+| `point_at_ns` | 0.0179 | armed | not armed |
+| `point_at_ns_p95` | 0.0692 | not armed | not armed |
+| `point_at_ns_p99` | 0.0953 | not armed | not armed |
+| `point_at_ns_spread` | 1.7279 | not armed | not armed |
+| `prototype_point_at_ns` | 0.0320 | armed | not armed |
+| `refine_first_s` | 0.1261 | not armed | not armed |
+| `refine_first_s_p95` | 0.1097 | not armed | not armed |
+| `refine_first_s_p99` | 0.0722 | not armed | not armed |
+| `refine_first_s_spread` | 1.4381 | not armed | not armed |
+| `refine_full_s` | 0.1261 | not armed | not armed |
+| `refine_full_s_p95` | 0.1097 | not armed | not armed |
+| `refine_full_s_p99` | 0.0722 | not armed | not armed |
+| `refine_full_s_spread` | 1.4387 | not armed | not armed |
+| `tier0_s` | 0.1261 | not armed | not armed |
+| `tier0_s_p95` | 0.1097 | not armed | not armed |
+| `tier0_s_p99` | 0.1071 | not armed | not armed |
+| `tier0_s_spread` | 1.0074 | not armed | not armed |
+| `viewport_p50_ms` | 1.6579 | not armed | not armed |
+| `viewport_p95_ms` | 1.6579 | not armed | not armed |
+| `weighted_ns_per_tess` | 0.0228 | armed | not armed |
+| `weighted_point_at_ns` | 0.0013 | armed | armed |
+
+### What is not here
+
+No x86_64 row was taken (the owner has not named an amd64 benchmark host), the P8 rows stay in `docs/bench/p8/`, and nothing in `tools/gate.sh`, a hook or a workflow calls any of these jobs. The five reports (`layout.csv`, `geometry.csv`, `progressive.csv`, `step_comparison.csv`, `raster.csv`) and the four Markdown reports now hold the rows of the baseline jobs; the raster row of `architectural-1e6+r1` and the step rows of the three entries over the evaluator limit are rows with no value and a note. The step report has a value or a note for every eligible entry, and its wasm size (pvec 92,868 bytes gzipped, step-hdf 152,677) comes from the same pin as its timings.
+
+### Archived and reported
+
+All twelve runs went through `storage-aggregate --check`, `--archive` and `--verify` of libviprs-bench main (43b0253, #165) in a scratch checkout, and every document verifies on all four digests. The sealed documents are in `docs/bench/g31/archive/<suite>/` (the same file names as in libviprs-bench `archive/<suite>/`), and `tools/report/build.sh` over that store printed `store sha256:209893b5cc202b38366bb7437e8e527cb516616cf9b653a18f73a606a1fe1627`, `data sha256:d10c8c6879f86800a34215ba980e7a75024fa14b79c23591630f563af7ae2bec` and `page sha256:6fc8ae0c4c753dfba8d69ea7f109788cfa45e3af6b1162727ed50b258c629575` (the page is 400 MB with the progressive rows, so it is not committed).
+
+| Suite | Role | Run id | Document digest |
+|---|---|---|---|
+| pvec-geometry | aa-1 | `20261216T160408Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:6341f39330d62242` |
+| pvec-geometry | aa-2 | `20261216T160708Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:f65b2e105ad09caa` |
+| pvec-geometry | baseline | `20261216T161042Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:7a96266dbe6f752e` |
+| pvec-layout | aa-1 | `20261217T014821Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:b758793d7d4aabfe` |
+| pvec-layout | aa-2 | `20261217T015842Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:a6ef2c319550087d` |
+| pvec-layout | baseline | `20261217T020957Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:0783f59e5d31165d` |
+| pvec-progressive | aa-1 | `20261217T025216Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:560f05726a80d69c` |
+| pvec-progressive | aa-2 | `20261217T025746Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:cf499352d7ddcb9a` |
+| pvec-progressive | baseline | `20261217T033502Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:d36a4abfd451b1da` |
+| pvec-step | aa-1 | `20261216T214007Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:b16a6360cec830a4` |
+| pvec-step | aa-2 | `20261216T224009Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:4a16a70fda985bcd` |
+| pvec-step | baseline | `20261217T004720Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e` | `sha256:469d3f1ba000a329` |
+
+Three things I had to do to make the documents admissible, none of them hide a number. The exporter lists `pvec/synthetic` (geometry), `pvec/(artefact)` (step) and the derived raster entries as fixtures with no digest: I replaced the geometry id by the seven curves of `bench/suites.json` with the blob sha of `geometry_bench.rs` at the pin, dropped the artefact pseudo-fixture, and gave `architectural-1e6+r10` the corpus digest of architectural-1e6 joined to the blob sha of `raster_bench.rs` and `a0-300dpi` that blob sha, as the digest rules there say. Rows whose value JavaScript prints in exponent form (28 in geometry, 2 in layout, 27 to 36 in progressive) are in `outOfPlainRange` with the plain decimal, as the legacy import does. The geometry, layout and progressive A/A jobs take both runs in one pass with one load file, so each of those two documents has half of the samples (split at the middle sample) and its own start time, which is what keeps the two run ids apart. The exporter fix for the first point is a follow-up for the exporter, not part of this turn.

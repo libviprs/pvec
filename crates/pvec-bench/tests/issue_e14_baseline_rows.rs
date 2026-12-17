@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
+use pvec_bench::harness::{LoadRun, PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench;
 use std::fs;
 use std::path::PathBuf;
@@ -353,5 +353,137 @@ fn a_verdict_built_only_from_metrics_with_spread_0_0000_has_the_same_status_in_b
         step_verdicts,
     );
 
-    assert_eq!(checked, 7, "arm64 verdicts that read only metrics with spread 0.0000");
+    assert_eq!(checked, 9, "arm64 verdicts that read only metrics with spread 0.0000");
+}
+
+fn g31_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench/g31")
+}
+
+#[test]
+fn issue_512_every_g31_pass_has_its_load_samples_and_none_is_above_two() {
+    let mut files = Vec::new();
+    for dir in ["aa/linux-aarch64", "aa/linux-aarch64/run2", "baseline/linux-aarch64"] {
+        for report in ["geometry", "layout"] {
+            files.push(format!("{dir}/{report}.load.samples"));
+        }
+        if g31_dir().join(dir).join("progressive.rows.csv").exists() {
+            files.push(format!("{dir}/progressive.load.samples"));
+        }
+    }
+    for dir in ["aa/step/linux-aarch64", "aa/step/linux-aarch64/run2", "baseline/step/linux-aarch64"] {
+        files.push(format!("{dir}/load.samples"));
+    }
+    for f in files {
+        let path = g31_dir().join(&f);
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let run = LoadRun::parse(&text).unwrap_or_else(|e| panic!("{f}: {e}"));
+        let worst = run.samples.iter().map(|s| s.1).fold(0.0, f64::max);
+        assert!(run.quiet(), "{f}: a sample reads {worst}, a job above load 2 is thrown away, not committed");
+    }
+}
+
+#[test]
+fn issue_512_every_g31_row_names_one_clean_pin() {
+    let mut stack = vec![g31_dir()];
+    let mut files = Vec::new();
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "csv") {
+                files.push(p);
+            }
+        }
+    }
+    files.sort();
+    assert!(files.len() >= 8, "only {} CSV files under docs/bench/g31", files.len());
+    let mut pins = std::collections::BTreeSet::new();
+    for p in files {
+        let text = fs::read_to_string(&p).expect("a CSV");
+        let mut lines = text.lines();
+        let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
+        let at = header
+            .iter()
+            .position(|h| *h == "commit")
+            .unwrap_or_else(|| panic!("{}: no commit", p.display()));
+        for l in lines {
+            pins.insert(l.split(',').nth(at).expect("a commit").to_string());
+        }
+    }
+    assert_eq!(pins.len(), 1, "the G3.1 rows name more than one commit: {pins:?}");
+    let pin = pins.into_iter().next().expect("a pin");
+    assert!(!pin.ends_with("-dirty"), "the G3.1 rows were taken from a dirty tree: {pin}");
+    assert!(read("BASELINE.md").contains(&pin), "BASELINE.md does not name the pin {pin}");
+}
+
+#[test]
+fn issue_512_the_baseline_step_report_has_a_value_or_a_note_for_every_eligible_entry() {
+    let entries = [
+        "arc-seam-001",
+        "bezier-d3-001",
+        "architectural-1e3",
+        "architectural-1e5",
+        "bspline-d3-001",
+        "bspline-d5-001",
+        "bulge-arc-001",
+        "bulge-arc-neg-001",
+        "circle-001",
+        "closed-by-endpoint-001",
+        "closed-periodic-001",
+        "ellipse-001",
+        "elliptical-arc-001",
+        "huge-coordinate-1e5",
+        "industrial-1e5",
+        "large-coords-001",
+        "layer-state-001",
+        "line-001",
+        "lwpolyline-closed-001",
+        "mep-1e5",
+        "nonunit-weight-001",
+        "nurbs-d2-offconic-001",
+        "nurbs-d3-001",
+        "pathological-1e3",
+        "polyline-001",
+        "polyline2d-001",
+        "repeated-knot-c0-001",
+        "spline-heavy-1e5",
+        "tiny-radius-001",
+    ];
+    let path = g31_dir().join("baseline/step/linux-aarch64/rows.csv");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
+    let col = |n: &str| header.iter().position(|h| *h == n).unwrap_or_else(|| panic!("no {n} column"));
+    let (entry, arm, p95, note) = (col("entry"), col("arm"), col("viewport_p95_ms"), col("note"));
+    let rows: Vec<Vec<&str>> = lines.map(|l| l.split(',').collect()).collect();
+    for e in entries {
+        for a in ["pvec", "part21", "step-hdf"] {
+            let row = rows
+                .iter()
+                .find(|r| r[entry] == e && r[arm] == a)
+                .unwrap_or_else(|| panic!("no {a} row for {e}"));
+            assert!(
+                !row[p95].is_empty() || !row[note].is_empty(),
+                "{e} {a} has neither a viewport p95 nor a note"
+            );
+        }
+    }
+    let wasm =
+        rows.iter().find(|r| r[entry] == "(artefact)" && r[arm] == "pvec").expect("the pvec artefact row");
+    let bytes: f64 = wasm[col("wasm_gz_bytes")].parse().expect("a wasm_gz_bytes value from the same pin");
+    assert!(bytes > 0.0, "wasm_gz_bytes is {bytes}");
+}
+
+#[test]
+fn issue_512_each_regenerated_report_has_the_load_next_to_its_table() {
+    for name in ["GEOMETRY.md", "STEP_COMPARISON.md", "LAYOUT.md"] {
+        let doc = read(name);
+        let line = doc
+            .lines()
+            .find(|l| l.starts_with("In-container load (G3.1):"))
+            .unwrap_or_else(|| panic!("{name} has no In-container load (G3.1) line"));
+        assert!(line.contains("pvec-g31-") && line.chars().any(|c| c.is_ascii_digit()), "{name}: {line}");
+    }
 }

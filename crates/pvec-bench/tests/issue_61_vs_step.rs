@@ -244,7 +244,7 @@ fn the_pinned_rows_are_arm64_on_mercury_at_one_commit() {
     let commits: BTreeSet<&str> =
         text.lines().skip(1).map(|l| l.split(',').nth(at).expect("commit")).collect();
     assert_eq!(commits.len(), 1, "{commits:?}");
-    assert!(commits.iter().all(|c| c.starts_with("c7650a9")), "{commits:?}");
+    assert!(commits.iter().all(|c| c.starts_with("b3f8a97")), "{commits:?}");
     assert!(new_rows().iter().all(|r| r.platform == A && r.host == "mercury"));
 }
 
@@ -296,7 +296,7 @@ fn the_new_document_records_every_verdict_lists_what_moved_since_p8_and_says_x86
     let d = new_doc();
     records_every_verdict(&d, &new_rows());
     for needle in
-        ["arm64", "c7650a9", "Moved since P8", "p8/", "x86_64 not taken", "## Thresholds", "## Results"]
+        ["arm64", "b3f8a97", "Moved since P8", "p8/", "x86_64 not taken", "## Thresholds", "## Results"]
     {
         assert!(d.contains(needle), "STEP_COMPARISON.md never says {needle:?}");
     }
