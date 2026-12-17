@@ -360,23 +360,6 @@ fn g31_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench/g31")
 }
 
-fn g31_csvs() -> Vec<PathBuf> {
-    let mut stack = vec![g31_dir()];
-    let mut files = Vec::new();
-    while let Some(d) = stack.pop() {
-        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
-            let p = e.expect("entry").path();
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "csv") {
-                files.push(p);
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
 #[test]
 fn issue_512_every_g31_pass_has_its_load_samples_and_none_is_above_two() {
     let mut files = Vec::new();
@@ -402,7 +385,19 @@ fn issue_512_every_g31_pass_has_its_load_samples_and_none_is_above_two() {
 
 #[test]
 fn issue_512_every_g31_row_names_one_clean_pin() {
-    let files = g31_csvs();
+    let mut stack = vec![g31_dir()];
+    let mut files = Vec::new();
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "csv") {
+                files.push(p);
+            }
+        }
+    }
+    files.sort();
     assert!(files.len() >= 8, "only {} CSV files under docs/bench/g31", files.len());
     let mut pins = std::collections::BTreeSet::new();
     for p in files {

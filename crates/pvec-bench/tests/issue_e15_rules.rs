@@ -140,7 +140,8 @@ fn regenerating_the_rules_keeps_adopt_and_does_not_stack_the_marker() {
     fs::remove_dir_all(&dir).expect("remove scratch");
 }
 
-fn g31_pairs() -> Vec<(PathBuf, PathBuf)> {
+#[test]
+fn issue_512_the_spread_table_is_the_widest_difference_of_quiet_g31_pairs() {
     let aa = bench_dir().join("g31/aa");
     let mut pairs = Vec::new();
     for r in ["layout", "geometry", "progressive"] {
@@ -151,25 +152,15 @@ fn g31_pairs() -> Vec<(PathBuf, PathBuf)> {
         pairs.push((first, aa.join(format!("linux-aarch64/run2/{r}.rows.csv"))));
     }
     pairs.push((aa.join("step/linux-aarch64/rows.csv"), aa.join("step/linux-aarch64/run2/rows.csv")));
-    pairs
-}
-
-fn load_of(rows: &Path) -> PathBuf {
-    let name = rows.file_name().and_then(|n| n.to_str()).expect("a name");
-    let load = if name == "rows.csv" {
-        "load.samples".to_string()
-    } else {
-        name.replace(".rows.csv", ".load.samples")
-    };
-    rows.with_file_name(load)
-}
-
-#[test]
-fn issue_512_the_spread_table_is_the_widest_difference_of_quiet_g31_pairs() {
     let mut texts = Vec::new();
-    for (a, b) in g31_pairs() {
+    for (a, b) in pairs {
         for p in [&a, &b] {
-            let load = load_of(p);
+            let name = p.file_name().and_then(|n| n.to_str()).expect("a name");
+            let load = if name == "rows.csv" {
+                p.with_file_name("load.samples")
+            } else {
+                p.with_file_name(name.replace(".rows.csv", ".load.samples"))
+            };
             let samples = fs::read_to_string(&load).unwrap_or_else(|e| panic!("{}: {e}", load.display()));
             let run = LoadRun::parse(&samples).unwrap_or_else(|e| panic!("{}: {e}", load.display()));
             assert!(run.quiet(), "{} is not quiet, it cannot feed the margins", p.display());
