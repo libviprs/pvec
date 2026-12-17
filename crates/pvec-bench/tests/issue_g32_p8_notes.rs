@@ -104,12 +104,15 @@ fn issue_513_the_soa_numbers_name_the_commit_that_read_them() {
         assert!(!line.contains("150M"), "{p}: the rounded 150M is gone: {line}");
         assert!(!line.contains("copy bandwidth"), "{p}: 4.74 MB fits the L2, so not a copy bandwidth claim: {line}");
         if line.contains("222.6M") {
-            assert!(line.contains("c7650a9"), "{p}: 222.6M is the c7650a9 reading: {line}");
+            assert!(line.contains("disturbed") && line.contains("e14/baseline"), "{p}: 222.6M is only the disturbed first run: {line}");
         }
     }
     for (p, line) in &soa_lines {
         if p != "FREEZE-v1.md" {
-            assert!(line.contains("222.6M"), "{p}: the E1.4 reading is missing: {line}");
+            assert!(
+                line.contains("153.0M") && line.contains("c7650a9") && line.contains("baseline-rerun"),
+                "{p}: the published E1.4 reading is 153.0M at c7650a9 (baseline-rerun): {line}"
+            );
         }
     }
 }
@@ -124,6 +127,8 @@ fn issue_513_the_bezier_notes_say_same_host_and_name_composite_and_the_p8_proven
         }
         assert!(!line.contains("different host environment"), "{p}: {line}");
     }
+    assert!(read("bench/GEOMETRY.md").contains("about 55.9 ns in all three arms"));
+    assert!(read("bench/BASELINE.md").contains("e14/baseline-rerun") && read("bench/BASELINE.md").contains("153.0M"));
     let baseline = read("bench/BASELINE.md");
     let section = baseline.split("### G3.2").nth(1).expect("BASELINE.md has no G3.2 section");
     for needle in ["composite", "same host", "10 of 12", "e7b777f", "--locked", "not archived", "pvec-g32-arms"] {
