@@ -65,7 +65,72 @@ fn issue_513_each_arm_names_the_commit_it_was_built_from_and_the_host() {
         assert_eq!(value("host"), "mercury", "{arm}");
         assert!(!value("rustc").is_empty(), "{arm}");
         assert!(!value("image").is_empty(), "{arm}");
+        assert_eq!(value("dirty"), "false", "{arm}");
+        assert_eq!(value("profile"), "release", "{arm}");
+        for k in ["arch", "cpu", "kernel", "emulated"] {
+            assert!(!value(k).is_empty(), "{arm}: {k} is neither recorded nor marked not_recorded");
+        }
+        let overlay = kv.lines().find_map(|l| l.strip_prefix("overlay="));
+        match arm {
+            "main-old-geometry" => assert!(
+                overlay.is_some_and(|o| o.contains("2439e1c") && o.contains("benches/geometry.rs")),
+                "{arm}: the 2439e1c geometry.rs overlay is not recorded"
+            ),
+            _ => assert!(overlay.is_none(), "{arm}: no overlay expected"),
+        }
     }
+}
+
+#[test]
+fn issue_513_the_soa_numbers_name_the_commit_that_read_them() {
+    let soa_lines: Vec<(String, String)> = [
+        ("bench/LAYOUT.md", "G3.2 (#513)"),
+        ("FREEZE-v1.md", "G3.2 (#513)"),
+        ("bench/p8/LAYOUT.md", "G3.2 note"),
+    ]
+    .iter()
+    .map(|(p, start)| {
+        let text = read(p);
+        let line = text
+            .lines()
+            .find(|l| l.contains(start) && l.to_lowercase().contains("soa"))
+            .unwrap_or_else(|| panic!("{p}: no soa line with {start}"))
+            .to_string();
+        (p.to_string(), line)
+    })
+    .collect();
+    for (p, line) in &soa_lines {
+        assert!(line.contains("152.8M") && line.contains("b3f8a970"), "{p}: 152.8M must sit with b3f8a970: {line}");
+        assert!(!line.contains("150M"), "{p}: the rounded 150M is gone: {line}");
+        assert!(!line.contains("copy bandwidth"), "{p}: 4.74 MB fits the L2, so not a copy bandwidth claim: {line}");
+        if line.contains("222.6M") {
+            assert!(line.contains("c7650a9"), "{p}: 222.6M is the c7650a9 reading: {line}");
+        }
+    }
+    for (p, line) in &soa_lines {
+        if p != "FREEZE-v1.md" {
+            assert!(line.contains("222.6M"), "{p}: the E1.4 reading is missing: {line}");
+        }
+    }
+}
+
+#[test]
+fn issue_513_the_bezier_notes_say_same_host_and_name_composite_and_the_p8_provenance() {
+    for (p, start) in [("bench/GEOMETRY.md", "G3.2 (#513)"), ("bench/p8/GEOMETRY.md", "G3.2 note")] {
+        let text = read(p);
+        let line = text.lines().find(|l| l.starts_with(start)).unwrap_or_else(|| panic!("{p}: no {start} line"));
+        for needle in ["composite", "55.9", "28.95", "same host", "10 of 12", "e7b777f", "--locked", "M1", "not found"] {
+            assert!(line.contains(needle), "{p}: the line does not say {needle}: {line}");
+        }
+        assert!(!line.contains("different host environment"), "{p}: {line}");
+    }
+    let baseline = read("bench/BASELINE.md");
+    let section = baseline.split("### G3.2").nth(1).expect("BASELINE.md has no G3.2 section");
+    for needle in ["composite", "same host", "10 of 12", "e7b777f", "--locked", "not archived", "pvec-g32-arms"] {
+        assert!(section.contains(needle), "BASELINE.md G3.2 section does not say {needle}");
+    }
+    assert!(!section.contains("different host environment"));
+    assert!(!section.contains("copy bandwidth"));
 }
 
 #[test]
