@@ -53,7 +53,11 @@ fn the_table_has_one_row_per_frozen_artefact_and_each_names_an_adr_and_a_result(
             row[1]
         );
         assert!(!row[3].is_empty(), "{want}: no benchmark result file");
-        assert!(["FROZEN", "NOT FROZEN"].contains(&row[4].as_str()), "{want}: status `{}`", row[4]);
+        assert!(
+            ["FROZEN", "NOT FROZEN", "ACCEPTED RED"].contains(&row[4].as_str()),
+            "{want}: status `{}`",
+            row[4]
+        );
     }
     assert_eq!(rows.len(), artefacts.len());
 }
@@ -78,6 +82,52 @@ fn a_row_is_frozen_only_when_its_result_file_exists_and_records_no_failure() {
             assert!(row[3].len() > 3, "{}: not frozen, and the row does not say why", row[0]);
         }
     }
+}
+
+#[test]
+fn a_row_is_accepted_red_only_by_an_adr_addendum_that_the_row_quotes_and_a_result_file_that_records_the_failure()
+ {
+    let adr = read("docs/adr/0005-spatial-index.md");
+    for row in rows().iter().filter(|r| r[4] == "ACCEPTED RED") {
+        assert!(row[1].contains("ADR"), "{}: no deciding ADR", row[0]);
+        assert!(row[3].contains("addendum of issue"), "{}: the row names no addendum: {row:?}", row[0]);
+        assert!(row[3].contains("the red is accepted for v1"), "{}: {row:?}", row[0]);
+        let files: Vec<&str> = row[3]
+            .split(|c: char| c == ';' || c == ' ' || c == ',' || c == '(' || c == ')')
+            .filter(|f| f.starts_with("docs/bench/") && f.ends_with(".md"))
+            .collect();
+        assert!(
+            files.iter().any(|f| repo().join(f).exists() && read(f).contains(": FAIL")),
+            "{}: no named result file records a failed gate: {row:?}",
+            row[0]
+        );
+        let issue =
+            row[3].split("addendum of issue ").nth(1).and_then(|s| s.split_whitespace().next()).unwrap();
+        let heading = format!("(issue {})", issue.trim_end_matches(|c: char| !c.is_ascii_digit()));
+        assert!(
+            adr.split("\n## Addendum").any(|a| {
+                let (title, body) = a.split_once('\n').unwrap_or((a, ""));
+                title.contains(&heading) && body.contains("the red is accepted for v1")
+            }),
+            "{}: no addendum headed {heading} says the red is accepted for v1",
+            row[0]
+        );
+    }
+}
+
+#[test]
+fn issue_522_the_index_row_is_accepted_red_and_the_rule_sentence_names_the_status() {
+    let row = rows().into_iter().find(|r| r[0].starts_with("spatial index")).expect("the index row");
+    assert_eq!(row[4], "ACCEPTED RED", "{row:?}");
+    assert!(row[3].contains("addendum of issue 522"), "{row:?}");
+    let doc = freeze();
+    assert!(
+        doc.contains("A row is `ACCEPTED RED` only when an ADR addendum accepts the failed gate for v1 and the row quotes its numbers."),
+        "the rule sentence"
+    );
+    assert!(doc.contains("Anything else is `NOT FROZEN`"));
+    let others = rows().into_iter().filter(|r| r[4] == "ACCEPTED RED").count();
+    assert_eq!(others, 1, "no other row is accepted red");
 }
 
 #[test]

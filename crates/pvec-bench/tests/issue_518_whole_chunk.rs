@@ -1,6 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR};
+use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_COST_FACTOR};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ fn flag(row: &BTreeMap<String, String>, key: &str) -> bool {
 
 #[test]
 fn the_thresholds_did_not_move() {
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(INDEX_ENTRIES.len(), 7);
 }
 
@@ -119,7 +119,7 @@ fn the_reference_columns_are_the_517_accounting_and_the_flags_follow_from_the_nu
             ("", num(&row, "gate_alt_ranges"), num(&row, "gate_alt_bytes")),
             ("same_gap_", num(&row, "same_gap_alt_ranges"), num(&row, "same_gap_alt_bytes")),
         ] {
-            let limit = INDEX_MAX_BYTES_FACTOR * ab;
+            let limit = INDEX_MAX_COST_FACTOR * ab;
             assert_eq!(flag(&row, &format!("{prefix}ranges_ok")), r <= ar, "{entry} {prefix}ranges");
             assert_eq!(flag(&row, &format!("{prefix}bytes_ok")), b <= limit, "{entry} {prefix}bytes");
             assert_eq!(
@@ -230,8 +230,8 @@ fn the_red_is_accepted_for_0_2_0_and_the_row_stays_not_frozen_with_a_pointer_to_
     let freeze = repo_file("docs/FREEZE-v1.md");
     let row = freeze.lines().find(|l| l.starts_with("| spatial index")).expect("the index row");
     let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-    assert_eq!(cells[5], "NOT FROZEN", "{row}");
-    for word in ["docs/bench/WHOLE-CHUNK.md", "accepted for 0.2.0 and not frozen", "pvec#522"] {
+    assert_eq!(cells[5], "ACCEPTED RED", "{row}");
+    for word in ["docs/bench/WHOLE-CHUNK.md", "the red is accepted for v1", "pvec#522"] {
         assert!(cells[4].contains(word), "{word}");
     }
     assert!(!cells[4].contains("what is next is pvec#517 and pvec#518"));

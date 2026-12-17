@@ -2,7 +2,7 @@
 
 use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{
-    BLOCK_MAX_OFF_BEST, INDEX_MAX_BYTES_FACTOR, Row, Status, parse_rows, verdicts,
+    BLOCK_MAX_OFF_BEST, INDEX_MAX_COST_FACTOR, Row, Status, parse_rows, verdicts,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ fn committed() -> Vec<Row> {
 
 #[test]
 fn the_thresholds_are_the_ones_of_the_first_judging() {
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(BLOCK_MAX_OFF_BEST, 0.10);
 }
 

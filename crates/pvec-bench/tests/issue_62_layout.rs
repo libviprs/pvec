@@ -2,7 +2,7 @@
 
 use pvec_bench::harness::{PIN_COLUMNS, strip_pins};
 use pvec_bench::layout_bench::{
-    BLOCK_MAX_OFF_BEST, INDEX_MAX_BYTES_FACTOR, INDEX_MAX_FILE_SHARE, LINK_MBIT_PER_S, Row, SOA_MIN_SPEEDUP,
+    BLOCK_MAX_OFF_BEST, INDEX_MAX_COST_FACTOR, INDEX_MAX_FILE_SHARE, LINK_MBIT_PER_S, Row, SOA_MIN_SPEEDUP,
     Status, parse_rows, verdicts,
 };
 use std::collections::BTreeSet;
@@ -73,7 +73,7 @@ fn status(rows: &[Row], id: &str) -> Option<Status> {
 #[test]
 fn the_thresholds_are_pinned_before_the_run() {
     assert_eq!(SOA_MIN_SPEEDUP, 3.0);
-    assert_eq!(INDEX_MAX_BYTES_FACTOR, 1.25);
+    assert_eq!(INDEX_MAX_COST_FACTOR, 1.25);
     assert_eq!(INDEX_MAX_FILE_SHARE, 0.15);
     assert_eq!(BLOCK_MAX_OFF_BEST, 0.10);
     assert_eq!(LINK_MBIT_PER_S, 25.0);
@@ -95,7 +95,8 @@ fn the_soa_path_must_decode_three_times_as_fast_as_per_entity_records_on_the_arc
 }
 
 #[test]
-fn the_shipped_index_is_judged_on_ranges_and_bytes_against_the_best_alternative_for_the_mid_zoom_viewports() {
+fn the_shipped_index_is_judged_on_one_viewport_cost_against_the_cheapest_alternative_for_the_mid_zoom_viewports()
+ {
     let e = "architectural-1e6";
     let mk = |sr: f64, sb: f64| {
         vec![
@@ -108,11 +109,20 @@ fn the_shipped_index_is_judged_on_ranges_and_bytes_against_the_best_alternative_
         ]
     };
     assert_eq!(status(&mk(5.0, 1250.0), "index-vs-best-alternative"), Some(Status::Pass));
-    assert_eq!(status(&mk(5.1, 1000.0), "index-vs-best-alternative"), Some(Status::Fail), "one range more");
     assert_eq!(
-        status(&mk(4.0, 1251.0), "index-vs-best-alternative"),
+        status(&mk(5.1, 1000.0), "index-vs-best-alternative"),
+        Some(Status::Pass),
+        "one range more is 0.01 s on a 0.5 s cost, inside 1.25x"
+    );
+    assert_eq!(
+        status(&mk(6.3, 1000.0), "index-vs-best-alternative"),
         Some(Status::Fail),
-        "over 1.25x the bytes"
+        "1.26 times the cheapest alternative's cost on the 5 Mbit/s link"
+    );
+    assert_eq!(
+        status(&mk(4.0, 400000000.0), "index-vs-best-alternative"),
+        Some(Status::Fail),
+        "the bytes alone can put the cost over 1.25x"
     );
 }
 
