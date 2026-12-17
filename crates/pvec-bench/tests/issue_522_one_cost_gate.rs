@@ -9,8 +9,6 @@ use std::path::PathBuf;
 const LINKS: [(&str, f64, f64); 3] =
     [("5mbit-100ms", 5.0, 0.100), ("25mbit-50ms", 25.0, 0.050), ("100mbit-20ms", 100.0, 0.020)];
 const FACTOR: f64 = 1.25;
-const RANGES_MODEL_ERROR: f64 = 0.039;
-const BYTES_MODEL_ERROR: f64 = 0.023;
 const GATE: &str = "index-vs-best-alternative";
 
 type Csv = Vec<BTreeMap<String, String>>;
@@ -41,19 +39,6 @@ fn cost(ranges: f64, bytes: f64, mbit: f64, rtt_s: f64) -> f64 {
     ranges * rtt_s + bytes * 8.0 / (mbit * 1_000_000.0)
 }
 
-fn row(entry: &str, arm: &str, metric: &str, value: f64) -> Row {
-    Row {
-        table: "index".into(),
-        entry: entry.into(),
-        platform: "counted".into(),
-        arm: arm.into(),
-        param: "mid".into(),
-        metric: metric.into(),
-        value: Some(value),
-        note: String::new(),
-    }
-}
-
 struct Point {
     candidate: String,
     sub_kib: String,
@@ -64,6 +49,17 @@ struct Point {
 }
 
 fn points() -> Vec<Point> {
+    let (ranges_model_error, bytes_model_error) = (0.039, 0.023);
+    let row = |entry: &str, arm: &str, metric: &str, value: f64| Row {
+        table: "index".into(),
+        entry: entry.into(),
+        platform: "counted".into(),
+        arm: arm.into(),
+        param: "mid".into(),
+        metric: metric.into(),
+        value: Some(value),
+        note: String::new(),
+    };
     let sweep = table("spikes/whole-chunk/results/last-spike-sweep.csv");
     let alts = table("docs/bench/leaf-gate-alts.csv");
     let classes = table("spikes/whole-chunk/results/whole-chunk-classes.csv");
@@ -121,8 +117,8 @@ fn points() -> Vec<Point> {
                     worst = worst.max(cost(ranges, bytes, mbit, rtt) / cheapest);
                     worst_with_error = worst_with_error.max(
                         cost(
-                            ranges * (1.0 + RANGES_MODEL_ERROR),
-                            bytes * (1.0 + BYTES_MODEL_ERROR),
+                            ranges * (1.0 + ranges_model_error),
+                            bytes * (1.0 + bytes_model_error),
                             mbit,
                             rtt,
                         ) / cheapest,

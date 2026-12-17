@@ -103,9 +103,13 @@ fn a_row_is_accepted_red_only_by_an_adr_addendum_that_the_row_quotes_and_a_resul
         );
         let issue =
             row[3].split("addendum of issue ").nth(1).and_then(|s| s.split_whitespace().next()).unwrap();
+        let heading = format!("(issue {})", issue.trim_end_matches(|c: char| !c.is_ascii_digit()));
         assert!(
-            adr.contains(&format!("(issue {})", issue.trim_end_matches(|c: char| !c.is_ascii_digit()))),
-            "{}",
+            adr.split("\n## Addendum").any(|a| {
+                let (title, body) = a.split_once('\n').unwrap_or((a, ""));
+                title.contains(&heading) && body.contains("the red is accepted for v1")
+            }),
+            "{}: no addendum headed {heading} says the red is accepted for v1",
             row[0]
         );
     }
