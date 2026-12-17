@@ -129,3 +129,9 @@ So the time column does not show the instanced form winning any window, and the 
 Reopen this if a measured drawing is much larger flattened than as blocks (say more than 3x on the same
 fixture on native x64) and the size matters to the streaming budget, or if the viewer needs to select or
 edit a block as a unit. Then B is the option to take, with a depth limit and a cycle rule written first.
+
+## Amendment 2026-12-17: the time column, re-read on the quiet rows
+
+The 2026-12-14 amendment priced the transform from one A/A pair. The quiet rows of G3.1 (`docs/bench/g31/baseline/linux-aarch64/geometry.rows.csv`, run `20261216T161042Z-b3f8a970d5d6e9d30707c99df0dbdaea27a6c705-db959c6e`) moved two of its figures, so I fixed them here. The ns the transform adds to `bounds` (identity to `rotation-scale`) are now line +5.0, circle +34.5, ellipse +33.3, trimmed +55.5, composite +44.5, bezier +71.9, and about zero for polyline and the splines. The "up to 54 ns of bounds work" of the last amendment is up to 72 ns, and the mean over the ten curves is 24.7 ns. Tessellating the curves that move costs 11,159 (trimmed) to 34,078 ns (ellipse) at 0.5 px on the same rows, so the transform is at most 0.5 percent of the work, not 0.3.
+
+With those four costs (`flat_leaf_read` 5.46 ns, `placement_read` 3.41, `prototype_leaf_read` 29.09, `transform` 24.69), the viewport model in libviprs (`docs/pvec-benchmarks.md`, libviprs/libviprs#1914) prices the instanced form at 4.7 to 4.9 times the flattened one in every window of `block_heavy` and of `g13_many_inserts`, and 9.7 times on `sample_AC1018`. Still no window won on time and none on bytes, so the line that reopens this ADR is not crossed and the second amendment stands. This is still a model: there is no instanced writer or reader, and a placement read is priced as the indirection a prototype adds to one evaluation.
