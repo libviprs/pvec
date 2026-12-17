@@ -34,6 +34,8 @@ A missed threshold is a result and is recorded below. P8.7 decides what to do ab
 
 The byte and range verdicts read exactly as in P8: the shipped index loses to the best alternative on 7 of 7 entries and the block size is 141.9% to 287.4% over the best arm, and neither moved because both are counts. The decode verdict is the one that moved, and a quiet host does not bring it back: `soa-3x-record` is judged on this run and not edited to match it (#493).
 
+G3.2 (#513): the soa decode row of architectural-1e5 reads 1.62G entities per second (73,788 MiB/s) in P8 at 2439e1c, which is implausible for a decode of 4.74 MB of encoded blocks and is not reproduced by the E1.4 harness (5 warm-ups, 30 runs, `pass_s`). That harness reads 152.8M in this baseline (G3.1 baseline at b3f8a970) and read 153.0M at c7650a9 (the E1.4 report, `e14/baseline-rerun`). No timed arm for it in this turn, so the P8 number is not taken as a decode rate and the layout row is judged on the b3f8a970 reading.
+
 ## Moved since P8
 
 - soa-3x-record on linux-aarch64, P8 PASS (architectural-1e6: SoA 7.713e8 entities/s against 1.231e8 for per-entity records, 6.27x (needs 3x)), now FAIL soa-3x-record(architectural-1e6: SoA 1.516e8 entities/s against 1.274e8 for per-entity records, 1.19x (needs 3x)).
