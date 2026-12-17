@@ -87,7 +87,7 @@ A test (same file as above) fails if the nine versions differ or a pin names ano
 
 ## Dry runs
 
-Run in a container (`rust:1.99.1-bookworm`, arm64, 2 CPUs, 3 GB, no registry token), on a scratch copy of the tree with the bump above applied by `sed`, so nothing in the repository changed.
+The first five rows were run in a container (`rust:1.99.1-bookworm`, arm64, 2 CPUs, 3 GB, no registry token) on a scratch copy of the tree with the bump applied by `sed`; the last three rows are at the bump head itself.
 
 | Run | Result |
 |---|---|
@@ -96,6 +96,9 @@ Run in a container (`rust:1.99.1-bookworm`, arm64, 2 CPUs, 3 GB, no registry tok
 | the same, one crate at a time, on the unbumped tree (0.1.0) | numeric, geometry, entity, capabilities, codec, components and stream verify against the published 0.1.0 siblings; `pvec-container` and `pvec-facade` fail to build because main uses API that 0.1.0 of their siblings does not have (`ReadError::SourceRevision` and the like). This is the reason the nine go out together |
 | `cargo semver-checks check-release -p <crate>` (v0.52.0) against the registry 0.1.0, per crate | numeric, geometry, entity, capabilities, codec, components and facade: no semver update required. `pvec-container`: 4 major checks fail (new public fields on `Limits` and `ReaderConfig`, new `LimitKind` variants, `ReadStats` and `ReaderConfig` marked `non_exhaustive`, and the unwind-safety auto traits lost by the types in the table above). `pvec-stream`: 1 major check fails (`decoded_bytes` on `PlannedRequest` and `ClassMetrics`, `decoded_budget` on `ViewportQuery`). `pvec-facade`: 1 major check fails (`PvecWriter` loses `UnwindSafe` and `RefUnwindSafe`). Rerun on main at 8eca036 for #407, and every failure is in the table above, and 0.1.0 to 0.2.0 is the allowed place for them |
 | `cargo package --no-verify` per crate | packages: numeric 10 files and 12.7 KiB compressed, capabilities 10 files and 29.0 KiB, components 32 files and 89.2 KiB; the others fail only on the unpublished `=0.2.0` pin |
+| `cargo publish --dry-run --locked` over the nine in one command, at the bump head `ff289d7` (2026-12-17, `rust:1.99.1-bookworm`, arm64, 2 CPUs, 3 GB, no token) | exit 0. All nine package, verify and reach "aborting upload due to dry run": pvec-capabilities (13 files, 29.0 KiB compressed), pvec-numeric (12, 13.5 KiB), pvec-geometry (27, 57.5 KiB), pvec-entity (8, 6.8 KiB), pvec-codec (19, 29.1 KiB), pvec-components (34, 89.8 KiB), pvec-container (99, 341.0 KiB), pvec-stream (44, 164.2 KiB), pvec-facade (67, 115.5 KiB) |
+| `cargo semver-checks check-release -p <crate> --release-type patch` (v0.52.0) against the registry 0.1.0, at `ff289d7` | at the bumped version the default run skips every check (0.1.0 to 0.2.0 is a major step), so the lints were forced. numeric, geometry, entity, capabilities, codec, components: 235 checks, all pass. `pvec-container`: 4 major fail (`auto_trait_impl_removed`, `constructible_struct_adds_field`, `enum_variant_added`, `struct_marked_non_exhaustive`). `pvec-stream`: 1 (`constructible_struct_adds_field`). `pvec-facade`: 1 (`auto_trait_impl_removed`). Every failure is in the table under "Breaking changes", the same set as the run at `8eca036` |
+| `cargo test -p pvec-facade --test public_api` at `ff289d7` | 8 passed: `public-api.txt` and `public-api-unstable.txt` match the sources, so the snapshots owed from #348 need no change at the release commit |
 
 The real upload order above is the only way to run each crate's own dry run to the end, so the maintainer reruns `--dry-run` for crate N after crate N-1 is live if they want that comparison.
 
