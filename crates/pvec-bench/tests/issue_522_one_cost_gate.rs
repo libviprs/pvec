@@ -283,6 +283,9 @@ fn the_adr_carries_a_second_addendum_for_issue_522_with_the_judged_outcome() {
         "NOT FROZEN",
         "ACCEPTED RED",
         "docs/bench/rules.toml",
+        "On the raw rows of `docs/bench/layout.csv` the alternatives carry no non-hot reads",
+        "prints the shipped layout red on 7 of 7 (4.61 times on architectural-1e6 at 5 Mbit/s, 5.57 at most)",
+        "the numbers below are under the merged accounting of `docs/bench/index-accounting.csv`",
     ] {
         assert!(body.contains(phrase), "the addendum lacks `{phrase}`");
     }
@@ -303,7 +306,13 @@ fn the_release_notes_and_the_freeze_row_say_the_same_judged_thing() {
     let freeze = repo_file("docs/FREEZE-v1.md");
     let line = freeze.lines().find(|l| l.starts_with("| spatial index")).expect("the index row");
     assert!(line.ends_with("| ACCEPTED RED |"), "{line}");
-    for phrase in ["addendum of issue 522", "the red is accepted for v1", "pvec#522"] {
+    for phrase in [
+        "addendum of issue 522",
+        "the red is accepted for v1",
+        "pvec#522",
+        "under the merged accounting of docs/bench/index-accounting.csv",
+        "on the raw rows of docs/bench/layout.csv it is red on 7 of 7 (4.61x on architectural-1e6 at 5 Mbit/s, 5.57x at most)",
+    ] {
         assert!(line.contains(phrase), "{phrase}");
     }
     assert!(!line.contains("what is next is pvec#522"));
