@@ -1,7 +1,6 @@
 #![allow(missing_docs)]
 
-use pvec_bench::harness::strip_pins;
-use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR, Status, parse_rows, verdicts};
+use pvec_bench::layout_bench::{INDEX_ENTRIES, INDEX_MAX_BYTES_FACTOR};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -124,16 +123,24 @@ fn the_new_columns_are_recomputed_from_the_committed_counts() {
 }
 
 #[test]
-fn the_old_accounting_column_is_what_the_gate_prints_today() {
-    let committed = parse_rows(&strip_pins(&repo_file("docs/bench/layout.csv"))).expect("rows");
-    let gate = verdicts(&committed)
-        .into_iter()
-        .find(|v| v.id == "index-vs-best-alternative" && v.platform == "linux-aarch64")
-        .expect("the index verdict on arm64");
-    assert_eq!(gate.status, Status::Fail);
+fn the_merged_non_hot_charge_is_recomputed_from_the_class_table() {
+    let alts = table("docs/bench/leaf-gate-alts.csv");
+    let classes = table("spikes/whole-chunk/results/whole-chunk-classes.csv");
     for row in table("docs/bench/index-accounting.csv") {
-        let failed = row["old_ranges_ok"] != "1" || row["old_bytes_ok"] != "1";
-        assert_eq!(gate.detail.contains(&row["entry"]), failed, "{}", row["entry"]);
+        let entry = row["entry"].as_str();
+        let merged = num(
+            classes.iter().find(|c| c["entry"] == entry && c["gap_kib"] == "64").expect("class row"),
+            "ranges_other_only",
+        );
+        assert!(close(num(&row, "merged_fixed_ranges"), merged), "{entry}");
+        assert!(num(&row, "merged_fixed_ranges") <= num(&row, "fixed_ranges"), "{entry}");
+        let least = alts
+            .iter()
+            .filter(|a| a["entry"] == entry && a["kind"] == "index" && a["gap_kib"] == "64")
+            .map(|a| num(a, "mid_ranges") + merged)
+            .fold(f64::INFINITY, f64::min);
+        assert!(close(num(&row, "merged_best_alt_ranges"), least), "{entry}");
+        assert_eq!(row["merged_ranges_ok"] == "1", num(&row, "shipped_ranges") <= least, "{entry}");
     }
 }
 

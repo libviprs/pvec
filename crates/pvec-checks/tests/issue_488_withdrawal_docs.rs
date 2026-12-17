@@ -31,12 +31,12 @@ fn issue_488_the_freeze_table_has_no_leaf_sub_blocks_row_and_the_index_row_point
     for needle in [
         "LAYOUT.md",
         "and sub-blocks (capability 31, withdrawn) left it red on 7 of 7 at every swept point (docs/bench/LEAF-GATE.md); under the accounting of pvec#517",
-        "what is next is pvec#522",
+        "the red is accepted for v1 by the addendum of issue 522 to ADR 0005",
     ] {
         assert!(row.contains(needle), "{row}");
     }
     assert!(!row.contains("LEAF-REJUDGE.md records it red") && !row.contains("pvec#488"), "{row}");
-    assert!(row.ends_with("NOT FROZEN |"), "{row}");
+    assert!(row.ends_with("ACCEPTED RED |"), "{row}");
 }
 
 #[test]

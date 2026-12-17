@@ -75,7 +75,7 @@ fn points() -> Vec<(String, String)> {
 #[test]
 fn the_thresholds_did_not_move() {
     assert!(
-        repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_BYTES_FACTOR: f64 = 1.25")
+        repo_file("crates/pvec-bench/src/layout_bench.rs").contains("INDEX_MAX_COST_FACTOR: f64 = 1.25")
     );
     let rules = repo_file("docs/bench/rules.toml");
     assert_eq!(rules.len(), 2623);
