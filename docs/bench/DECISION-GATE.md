@@ -54,4 +54,41 @@ The derived display blocks have no issue and stay deferred, as the EPIC says.
 
 - The timing lines stay unarmed until the quiet A/A pair and the quiet geometry and step rows replace the disturbed ones (#492). The two numbers that read about five times worse than in P8 are #493.
 - The walk's measurement, #398: two rows in the geometry harness, read on the #492 turn.
-- The viewer's baseline issue linking this one and naming the same fixture ids is the owner's answer, #494.
+- The handshake with the viewer is this fixture list. The viewer's tracker is private, so this repository doesn't cite it. The viewer links here.
+
+## Fixture ids
+
+The fixture ids are the entry names of `crates/pvec-bench/benches/corpus/corpus.lock.json`. The lock's sha256 is `9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b`. The suite inventory of libviprs/libviprs-bench#164 uses the same ids.
+
+- `arc-seam-001`
+- `bezier-d3-001`
+- `bspline-d3-001`
+- `bspline-d5-001`
+- `bulge-arc-001`
+- `bulge-arc-neg-001`
+- `circle-001`
+- `closed-by-endpoint-001`
+- `closed-periodic-001`
+- `ellipse-001`
+- `elliptical-arc-001`
+- `large-coords-001`
+- `layer-state-001`
+- `line-001`
+- `lwpolyline-closed-001`
+- `nonunit-weight-001`
+- `nurbs-d2-offconic-001`
+- `nurbs-d3-001`
+- `polyline-001`
+- `polyline2d-001`
+- `repeated-knot-c0-001`
+- `tiny-radius-001`
+- `pathological-1e3`
+- `architectural-1e3`
+- `architectural-1e5`
+- `architectural-1e6`
+- `architectural-1e7`
+- `mep-1e5`
+- `industrial-1e5`
+- `huge-coordinate-1e5`
+- `spline-heavy-1e5`
+- `spline-heavy-1e6`
