@@ -59,10 +59,11 @@ fn issue_515_every_freeze_row_agrees_with_the_reports_it_names() {
         let failing: Vec<&String> = reports.iter().filter(|f| read(f).contains(": FAIL")).collect();
         if row[4] == "FROZEN" {
             assert!(failing.is_empty(), "{}: frozen, but {failing:?} records a failed gate", row[0]);
-        } else if row[3].contains("red") {
+        } else if row[4] == "NOT FROZEN" {
+            let explained = !failing.is_empty() || reports.iter().any(|f| read(f).contains("NOT MEASURED"));
             assert!(
-                !failing.is_empty(),
-                "{}: the row says red, but none of {reports:?} records a failed gate",
+                explained,
+                "{}: not frozen, but none of {reports:?} records a failed gate or a gate it could not measure",
                 row[0]
             );
         }

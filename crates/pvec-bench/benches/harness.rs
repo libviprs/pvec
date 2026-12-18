@@ -106,6 +106,12 @@ fn memory(entry: &str, dir: &Path, platform: &str) {
         ("cache_hits", s.cache_hits),
         ("cache_misses", s.cache_misses),
         ("evictions", s.evictions),
+        ("stored_bytes", s.stored_bytes),
+        ("decoded_bytes", s.decoded_bytes),
+        ("copied_source", s.copied_source),
+        ("copied_decode", s.copied_decode),
+        ("buffers", s.buffers),
+        ("recycled", s.recycled),
     ] {
         o.row(
             "memory",

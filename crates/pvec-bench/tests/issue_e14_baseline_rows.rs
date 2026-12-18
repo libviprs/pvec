@@ -599,3 +599,25 @@ fn issue_515_the_moved_since_the_baseline_table_has_every_quantity_the_issue_nam
         assert!(section.contains(want), "the G3.7 section has no identity row for {want}");
     }
 }
+
+#[test]
+fn issue_515_the_copy_and_buffer_counters_are_in_the_release_rows_and_in_the_e14_baseline_rows() {
+    let bench = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench");
+    for (path, commit) in [
+        ("g37/baseline/linux-aarch64/memory.rows.csv", RELEASE_COMMIT),
+        ("e14c/linux-aarch64/memory.rows.csv", "c7650a9461fdc03692659366e7140449bea94897"),
+    ] {
+        let text = fs::read_to_string(bench.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(commits_of(&text, path).into_iter().collect::<Vec<_>>(), [commit], "{path}");
+        let mut lines = text.lines();
+        let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
+        let col = |n: &str| header.iter().position(|h| *h == n).unwrap_or_else(|| panic!("{path}: no {n}"));
+        let (entry, metric) = (col("entry"), col("metric"));
+        let rows: Vec<Vec<&str>> = lines.map(|l| l.split(',').collect()).collect();
+        for e in ["architectural-1e5", "spline-heavy-1e5", "architectural-1e6"] {
+            for m in ["cache_misses", "copied_source", "copied_decode", "buffers", "recycled"] {
+                assert!(rows.iter().any(|r| r[entry] == e && r[metric] == m), "{path}: no {m} row for {e}");
+            }
+        }
+    }
+}
