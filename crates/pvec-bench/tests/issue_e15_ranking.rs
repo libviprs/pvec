@@ -91,7 +91,7 @@ fn the_still_open_list_no_longer_lists_the_progressive_baseline_or_the_layout_re
 fn the_still_open_list_names_the_quiet_turn_the_walk_measurement_and_the_viewer_link() {
     let text = gate();
     let open = still_open(&text);
-    for want in ["#492", "#398", "#494"] {
+    for want in ["#492", "#398"] {
         assert!(open.contains(want), "the Still open section never names {want}: {open}");
     }
 }

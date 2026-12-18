@@ -487,3 +487,132 @@ fn issue_512_each_regenerated_report_has_the_load_next_to_its_table() {
         assert!(line.contains("pvec-g31-") && line.chars().any(|c| c.is_ascii_digit()), "{name}: {line}");
     }
 }
+
+const RELEASE_COMMIT: &str = "545cb7b406c7c8920dd5058c08e0d5e5a75493e3";
+
+fn g37_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench/g37")
+}
+
+fn commits_of(text: &str, name: &str) -> std::collections::BTreeSet<String> {
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
+    let at = header.iter().position(|h| *h == "commit").unwrap_or_else(|| panic!("{name}: no commit column"));
+    lines.map(|l| l.split(',').nth(at).expect("a commit").to_string()).collect()
+}
+
+#[test]
+fn issue_515_every_g37_pass_has_its_load_samples_and_none_is_above_two() {
+    let files = [
+        "baseline/linux-aarch64/geometry.load.samples",
+        "baseline/linux-aarch64/layout.load.samples",
+        "baseline/linux-aarch64/progressive.load.samples",
+        "baseline/step/linux-aarch64/load.samples",
+        "baseline/linux-aarch64/tier0-cost.load.samples",
+        "baseline/linux-aarch64/identity.load.samples",
+    ];
+    for f in files {
+        let path = g37_dir().join(f);
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let run = LoadRun::parse(&text).unwrap_or_else(|e| panic!("{f}: {e}"));
+        let worst = run.samples.iter().map(|s| s.1).fold(0.0, f64::max);
+        assert!(run.quiet(), "{f}: a sample reads {worst}, a job above load 2 is thrown away, not committed");
+    }
+}
+
+#[test]
+fn issue_515_every_g37_row_and_every_report_row_names_the_release_commit_clean() {
+    let mut stack = vec![g37_dir()];
+    let mut files = Vec::new();
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "csv") {
+                files.push(p);
+            }
+        }
+    }
+    files.sort();
+    assert!(files.len() >= 5, "only {} CSV files under docs/bench/g37", files.len());
+    for p in files {
+        let text = fs::read_to_string(&p).expect("a CSV");
+        let commits = commits_of(&text, &p.display().to_string());
+        assert_eq!(commits.len(), 1, "{}: {commits:?}", p.display());
+        assert_eq!(commits.iter().next().map(String::as_str), Some(RELEASE_COMMIT), "{}", p.display());
+    }
+    for name in REPORTS {
+        let commits = commits_of(&csv(name), name);
+        assert_eq!(commits.len(), 1, "{name}.csv: {commits:?}");
+        assert_eq!(commits.iter().next().map(String::as_str), Some(RELEASE_COMMIT), "{name}.csv");
+    }
+    assert!(read("BASELINE.md").contains(RELEASE_COMMIT), "BASELINE.md does not name the release commit");
+}
+
+#[test]
+fn issue_515_each_regenerated_report_has_the_g37_load_next_to_its_table() {
+    for name in ["GEOMETRY.md", "STEP_COMPARISON.md", "LAYOUT.md", "PROGRESSIVE.md"] {
+        let doc = read(name);
+        let line = doc
+            .lines()
+            .find(|l| l.starts_with("In-container load (G3.7):"))
+            .unwrap_or_else(|| panic!("{name} has no In-container load (G3.7) line"));
+        assert!(
+            line.contains("pvec-g37-release-") && line.chars().any(|c| c.is_ascii_digit()),
+            "{name}: {line}"
+        );
+        assert!(doc.contains("545cb7b"), "{name} never names the release commit");
+    }
+}
+
+#[test]
+fn issue_515_the_moved_since_the_baseline_table_has_every_quantity_the_issue_names() {
+    let doc = read("BASELINE.md");
+    let section = doc.split("## G3.7").nth(1).unwrap_or_else(|| panic!("no G3.7 section in BASELINE.md"));
+    let table = section.split("### Moved since the E1.4 baseline").nth(1).expect("the moved table");
+    for want in [
+        "bytes copied per block",
+        "buffers per block",
+        "allocations per curve",
+        "bytes per viewport",
+        "Tier 0 time, 5mbit-100ms",
+        "Tier 0 time, 25mbit-50ms",
+        "Tier 0 time, 100mbit-20ms",
+        "refinement time, 5mbit-100ms",
+        "refinement time, 25mbit-50ms",
+        "refinement time, 100mbit-20ms",
+        "writer peak",
+        "conversion peak",
+        "failed experiments",
+    ] {
+        assert!(table.to_lowercase().contains(&want.to_lowercase()), "the moved table has no row for {want}");
+    }
+    for want in
+        ["directory bytes at open", "page reads", "stored bytes per entity", "id map bytes per entity"]
+    {
+        assert!(section.contains(want), "the G3.7 section has no identity row for {want}");
+    }
+}
+
+#[test]
+fn issue_515_the_copy_and_buffer_counters_are_in_the_release_rows_and_in_the_e14_baseline_rows() {
+    let bench = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench");
+    for (path, commit) in [
+        ("g37/baseline/linux-aarch64/memory.rows.csv", RELEASE_COMMIT),
+        ("e14c/linux-aarch64/memory.rows.csv", "c7650a9461fdc03692659366e7140449bea94897"),
+    ] {
+        let text = fs::read_to_string(bench.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(commits_of(&text, path).into_iter().collect::<Vec<_>>(), [commit], "{path}");
+        let mut lines = text.lines();
+        let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
+        let col = |n: &str| header.iter().position(|h| *h == n).unwrap_or_else(|| panic!("{path}: no {n}"));
+        let (entry, metric) = (col("entry"), col("metric"));
+        let rows: Vec<Vec<&str>> = lines.map(|l| l.split(',').collect()).collect();
+        for e in ["architectural-1e5", "spline-heavy-1e5", "architectural-1e6"] {
+            for m in ["cache_misses", "copied_source", "copied_decode", "buffers", "recycled"] {
+                assert!(rows.iter().any(|r| r[entry] == e && r[metric] == m), "{path}: no {m} row for {e}");
+            }
+        }
+    }
+}

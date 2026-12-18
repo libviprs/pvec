@@ -252,3 +252,103 @@ This is the same host, image, compiler and generic aarch64 target as P8, and 10 
 What the arm documents record: commit, dirty false (a `git archive` of the commit), the overlay for main-old-geometry (the 2439e1c `benches/geometry.rs` swapped into the fc956d7 tree), image, rustc, release profile, the load samples. They are not G3.1 store documents: the run kept the queue log and raw output but not arch, CPU model, kernel or emulation, so those fields read `not_recorded` in `run.kv` and I did not backfill them from the G3.1 documents of the same host. The aarch64 and not-emulated reading rests on the build (`linux/arm64` image, aarch64 binaries) and was not captured by the run. The P8 rows' era is the e7b777f commit above.
 
 SoA decode has no timed arm: the P8 arm read 73,788 MiB/s, implausible for a decode of 4.74 MB of encoded blocks and not reproduced by the E1.4 harness, which read 153.0M entities per second at c7650a9 (the E1.4 report, `e14/baseline-rerun`) and 152.8M at the G3.1 baseline b3f8a970 (see LAYOUT.md); the layout row is judged on the b3f8a970 reading. No threshold moves.
+
+
+## G3.7 release-commit turn of 2026-12-18 (issue 515)
+
+Part of #515. One pin for every timed job: the release commit `545cb7b406c7c8920dd5058c08e0d5e5a75493e3` (the head of the 0.2.0 bump PR, pvec#540, branch `e45-bump-0.2.0`, clean tree; `git diff ff289d7 545cb7b -- crates/*/src Cargo.toml Cargo.lock` is empty). Every job ran from a clean checkout of that commit (`git status` empty, and `tools/g37-extra.sh` and `tools/rss-peak.py`, which the PR adds, copied in untracked) through the bench queue on MERCURY (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1, lock hash `d1ebf6dc5a71359b`, corpus digest `9df09435a433a1d2`, the same lock as the G3.1 turn), one job at a time, and the load was sampled every 10 seconds inside the container through every pass. The settle loop of the chain waited for an in-container load under 1.5, an empty queue and no foreign container before each job, and a watcher looked at `docker ps` on MERCURY every 15 seconds and stopped the job if a foreign container stayed for three looks. Nothing was stopped and no committed pass was above load 2: every pass ran once, except the migrate job (see below). The host was free of other work at every check (queue empty, no foreign container, in-container load 0.06 to 1.65 before each job). One thing of mine touched MERCURY during a turn: at about 00:31Z, in the layout turn, I started one container for under a second (`docker run --rm pvec-rust:1.99.1 which python3`) to see whether the image has python, and the layout samples read 1.79 at most, so no sample of that pass is above 2 either way. Rows: `docs/bench/g37/baseline/linux-aarch64/` (the step rows are in `g37/baseline/step/linux-aarch64/`), the sealed documents in `g37/archive/`. The G3.1 rows of `b3f8a97` stay in `g31/` as history, and so does the A/A pair of G3.1: `rules.toml` is not rewritten, because a baseline at one commit says nothing about the spread of two.
+
+| Job | Start (Z) | Samples | Minutes | Mean load | Max load | Notes |
+|---|---|---|---|---|---|---|
+| `pvec-g37-release-geometry` | 2026-12-18T00:24Z | 18 | 3 | 1.01 | 1.03 | one run |
+| `pvec-g37-release-layout` | 2026-12-18T00:29Z | 62 | 10 | 1.10 | 1.79 | one run |
+| `pvec-g37-release-progressive` | 2026-12-18T01:11Z | 32 | 5 | 1.08 | 1.32 | one run, raster rows included |
+| `pvec-g37-release-tier0-cost` | 2026-12-18T01:17Z | 9 | 1 | 1.44 | 1.78 | `spline-heavy-1e5`, sample of 50 curves per kind |
+| `pvec-g37-release-identity` | 2026-12-18T01:19Z | 8 | 1 | 1.48 | 1.79 | writer at 1e6 and 4e6 entities with identity off, first and second, and `identity_read` |
+| `pvec-g37-release-step` | 2026-12-18T01:21Z | 313 | 52 | 1.02 | 1.94 | 29 entries forward, three arms; the OCCT evaluator runs of the Part 21 arm are outside the sampled window |
+| `pvec-g37-release-migrate` | 2026-12-18T02:26Z | 1 | 0 | 1.09 | 1.09 | `pvec migrate --layout old` on `architectural-1e7`, peak resident set of the child (the one pass has one load sample) |
+
+`pvec-g37-release-migrate` (the last row of the table) is the conversion peak: `pvec migrate --layout old` on `architectural-1e7` (178,890,912 bytes) finished with `rc=0 maxrss_kib=702220` (686 MiB), the output is valid (1615 blocks, 10,000,000 entities, 0 skipped), against 702,372 KiB in `docs/MIGRATION.md` (a MacBook container, 6 GiB), so it moved by -0.02 percent. The first pass of this job (the job started at 02:22:04Z and got its turn at 02:24:01Z, six seconds) did not capture the peak line because the wrapper prints it on stdout, which the script sent to the JSON file; its load samples are in `515-logs` only and nothing of it is committed. The second pass is the committed one. The artefact is built before the queue turn by `harness memory`, which is a build step and not a timing.
+
+Noise in the spread rows. These passes are noisier than the G3.1 ones, in their spread rows, which the load samples (all clean) do not show: layout decode `pass_s_spread` has a median of 7.9 percent against 2.3 in the G3.1 baseline, with 18 of 45 rows above 10 percent against 1; geometry has 39 of 157 spread rows above 10 percent against 6, the widest at 637 percent (`line/chain-offset` `derivative_ns_spread`); the progressive spread rows match G3.1 (median 1.89 against 1.88). The in-container sampler cannot see what competes with the VM on the macOS side of the host. The medians, the verdicts and the moved table do not depend on it: the table uses only progressive, step and count rows, and the cubic moved 1.35 percent against a rules spread of 1.79. The bspline3 flip is told in GEOMETRY.md: the G3.1 prototype reading of 29.1 ns was the odd one against its own A/A pair (24.20 and 23.44 ns).
+
+### What the pin is
+
+`git diff ff289d7 545cb7b -- 'crates/*/src' Cargo.toml Cargo.lock` is empty (ff289d7 is the commit that bumped the nine manifests; the commits after it touch only tests and documents), so the code under test is the code of the bump. The lock hash differs from the G3.1 one (`03ab2464c605959b`) because the bump rewrote the nine versions in `Cargo.lock`. `git diff 545cb7b <this PR> -- 'crates/*/src' Cargo.toml Cargo.lock` is empty too: the only change to a bench source is `crates/pvec-bench/benches/harness.rs`, which gained the six `ReadStats` counters in its `memory` rows for the counter table below.
+
+### Moved since the E1.4 baseline
+
+The baseline is the E1.4 run at `c7650a9` (`e14/baseline-rerun` for layout and geometry, `e14/baseline` for progressive, `e14c` for the counters, and the quiet step rows of the E1.4 reruns in `e14b/baseline/step`, because the first E1.4 step baseline was disturbed and is not a baseline). Every row says whether it moved, and nothing here is a verdict: the timing margins are the ones of the G3.1 A/A pair, and the times of the progressive rows are a model of the network plus measured CPU, so a move of a few percent in them is inside the spread that `rules.toml` records and is not a claim. Counts, bytes and allocations are exact. I computed the table from the committed rows of both runs (the same rows the sealed documents carry), not from the report data of libviprs-bench, because that data has no row for the copy counters; `tools/report/build-data.mjs` over the store with the five new documents exits 0.
+
+| Quantity | E1.4 baseline (c7650a9) | Release commit (545cb7b) | Change |
+|---|---|---|---|
+| bytes copied per block, architectural-1e5 (blocks fetched 23 and 23) | 289,515 | 289,515 | unchanged |
+| buffers per block, architectural-1e5 | 2.087 | 2.087 | unchanged |
+| bytes copied per block, spline-heavy-1e5 (blocks fetched 603 and 603) | 55,347 | 55,347 | unchanged |
+| buffers per block, spline-heavy-1e5 | 2.003 | 2.003 | unchanged |
+| bytes copied per block, architectural-1e6 (blocks fetched 167 and 167) | 397,825 | 397,825 | unchanged |
+| buffers per block, architectural-1e6 | 2.018 | 2.018 | unchanged |
+| allocations per curve, tessellate (worst of 40 rows) | 1 | 1 | unchanged |
+| allocations per curve, through the facade (worst of 40 rows) | 22 | 22 | unchanged |
+| allocations per curve, building an owned curve (worst of 7 kinds) | not taken at E1.4 (the rows came with #398) | 8 | n/a |
+| bytes per viewport (shipped layout, mean of 200 viewports), architectural-1e5 | 912,856 | 912,856 | unchanged |
+| bytes per viewport (shipped layout, mean of 200 viewports), spline-heavy-1e5 | 1,983,230 | 1,983,230 | unchanged |
+| bytes per viewport (shipped layout, mean of 200 viewports), architectural-1e6 | 2,907,460 | 2,907,460 | unchanged |
+| bytes per viewport (shipped layout, mean of 200 viewports), spline-heavy-1e6 | 6,522,133 | 6,522,133 | unchanged |
+| Tier 0 time, 5mbit-100ms, architectural-1e6 | 1.624 | 1.618 | -0.34% |
+| refinement time, 5mbit-100ms, architectural-1e6 (full) | 8.955 | 8.906 | -0.54% |
+| Tier 0 time, 25mbit-50ms, architectural-1e6 | 0.4524 | 0.4469 | -1.23% |
+| refinement time, 25mbit-50ms, architectural-1e6 (full) | 1.975 | 1.927 | -2.47% |
+| Tier 0 time, 100mbit-20ms, architectural-1e6 | 0.1503 | 0.1447 | -3.70% |
+| refinement time, 100mbit-20ms, architectural-1e6 (full) | 0.5842 | 0.5355 | -8.34% |
+| Tier 0 time, 5mbit-100ms, spline-heavy-1e6 | 27.593 | 27.523 | -0.25% |
+| refinement time, 5mbit-100ms, spline-heavy-1e6 (full) | 32.292 | 32.257 | -0.11% |
+| Tier 0 time, 25mbit-50ms, spline-heavy-1e6 | 5.727 | 5.657 | -1.22% |
+| refinement time, 25mbit-50ms, spline-heavy-1e6 (full) | 6.622 | 6.587 | -0.53% |
+| Tier 0 time, 100mbit-20ms, spline-heavy-1e6 | 1.544 | 1.475 | -4.53% |
+| refinement time, 100mbit-20ms, spline-heavy-1e6 (full) | 1.727 | 1.691 | -2.08% |
+| step viewport p95 (ms), pvec arm, architectural-1e3 | 0.1323 | 0.1334 | 0.78% |
+| step viewport p95 (ms), step-hdf arm, architectural-1e3 | 1.736 | 1.768 | 1.84% |
+| step viewport p95 (ms), pvec arm, architectural-1e5 | 13.172 | 13.068 | -0.79% |
+| step viewport p95 (ms), step-hdf arm, architectural-1e5 | 28.537 | 29.285 | 2.62% |
+| wasm size, gzipped (bytes), pvec stand-in | 92894 | 92842 | -0.06% |
+| writer peak (resident set, 64 MiB budget, identity off), 1,000,000 entities | 83,016 KiB (`identity-timings.txt`, taken at e34bc88 and not at c7650a9) | 83,016 KiB | unchanged |
+| writer peak, 4,000,000 entities | 83,260 KiB | 83,292 KiB | +0.04% |
+| conversion peak (`pvec migrate --layout old`, `architectural-1e7`) | 702,372 KiB (`docs/MIGRATION.md`, MacBook container, 6 GiB) | 702,220 KiB | see the paragraph above |
+| failed experiments | the six listed below | the same six, none re-run | unchanged: they are results, not rows |
+
+bytes copied per block is (`copied_source` + `copied_decode`) over the blocks fetched (`cache_misses`), buffers per block is `buffers` over the same count, both from the reader's own counters over the 200 viewports of one warm reader (`harness memory`). The counters were added in #333 and are in the code of both commits, but no harness row read them: the `memory` subcommand of `harness` printed requests, bytes asked and cache counters only. This PR adds the six counters to those rows (`crates/pvec-bench/benches/harness.rs`, `benches` and not `src`) and takes them at both commits from fenced MacBook containers (2 CPU, 3 GB, arm64, not timed; the cgroup peak in the same rows is of that container and is not a MERCURY number): the baseline rows (`e14c/linux-aarch64/memory.rows.csv`) are `c7650a9` with the same six lines patched in, the release rows (`g37/baseline/linux-aarch64/memory.rows.csv`) are `545cb7b` with the file of this PR. Both read the same on three entries, so the reader copies and allocates exactly what it did at E1.4.
+
+The six failed experiments, each in its own report and untouched by this turn: capability 31 (leaf and payload blocks, #344) measured and withdrawn before any release (`LEAF-GATE.md`, #488), the borrowed block walk (#339 and #398) failed its 15 percent gate by a factor of 36 to 75 and is not built (`GEOMETRY.md`, `walk-build-share-15pct`), the release-profile cells (#341) none of which met the rule (`PROFILES.md`), the mmap source (#342) never faster than read-at (`DECISION-GATE.md`), the whole-chunk layouts (#518 and #522) of which none of 48 points passes both halves of the index gate (`WHOLE-CHUNK.md`), and the bezier `point_at` move of #513, which is not the code (`g32/`).
+
+### Identity rows
+
+The identity rows the freeze record reads, at the release commit: directory bytes at open are `bytes_directory` of the progressive rows: architectural-1e5 6344, spline-heavy-1e5 47864, architectural-1e6 19952, spline-heavy-1e6 436832 bytes (the same at E1.4); page reads are the id pages a box select touches, from `identity-counts.csv`: with the entities in entity order a box of side 0.125 of the drawing touches 1.84 (architectural-1e5), 2.22 (mep-1e5), 2.14 (industrial-1e5) and 1.38 (spline-heavy-1e5) of the 4 id pages, and 5.82 (architectural-1e6) and 5.4 (spline-heavy-1e6) of 31; in Hilbert order 1.72, 2.08, 1.86, 1.38, 4.76 and 3.16. stored bytes per entity of the id pages are 12 with codec 0, 1.68 deflated on `two-revisions` (0.11 with delta and deflate) and 1.54 to 1.59 deflated on `revision-chain`. id map bytes per entity are 30.00004 (30,000,040 bytes at 1,000,000 entities and 120,000,040 at 4,000,000, `identity-timings.txt`). `the_identity_cost_rows_are_the_counted_rows_of_the_committed_corpora` (`issue_e38_identity_counts.rs`) is green at the release commit, so the counted rows of `identity-counts.csv` are the rows of this code. The timed identity rows of this turn (`g37/baseline/linux-aarch64/identity-timings.txt`): the writer peak is 83,016 to 83,292 KiB with identity off, first and second revision at both sizes, the artefacts have the same sha256 as at e34bc88, `identity_table_s` is 0.039 s at 1,000,000 entities and 0.141 s at 4,000,000 (0.030 and 0.114 at e34bc88), `resolve_ns` 1,042 and 7,250 (1,083 and 8,167). The 10^8 row of `identity-1e8.txt` is not re-taken (about three hours of queue, and its peak is a spill-budget figure).
+
+### Prefetch, tier 0 cost and the reports not re-taken
+
+The prefetch model (`harness prefetch`, counts and a model, not a timing) was re-run for the three entries on the arm64 MacBook container at the release commit: all 156 rows of `prefetch.csv` on `linux-aarch64` are identical, so the file stays as it is (`g37/baseline/linux-aarch64/prefetch-model.txt` holds the run). The Tier 0 cost of `spline-heavy-1e5` (`tier0-cost.rows.csv`, sample of 50 curves per kind): b_spline_curve 24.0 ms a curve (27.1 ms in `e376` at 89b94b3), rational_b_spline_curve 19.8 ms (22.7), ellipse 5.40 ms (6.11), trimmed_curve 58.8 ns (67.5), line 13.3 ns (15.8), polyline 7.5 ns (8.3), all lower, and none of them has a margin in `rules.toml`, so none is a verdict.
+
+### Archived and reported
+
+The five CSV runs went through `storage-aggregate --check`, `--archive` and `--verify` of libviprs-bench main (1fc0507), built in a scratch tree on the arm64 MacBook (dev profile, core from the libviprs tree of the G3.1 turn), and every document verifies on all four digests. The sealed documents are in `docs/bench/g37/archive/<suite>/` (the same file names as in libviprs-bench `archive/<suite>/`, where the companion PR files them). The exporter left the same gaps as in G3.1 and I patched them the same way, none of which hides a number: the geometry id `pvec/synthetic` became the seven curves of `bench/suites.json` with the blob sha of `geometry_bench.rs` at the pin, the artefact pseudo-fixture of the step run is dropped, the derived raster entries (`architectural-1e6+r10`, `a0-300dpi`) carry the corpus digest of `architectural-1e6` joined to the blob sha of `raster_bench.rs`, the 22 step fixtures with no digest take the sha256 of their entry in `corpus.lock.json`, and rows whose value JavaScript prints in exponent form (28 in geometry, 2 in layout, 36 in progressive) are in `outOfPlainRange` with the plain decimal, as the legacy import does. The writer and reader rows of `identity-timings.txt`, the migrate line and the prefetch check are text, not rows of a suite, so their raw files are committed and their sha256 are in the table below.
+
+| Suite | Role | Run id | Document digest |
+|---|---|---|---|
+| pvec-geometry | baseline | `20261218T002453Z-545cb7b406c7c8920dd5058c08e0d5e5a75493e3-db959c6e` | `sha256:f0739287c73024b7` |
+| pvec-layout | baseline | `20261218T002908Z-545cb7b406c7c8920dd5058c08e0d5e5a75493e3-db959c6e` | `sha256:7524f6a026636739` |
+| pvec-progressive | baseline | `20261218T011143Z-545cb7b406c7c8920dd5058c08e0d5e5a75493e3-db959c6e` | `sha256:9c0bac5cc1647ecc` |
+| pvec-step | baseline | `20261218T012145Z-545cb7b406c7c8920dd5058c08e0d5e5a75493e3-db959c6e` | `sha256:ba8601621cea3a9a` |
+| pvec-tier0-cost | baseline | `20261218T011722Z-545cb7b406c7c8920dd5058c08e0d5e5a75493e3-db959c6e` | `sha256:dd1ad5dde24c75c9` |
+
+
+| Raw file | sha256 |
+|---|---|
+| `g37/baseline/linux-aarch64/identity-timings.txt` | `bf771c4c75b1f7ee998f1eb1973ce83bbada58f4d0ac9c0b93032d8e1fe29160` |
+| `g37/baseline/linux-aarch64/migrate-1e7.txt` | `ee7c87393dc3f7d7f1326cdb38ec854939aab066bb9ac01df17048e80b16c9d5` |
+| `g37/baseline/linux-aarch64/prefetch-model.txt` | `5ec2880df32d84f788f3dec439c0955e8f057f809f4078413c5d90f076024c74` |
+
+
+### What is not here
+
+No x86_64 row (no amd64 benchmark host is named), no A/A pair at this commit (the margins are G3.1's), no 10^8 identity row, and no `rules.toml` change. Nothing in `tools/gate.sh`, a hook or a workflow calls any of these jobs.

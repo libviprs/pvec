@@ -1,6 +1,6 @@
 [package]
 name = "pvec-codec"
-version = "0.1.0"
+version = "0.2.0"
 description = "Semantic geometry codecs: PVec curves to the type-batched block payload of ADR 0004 and back"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,10 +11,10 @@ repository.workspace = true
 publish = true
 
 [dependencies]
-pvec-capabilities = { path = "../pvec-capabilities", version = "=0.1.0" }
-pvec-entity = { path = "../pvec-entity", version = "=0.1.0" }
-pvec-geometry = { path = "../pvec-geometry", version = "=0.1.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.1.0" }
+pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.0" }
+pvec-entity = { path = "../pvec-entity", version = "=0.2.0" }
+pvec-geometry = { path = "../pvec-geometry", version = "=0.2.0" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
 
 [lints]
 workspace = true

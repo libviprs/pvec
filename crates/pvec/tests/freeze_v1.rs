@@ -93,7 +93,7 @@ fn a_row_is_accepted_red_only_by_an_adr_addendum_that_the_row_quotes_and_a_resul
         assert!(row[3].contains("addendum of issue"), "{}: the row names no addendum: {row:?}", row[0]);
         assert!(row[3].contains("the red is accepted for v1"), "{}: {row:?}", row[0]);
         let files: Vec<&str> = row[3]
-            .split(|c: char| c == ';' || c == ' ' || c == ',' || c == '(' || c == ')')
+            .split([';', ' ', ',', '(', ')'])
             .filter(|f| f.starts_with("docs/bench/") && f.ends_with(".md"))
             .collect();
         assert!(

@@ -1,0 +1,2064 @@
+## arc-seam-001.hdf.kv
+cold_open_ms=0.09670699999999999
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.209 ms / chunk 65536 + shuffle + deflate 6: p95 0.226 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.222 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12320
+viewport_bytes_max=8008
+viewport_p50_ms=0.195122
+viewport_p95_ms=0.208622
+## arc-seam-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.09991499999999999
+peak_rss_kib=12880
+viewport_bytes_max=5265
+viewport_p50_ms=0.205706
+viewport_p95_ms=0.221996
+## arc-seam-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.113456
+peak_rss_kib=12560
+viewport_bytes_max=15570
+viewport_p50_ms=0.21162199999999998
+viewport_p95_ms=0.22608
+## arc-seam-001.hdfr.contiguous.kv
+cold_open_ms=0.09670699999999999
+peak_rss_kib=12320
+viewport_bytes_max=8008
+viewport_p50_ms=0.195122
+viewport_p95_ms=0.208622
+## arc-seam-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000498117
+write_s chunk 65536 + shuffle + deflate 6=0.00070899
+write_s contiguous=0.001832307
+## arc-seam-001.occt.kv
+lift_ms=0.466
+read_ms=2.984
+edges=1
+peak_rss_kib=69036
+## arc-seam-001.part21.kv
+read_ms=0.02225
+scan_checksum=1d2bb332d36f5d6a
+scan_instances=9
+scan_ms=0.046374
+scan_parameters=52
+scan_peak_rss_kib=2236
+## arc-seam-001.prepare.kv
+entities=1
+geometry=26a3763933294cda
+part21_bytes=801
+part21_deflate_bytes=509
+pvec_bytes=416
+pvec_deflate_bytes=416
+pvec_lz4_bytes=416
+## arc-seam-001.pvec.kv
+cold_open_ms=0.00275
+cold_open_ms_p95=0.003083
+cold_open_ms_p99=0.004542
+cold_open_ms_spread=0.6821818181818182
+peak_rss_kib=3072
+viewport_bytes_max=526
+viewport_bytes_p95=526
+viewport_p50_ms=0.006583
+viewport_p95_ms=0.007083
+viewport_p99_ms=0.011999
+viewport_ranges_max=3
+## architectural-1e3.hdf.kv
+cold_open_ms=0.099457
+compressed_bytes=60059
+contiguous_bytes=88616
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 1.768 ms / chunk 65536 + shuffle + deflate 6: p95 2.325 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 2.299 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12892
+viewport_bytes_max=92242
+viewport_p50_ms=0.682449
+viewport_p95_ms=1.768183
+## architectural-1e3.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.299621
+peak_rss_kib=13060
+viewport_bytes_max=63871
+viewport_p50_ms=1.09636
+viewport_p95_ms=2.298717
+## architectural-1e3.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.365161
+peak_rss_kib=13268
+viewport_bytes_max=101386
+viewport_p50_ms=1.101901
+viewport_p95_ms=2.324967
+## architectural-1e3.hdfr.contiguous.kv
+cold_open_ms=0.099457
+peak_rss_kib=12892
+viewport_bytes_max=92242
+viewport_p50_ms=0.682449
+viewport_p95_ms=1.768183
+## architectural-1e3.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=60059
+bytes chunk 65536 + shuffle + deflate 6=98528
+bytes contiguous=88616
+entities=1000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.002319634
+write_s chunk 65536 + shuffle + deflate 6=0.002391883
+write_s contiguous=0.001496853
+## architectural-1e3.occt.kv
+lift_ms=3.943
+read_ms=30.595
+edges=1000
+peak_rss_kib=72420
+## architectural-1e3.part21.kv
+read_ms=0.153581
+scan_checksum=4c2991b53b3594cc
+scan_instances=5000
+scan_ms=1.217566
+scan_parameters=29548
+scan_peak_rss_kib=2544
+## architectural-1e3.prepare.kv
+entities=1000
+geometry=3803c20a0c2e5593
+part21_bytes=246904
+part21_deflate_bytes=50585
+pvec_bytes=19584
+pvec_deflate_bytes=19480
+pvec_lz4_bytes=28176
+## architectural-1e3.pvec.kv
+cold_open_ms=0.0037500000000000003
+cold_open_ms_p95=0.003959
+cold_open_ms_p99=0.005084
+cold_open_ms_spread=0.40026666666666666
+peak_rss_kib=3072
+viewport_bytes_max=23407
+viewport_bytes_p95=23407
+viewport_p50_ms=0.12404000000000001
+viewport_p95_ms=0.133373
+viewport_p99_ms=0.14274799999999999
+viewport_ranges_max=5
+## architectural-1e5.hdf.kv
+cold_open_ms=0.620867
+compressed_bytes=4575959
+contiguous_bytes=8062146
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 29.285 ms / chunk 65536 + shuffle + deflate 6: p95 7925.200 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 68.149 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=39784
+viewport_bytes_max=8066662
+viewport_p50_ms=7.826181
+viewport_p95_ms=29.284751
+## architectural-1e5.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=17.19693
+peak_rss_kib=43024
+viewport_bytes_max=4767776
+viewport_p50_ms=31.290732000000002
+viewport_p95_ms=68.149258
+## architectural-1e5.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=20.260171
+peak_rss_kib=43384
+viewport_bytes_max=2212680386
+viewport_p50_ms=2100.57253
+viewport_p95_ms=7925.200379999999
+## architectural-1e5.hdfr.contiguous.kv
+cold_open_ms=0.620867
+peak_rss_kib=39784
+viewport_bytes_max=8066662
+viewport_p50_ms=7.826181
+viewport_p95_ms=29.284751
+## architectural-1e5.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4764121
+bytes chunk 65536 + shuffle + deflate 6=4575959
+bytes contiguous=8062146
+entities=100000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.163685699
+write_s chunk 65536 + shuffle + deflate 6=0.18531314
+write_s contiguous=0.016600095
+## architectural-1e5.occt.kv
+lift_ms=433.353
+read_ms=9625.556
+edges=100000
+peak_rss_kib=377188
+## architectural-1e5.part21.kv
+read_ms=18.148951
+scan_checksum=849276d05ff9d552
+scan_instances=502525
+scan_ms=125.054141
+scan_parameters=2974143
+scan_peak_rss_kib=37840
+## architectural-1e5.prepare.kv
+entities=100000
+geometry=925c8a46b1786659
+part21_bytes=27302184
+part21_deflate_bytes=5145801
+pvec_bytes=1810416
+pvec_deflate_bytes=1789976
+pvec_lz4_bytes=2850408
+## architectural-1e5.pvec.kv
+cold_open_ms=0.004208
+cold_open_ms_p95=0.004459
+cold_open_ms_p99=0.0053750000000000004
+cold_open_ms_spread=0.28730988593155915
+peak_rss_kib=10968
+viewport_bytes_max=1814235
+viewport_bytes_p95=1799975
+viewport_p50_ms=8.485588
+viewport_p95_ms=13.067732
+viewport_p99_ms=13.37556
+viewport_ranges_max=6
+## artefact.kv
+pvec_wasm_bytes=228364
+pvec_wasm_gz_bytes=92842
+hdf_wasm_bytes=482547
+hdf_wasm_gz_bytes=152677
+## bezier-d3-001.hdf.kv
+cold_open_ms=0.111623
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.292 ms / chunk 65536 + shuffle + deflate 6: p95 0.330 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.316 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12868
+viewport_bytes_max=9986
+viewport_p50_ms=0.279913
+viewport_p95_ms=0.291829
+## bezier-d3-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10103999999999999
+peak_rss_kib=12612
+viewport_bytes_max=8045
+viewport_p50_ms=0.306037
+viewport_p95_ms=0.315954
+## bezier-d3-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.10304
+peak_rss_kib=12700
+viewport_bytes_max=30061
+viewport_p50_ms=0.319537
+viewport_p95_ms=0.33024600000000004
+## bezier-d3-001.hdfr.contiguous.kv
+cold_open_ms=0.111623
+peak_rss_kib=12868
+viewport_bytes_max=9986
+viewport_p50_ms=0.279913
+viewport_p95_ms=0.291829
+## bezier-d3-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000868363
+write_s chunk 65536 + shuffle + deflate 6=0.000738323
+write_s contiguous=0.001200483
+## bezier-d3-001.occt.kv
+lift_ms=0.366
+read_ms=0.986
+edges=1
+peak_rss_kib=69044
+## bezier-d3-001.part21.kv
+read_ms=0.030542
+scan_checksum=4b60e7f92abe5cb5
+scan_instances=9
+scan_ms=0.015000000000000001
+scan_parameters=61
+scan_peak_rss_kib=2236
+## bezier-d3-001.prepare.kv
+entities=1
+geometry=861fcb3426b1f549
+part21_bytes=834
+part21_deflate_bytes=501
+pvec_bytes=944
+pvec_deflate_bytes=904
+pvec_lz4_bytes=944
+## bezier-d3-001.pvec.kv
+cold_open_ms=0.0027089999999999996
+cold_open_ms_p95=0.0029579999999999997
+cold_open_ms_p99=0.005334
+cold_open_ms_spread=1.0000000000000002
+peak_rss_kib=3072
+viewport_bytes_max=1599
+viewport_bytes_p95=1599
+viewport_p50_ms=0.006999
+viewport_p95_ms=0.0077919999999999994
+viewport_p99_ms=0.012125
+viewport_ranges_max=3
+## bspline-d3-001.hdf.kv
+cold_open_ms=0.091584
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.303 ms / chunk 65536 + shuffle + deflate 6: p95 0.462 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.352 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12872
+viewport_bytes_max=10058
+viewport_p50_ms=0.281791
+viewport_p95_ms=0.30254099999999995
+## bspline-d3-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.108792
+peak_rss_kib=12620
+viewport_bytes_max=8075
+viewport_p50_ms=0.313166
+viewport_p95_ms=0.351583
+## bspline-d3-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.111833
+peak_rss_kib=12696
+viewport_bytes_max=30091
+viewport_p50_ms=0.323416
+viewport_p95_ms=0.461541
+## bspline-d3-001.hdfr.contiguous.kv
+cold_open_ms=0.091584
+peak_rss_kib=12872
+viewport_bytes_max=10058
+viewport_p50_ms=0.281791
+viewport_p95_ms=0.30254099999999995
+## bspline-d3-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000657616
+write_s chunk 65536 + shuffle + deflate 6=0.000733031
+write_s contiguous=0.001262316
+## bspline-d3-001.occt.kv
+lift_ms=0.399
+read_ms=0.878
+edges=1
+peak_rss_kib=69044
+## bspline-d3-001.part21.kv
+read_ms=0.050708
+scan_checksum=f4e939acb0b57ba8
+scan_instances=12
+scan_ms=0.048875
+scan_parameters=85
+scan_peak_rss_kib=2236
+## bspline-d3-001.prepare.kv
+entities=1
+geometry=9cfcc350ea7bbcd0
+part21_bytes=973
+part21_deflate_bytes=549
+pvec_bytes=984
+pvec_deflate_bytes=944
+pvec_lz4_bytes=984
+## bspline-d3-001.pvec.kv
+cold_open_ms=0.002916
+cold_open_ms_p95=0.003166
+cold_open_ms_p99=0.007917
+cold_open_ms_spread=1.7434842249657063
+peak_rss_kib=3072
+viewport_bytes_max=1679
+viewport_bytes_p95=1679
+viewport_p50_ms=0.007209
+viewport_p95_ms=0.007666999999999999
+viewport_p99_ms=0.010083
+viewport_ranges_max=3
+## bspline-d5-001.hdf.kv
+cold_open_ms=0.105042
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (chunk 4096 + shuffle + deflate 6 + latest) with a 256 MiB chunk cache; all three: contiguous: p95 0.349 ms / chunk 65536 + shuffle + deflate 6: p95 0.327 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.321 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12604
+viewport_bytes_max=8082
+viewport_p50_ms=0.3095
+viewport_p95_ms=0.32104099999999997
+## bspline-d5-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.105042
+peak_rss_kib=12604
+viewport_bytes_max=8082
+viewport_p50_ms=0.3095
+viewport_p95_ms=0.32104099999999997
+## bspline-d5-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.105417
+peak_rss_kib=12712
+viewport_bytes_max=30098
+viewport_p50_ms=0.31841600000000003
+viewport_p95_ms=0.32699900000000004
+## bspline-d5-001.hdfr.contiguous.kv
+cold_open_ms=0.09050000000000001
+peak_rss_kib=12872
+viewport_bytes_max=10122
+viewport_p50_ms=0.285916
+viewport_p95_ms=0.349082
+## bspline-d5-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000726364
+write_s chunk 65536 + shuffle + deflate 6=0.000738489
+write_s contiguous=0.001220233
+## bspline-d5-001.occt.kv
+lift_ms=0.378
+read_ms=0.947
+edges=1
+peak_rss_kib=69040
+## bspline-d5-001.part21.kv
+read_ms=0.030792
+scan_checksum=a8521506af0b8c61
+scan_instances=14
+scan_ms=0.016458
+scan_parameters=97
+scan_peak_rss_kib=2236
+## bspline-d5-001.prepare.kv
+entities=1
+geometry=809bc45df7f3867b
+part21_bytes=1049
+part21_deflate_bytes=564
+pvec_bytes=1000
+pvec_deflate_bytes=952
+pvec_lz4_bytes=1000
+## bspline-d5-001.pvec.kv
+cold_open_ms=0.0027089999999999996
+cold_open_ms_p95=0.0029170000000000003
+cold_open_ms_p99=0.013458000000000001
+cold_open_ms_spread=3.9837578442229615
+peak_rss_kib=3072
+viewport_bytes_max=1711
+viewport_bytes_p95=1711
+viewport_p50_ms=0.007042
+viewport_p95_ms=0.007791
+viewport_p99_ms=0.013042
+viewport_ranges_max=3
+## bulge-arc-001.hdf.kv
+cold_open_ms=0.10420800000000001
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.213 ms / chunk 65536 + shuffle + deflate 6: p95 0.232 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.222 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12816
+viewport_bytes_max=8088
+viewport_p50_ms=0.201208
+viewport_p95_ms=0.212749
+## bulge-arc-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.1025
+peak_rss_kib=12404
+viewport_bytes_max=5326
+viewport_p50_ms=0.211541
+viewport_p95_ms=0.22245800000000002
+## bulge-arc-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.106042
+peak_rss_kib=13024
+viewport_bytes_max=15631
+viewport_p50_ms=0.21854099999999999
+viewport_p95_ms=0.23166699999999998
+## bulge-arc-001.hdfr.contiguous.kv
+cold_open_ms=0.10420800000000001
+peak_rss_kib=12816
+viewport_bytes_max=8088
+viewport_p50_ms=0.201208
+viewport_p95_ms=0.212749
+## bulge-arc-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=2
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000496659
+write_s chunk 65536 + shuffle + deflate 6=0.000615367
+write_s contiguous=0.001147359
+## bulge-arc-001.occt.kv
+lift_ms=0.344
+read_ms=0.856
+edges=2
+peak_rss_kib=69044
+## bulge-arc-001.part21.kv
+read_ms=0.067166
+scan_checksum=1ea9d4d94ff8d66d
+scan_instances=14
+scan_ms=0.025624
+scan_parameters=82
+scan_peak_rss_kib=2236
+## bulge-arc-001.prepare.kv
+entities=2
+geometry=b313a7379597e8b7
+part21_bytes=1141
+part21_deflate_bytes=597
+pvec_bytes=472
+pvec_deflate_bytes=472
+pvec_lz4_bytes=464
+## bulge-arc-001.pvec.kv
+cold_open_ms=0.00275
+cold_open_ms_p95=0.0030410000000000003
+cold_open_ms_p99=0.003125
+cold_open_ms_spread=0.166909090909091
+peak_rss_kib=3072
+viewport_bytes_max=634
+viewport_bytes_p95=634
+viewport_p50_ms=0.006875
+viewport_p95_ms=0.007542
+viewport_p99_ms=0.014459
+viewport_ranges_max=3
+## bulge-arc-neg-001.hdf.kv
+cold_open_ms=0.095375
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.213 ms / chunk 65536 + shuffle + deflate 6: p95 0.231 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.229 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12820
+viewport_bytes_max=8088
+viewport_p50_ms=0.20041699999999998
+viewport_p95_ms=0.21262399999999998
+## bulge-arc-neg-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.110917
+peak_rss_kib=12380
+viewport_bytes_max=5304
+viewport_p50_ms=0.211291
+viewport_p95_ms=0.22916599999999998
+## bulge-arc-neg-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.110541
+peak_rss_kib=12540
+viewport_bytes_max=15609
+viewport_p50_ms=0.216666
+viewport_p95_ms=0.230749
+## bulge-arc-neg-001.hdfr.contiguous.kv
+cold_open_ms=0.095375
+peak_rss_kib=12820
+viewport_bytes_max=8088
+viewport_p50_ms=0.20041699999999998
+viewport_p95_ms=0.21262399999999998
+## bulge-arc-neg-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=2
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000491368
+write_s chunk 65536 + shuffle + deflate 6=0.000605533
+write_s contiguous=0.001140567
+## bulge-arc-neg-001.occt.kv
+lift_ms=0.347
+read_ms=0.838
+edges=2
+peak_rss_kib=69040
+## bulge-arc-neg-001.part21.kv
+read_ms=0.0415
+scan_checksum=2564566652af38a6
+scan_instances=14
+scan_ms=0.017166
+scan_parameters=82
+scan_peak_rss_kib=2232
+## bulge-arc-neg-001.prepare.kv
+entities=2
+geometry=5bbfcd703e2ffc04
+part21_bytes=1164
+part21_deflate_bytes=608
+pvec_bytes=488
+pvec_deflate_bytes=488
+pvec_lz4_bytes=480
+## bulge-arc-neg-001.pvec.kv
+cold_open_ms=0.0026249999999999997
+cold_open_ms_p95=0.004
+cold_open_ms_p99=0.004667
+cold_open_ms_spread=0.793904761904762
+peak_rss_kib=3072
+viewport_bytes_max=658
+viewport_bytes_p95=658
+viewport_p50_ms=0.006834
+viewport_p95_ms=0.007458
+viewport_p99_ms=0.009667
+viewport_ranges_max=3
+## circle-001.hdf.kv
+cold_open_ms=0.100375
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.221 ms / chunk 65536 + shuffle + deflate 6: p95 0.233 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.225 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12796
+viewport_bytes_max=7992
+viewport_p50_ms=0.20475
+viewport_p95_ms=0.220958
+## circle-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.107667
+peak_rss_kib=12876
+viewport_bytes_max=5243
+viewport_p50_ms=0.215083
+viewport_p95_ms=0.225083
+## circle-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.104709
+peak_rss_kib=12548
+viewport_bytes_max=15549
+viewport_p50_ms=0.22375
+viewport_p95_ms=0.233208
+## circle-001.hdfr.contiguous.kv
+cold_open_ms=0.100375
+peak_rss_kib=12796
+viewport_bytes_max=7992
+viewport_p50_ms=0.20475
+viewport_p95_ms=0.220958
+## circle-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000462327
+write_s chunk 65536 + shuffle + deflate 6=0.000606867
+write_s contiguous=0.001123567
+## circle-001.occt.kv
+lift_ms=0.360
+read_ms=0.786
+edges=1
+peak_rss_kib=68912
+## circle-001.part21.kv
+read_ms=0.062667
+scan_checksum=636b3abf525dd072
+scan_instances=8
+scan_ms=0.012916
+scan_parameters=41
+scan_peak_rss_kib=2236
+## circle-001.prepare.kv
+entities=1
+geometry=50cec0e6be3695fa
+part21_bytes=719
+part21_deflate_bytes=471
+pvec_bytes=416
+pvec_deflate_bytes=416
+pvec_lz4_bytes=408
+## circle-001.pvec.kv
+cold_open_ms=0.002667
+cold_open_ms_p95=0.003167
+cold_open_ms_p99=0.003792
+cold_open_ms_spread=0.437570303712036
+peak_rss_kib=3072
+viewport_bytes_max=541
+viewport_bytes_p95=541
+viewport_p50_ms=0.006667
+viewport_p95_ms=0.007333999999999999
+viewport_p99_ms=0.010125
+viewport_ranges_max=3
+## closed-by-endpoint-001.hdf.kv
+cold_open_ms=0.095875
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.297 ms / chunk 65536 + shuffle + deflate 6: p95 0.327 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.321 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12392
+viewport_bytes_max=10058
+viewport_p50_ms=0.282583
+viewport_p95_ms=0.29687399999999997
+## closed-by-endpoint-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10170799999999999
+peak_rss_kib=13064
+viewport_bytes_max=8058
+viewport_p50_ms=0.308583
+viewport_p95_ms=0.321208
+## closed-by-endpoint-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.112625
+peak_rss_kib=12700
+viewport_bytes_max=30074
+viewport_p50_ms=0.31854099999999996
+viewport_p95_ms=0.326749
+## closed-by-endpoint-001.hdfr.contiguous.kv
+cold_open_ms=0.095875
+peak_rss_kib=12392
+viewport_bytes_max=10058
+viewport_p50_ms=0.282583
+viewport_p95_ms=0.29687399999999997
+## closed-by-endpoint-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.00072574
+write_s chunk 65536 + shuffle + deflate 6=0.000735073
+write_s contiguous=0.001243024
+## closed-by-endpoint-001.occt.kv
+lift_ms=0.393
+read_ms=0.825
+edges=1
+peak_rss_kib=69040
+## closed-by-endpoint-001.part21.kv
+read_ms=0.044541
+scan_checksum=bfc437ed634b0244
+scan_instances=12
+scan_ms=0.015791
+scan_parameters=85
+scan_peak_rss_kib=2236
+## closed-by-endpoint-001.prepare.kv
+entities=1
+geometry=e915aee5a0872561
+part21_bytes=971
+part21_deflate_bytes=539
+pvec_bytes=976
+pvec_deflate_bytes=936
+pvec_lz4_bytes=976
+## closed-by-endpoint-001.pvec.kv
+cold_open_ms=0.002667
+cold_open_ms_p95=0.002916
+cold_open_ms_p99=0.004959
+cold_open_ms_spread=0.875140607424072
+peak_rss_kib=3072
+viewport_bytes_max=1655
+viewport_bytes_p95=1655
+viewport_p50_ms=0.006959
+viewport_p95_ms=0.007666000000000001
+viewport_p99_ms=0.015291999999999998
+viewport_ranges_max=3
+## closed-periodic-001.hdf.kv
+cold_open_ms=0.096208
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.295 ms / chunk 65536 + shuffle + deflate 6: p95 0.332 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.320 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12856
+viewport_bytes_max=10106
+viewport_p50_ms=0.281666
+viewport_p95_ms=0.29495699999999997
+## closed-periodic-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10091699999999999
+peak_rss_kib=12600
+viewport_bytes_max=8149
+viewport_p50_ms=0.309083
+viewport_p95_ms=0.319666
+## closed-periodic-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.103459
+peak_rss_kib=12708
+viewport_bytes_max=30165
+viewport_p50_ms=0.317541
+viewport_p95_ms=0.331624
+## closed-periodic-001.hdfr.contiguous.kv
+cold_open_ms=0.096208
+peak_rss_kib=12856
+viewport_bytes_max=10106
+viewport_p50_ms=0.281666
+viewport_p95_ms=0.29495699999999997
+## closed-periodic-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000671698
+write_s chunk 65536 + shuffle + deflate 6=0.000740447
+write_s contiguous=0.001187149
+## closed-periodic-001.occt.kv
+lift_ms=0.356
+read_ms=1.017
+edges=1
+peak_rss_kib=69104
+## closed-periodic-001.part21.kv
+read_ms=0.040166
+scan_checksum=659585a65b7d2a14
+scan_instances=14
+scan_ms=0.016458
+scan_parameters=101
+scan_peak_rss_kib=2220
+## closed-periodic-001.prepare.kv
+entities=1
+geometry=4b22a2f5e3263b46
+part21_bytes=1171
+part21_deflate_bytes=585
+pvec_bytes=1040
+pvec_deflate_bytes=1000
+pvec_lz4_bytes=1040
+## closed-periodic-001.pvec.kv
+cold_open_ms=0.002792
+cold_open_ms_p95=0.003416
+cold_open_ms_p99=0.003958
+cold_open_ms_spread=0.44770773638968453
+peak_rss_kib=3072
+viewport_bytes_max=1783
+viewport_bytes_p95=1783
+viewport_p50_ms=0.007042
+viewport_p95_ms=0.007666999999999999
+viewport_p99_ms=0.015208000000000001
+viewport_ranges_max=3
+## ellipse-001.hdf.kv
+cold_open_ms=0.09033300000000001
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.214 ms / chunk 65536 + shuffle + deflate 6: p95 0.233 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.226 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12820
+viewport_bytes_max=8024
+viewport_p50_ms=0.202958
+viewport_p95_ms=0.214416
+## ellipse-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10595800000000001
+peak_rss_kib=12880
+viewport_bytes_max=5305
+viewport_p50_ms=0.214875
+viewport_p95_ms=0.226124
+## ellipse-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.175958
+peak_rss_kib=13008
+viewport_bytes_max=15610
+viewport_p50_ms=0.222832
+viewport_p95_ms=0.233458
+## ellipse-001.hdfr.contiguous.kv
+cold_open_ms=0.09033300000000001
+peak_rss_kib=12820
+viewport_bytes_max=8024
+viewport_p50_ms=0.202958
+viewport_p95_ms=0.214416
+## ellipse-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.00051016
+write_s chunk 65536 + shuffle + deflate 6=0.00055645
+write_s contiguous=0.001097776
+## ellipse-001.occt.kv
+lift_ms=0.367
+read_ms=0.855
+edges=1
+peak_rss_kib=68912
+## ellipse-001.part21.kv
+read_ms=0.044375
+scan_checksum=a8c441213762053c
+scan_instances=8
+scan_ms=0.013458000000000001
+scan_parameters=42
+scan_peak_rss_kib=2236
+## ellipse-001.prepare.kv
+entities=1
+geometry=c02fae58f933eb73
+part21_bytes=740
+part21_deflate_bytes=479
+pvec_bytes=440
+pvec_deflate_bytes=440
+pvec_lz4_bytes=424
+## ellipse-001.pvec.kv
+cold_open_ms=0.0026249999999999997
+cold_open_ms_p95=0.003792
+cold_open_ms_p99=0.003916
+cold_open_ms_spread=0.523809523809524
+peak_rss_kib=3072
+viewport_bytes_max=591
+viewport_bytes_p95=591
+viewport_p50_ms=0.006709
+viewport_p95_ms=0.00725
+viewport_p99_ms=0.008667
+viewport_ranges_max=3
+## elliptical-arc-001.hdf.kv
+cold_open_ms=0.09787499999999999
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.213 ms / chunk 65536 + shuffle + deflate 6: p95 0.233 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.225 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12824
+viewport_bytes_max=8024
+viewport_p50_ms=0.20325000000000001
+viewport_p95_ms=0.212666
+## elliptical-arc-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10087499999999999
+peak_rss_kib=12404
+viewport_bytes_max=5294
+viewport_p50_ms=0.2155
+viewport_p95_ms=0.224708
+## elliptical-arc-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.106375
+peak_rss_kib=12548
+viewport_bytes_max=15599
+viewport_p50_ms=0.222583
+viewport_p95_ms=0.23266699999999998
+## elliptical-arc-001.hdfr.contiguous.kv
+cold_open_ms=0.09787499999999999
+peak_rss_kib=12824
+viewport_bytes_max=8024
+viewport_p50_ms=0.20325000000000001
+viewport_p95_ms=0.212666
+## elliptical-arc-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.00044966
+write_s chunk 65536 + shuffle + deflate 6=0.0005832
+write_s contiguous=0.001121401
+## elliptical-arc-001.occt.kv
+lift_ms=0.426
+read_ms=0.973
+edges=1
+peak_rss_kib=69040
+## elliptical-arc-001.part21.kv
+read_ms=0.050083
+scan_checksum=e2f898f34b2de649
+scan_instances=9
+scan_ms=0.016042
+scan_parameters=53
+scan_peak_rss_kib=2224
+## elliptical-arc-001.prepare.kv
+entities=1
+geometry=c4241f33b22bf72d
+part21_bytes=827
+part21_deflate_bytes=520
+pvec_bytes=464
+pvec_deflate_bytes=464
+pvec_lz4_bytes=448
+## elliptical-arc-001.pvec.kv
+cold_open_ms=0.00275
+cold_open_ms_p95=0.003125
+cold_open_ms_p99=0.003167
+cold_open_ms_spread=0.19709090909090923
+peak_rss_kib=3072
+viewport_bytes_max=610
+viewport_bytes_p95=610
+viewport_p50_ms=0.00675
+viewport_p95_ms=0.007333
+viewport_p99_ms=0.013249
+viewport_ranges_max=3
+## huge-coordinate-1e5.hdf.kv
+cold_open_ms=0.49537400000000004
+compressed_bytes=6615480
+contiguous_bytes=12553082
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 40.208 ms / chunk 65536 + shuffle + deflate 6: p95 3533.056 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 81.254 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=49192
+viewport_bytes_max=12557598
+viewport_p50_ms=11.448684
+viewport_p95_ms=40.207668000000005
+## huge-coordinate-1e5.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=15.41188
+peak_rss_kib=55144
+viewport_bytes_max=6855417
+viewport_p50_ms=35.435137999999995
+viewport_p95_ms=81.254232
+## huge-coordinate-1e5.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=19.76954
+peak_rss_kib=54284
+viewport_bytes_max=898276963
+viewport_p50_ms=897.4550019999999
+viewport_p95_ms=3533.0561500000003
+## huge-coordinate-1e5.hdfr.contiguous.kv
+cold_open_ms=0.49537400000000004
+peak_rss_kib=49192
+viewport_bytes_max=12557598
+viewport_p50_ms=11.448684
+viewport_p95_ms=40.207668000000005
+## huge-coordinate-1e5.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6852790
+bytes chunk 65536 + shuffle + deflate 6=6615480
+bytes contiguous=12553082
+entities=100000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.205239107
+write_s chunk 65536 + shuffle + deflate 6=0.249701012
+write_s contiguous=0.020020422
+## huge-coordinate-1e5.occt.kv
+lift_ms=769.208
+read_ms=10766.676
+edges=100000
+peak_rss_kib=429848
+## huge-coordinate-1e5.part21.kv
+read_ms=59.042629999999996
+scan_checksum=e49b43a4c9489a41
+scan_instances=669490
+scan_ms=186.905245
+scan_parameters=4117928
+scan_peak_rss_kib=51724
+## huge-coordinate-1e5.prepare.kv
+entities=100000
+geometry=fb9a1944f92d50c0
+part21_bytes=41507354
+part21_deflate_bytes=9330398
+pvec_bytes=3925696
+pvec_deflate_bytes=3590704
+pvec_lz4_bytes=5115680
+## huge-coordinate-1e5.pvec.kv
+cold_open_ms=0.005666
+cold_open_ms_p95=0.007791
+cold_open_ms_p99=0.014292
+cold_open_ms_spread=1.5370631839039886
+peak_rss_kib=14224
+viewport_bytes_max=3929518
+viewport_bytes_p95=3691270
+viewport_p50_ms=15.126136
+viewport_p95_ms=21.286207
+viewport_p99_ms=24.576617
+viewport_ranges_max=7
+## industrial-1e5.hdf.kv
+cold_open_ms=0.462788
+compressed_bytes=6271854
+contiguous_bytes=9253700
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 42.382 ms / chunk 65536 + shuffle + deflate 6: p95 4661.075 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 86.293 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=42528
+viewport_bytes_max=9258216
+viewport_p50_ms=11.569283
+viewport_p95_ms=42.381747
+## industrial-1e5.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=18.669895999999998
+peak_rss_kib=47580
+viewport_bytes_max=6402649
+viewport_p50_ms=38.350781
+viewport_p95_ms=86.293466
+## industrial-1e5.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=19.215179999999997
+peak_rss_kib=46444
+viewport_bytes_max=1149361655
+viewport_p50_ms=1194.9374779999998
+viewport_p95_ms=4661.075244
+## industrial-1e5.hdfr.contiguous.kv
+cold_open_ms=0.462788
+peak_rss_kib=42528
+viewport_bytes_max=9258216
+viewport_p50_ms=11.569283
+viewport_p95_ms=42.381747
+## industrial-1e5.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6398560
+bytes chunk 65536 + shuffle + deflate 6=6271854
+bytes contiguous=9253700
+entities=100000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.210296035
+write_s chunk 65536 + shuffle + deflate 6=0.249241437
+write_s contiguous=0.013075063
+## industrial-1e5.occt.kv
+lift_ms=460.570
+read_ms=9656.075
+edges=100000
+peak_rss_kib=379700
+## industrial-1e5.part21.kv
+read_ms=18.47252
+scan_checksum=90d0b3adcbc968ac
+scan_instances=507967
+scan_ms=126.63886999999998
+scan_parameters=2988001
+scan_peak_rss_kib=38928
+## industrial-1e5.prepare.kv
+entities=100000
+geometry=21125d7ba9526117
+part21_bytes=28414350
+part21_deflate_bytes=5783328
+pvec_bytes=2398560
+pvec_deflate_bytes=2290336
+pvec_lz4_bytes=3603840
+## industrial-1e5.pvec.kv
+cold_open_ms=0.004542
+cold_open_ms_p95=0.004875
+cold_open_ms_p99=0.018458
+cold_open_ms_spread=3.0915896081021574
+peak_rss_kib=11972
+viewport_bytes_max=2402380
+viewport_bytes_p95=2402380
+viewport_p50_ms=9.223593000000001
+viewport_p95_ms=14.523177
+viewport_p99_ms=15.139505
+viewport_ranges_max=6
+## large-coords-001.hdf.kv
+cold_open_ms=0.105707
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.223 ms / chunk 65536 + shuffle + deflate 6: p95 0.247 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.237 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12816
+viewport_bytes_max=8040
+viewport_p50_ms=0.21337299999999998
+viewport_p95_ms=0.222665
+## large-coords-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.211039
+peak_rss_kib=12876
+viewport_bytes_max=5291
+viewport_p50_ms=0.226789
+viewport_p95_ms=0.236623
+## large-coords-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.104916
+peak_rss_kib=12572
+viewport_bytes_max=17692
+viewport_p50_ms=0.238206
+viewport_p95_ms=0.246581
+## large-coords-001.hdfr.contiguous.kv
+cold_open_ms=0.105707
+peak_rss_kib=12816
+viewport_bytes_max=8040
+viewport_p50_ms=0.21337299999999998
+viewport_p95_ms=0.222665
+## large-coords-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000462785
+write_s chunk 65536 + shuffle + deflate 6=0.000614866
+write_s contiguous=0.00113965
+## large-coords-001.occt.kv
+lift_ms=0.362
+read_ms=1.599
+edges=1
+peak_rss_kib=69044
+## large-coords-001.part21.kv
+read_ms=0.055874
+scan_checksum=e115a55c9cb2992e
+scan_instances=9
+scan_ms=0.056666
+scan_parameters=50
+scan_peak_rss_kib=2236
+## large-coords-001.prepare.kv
+entities=1
+geometry=a2165386d6f8099e
+part21_bytes=838
+part21_deflate_bytes=468
+pvec_bytes=432
+pvec_deflate_bytes=432
+pvec_lz4_bytes=432
+## large-coords-001.pvec.kv
+cold_open_ms=0.0028125
+cold_open_ms_p95=0.003291
+cold_open_ms_p99=0.017167
+cold_open_ms_spread=5.155911111111112
+peak_rss_kib=3072
+viewport_bytes_max=565
+viewport_bytes_p95=565
+viewport_p50_ms=0.006916
+viewport_p95_ms=0.007292
+viewport_p99_ms=0.012208
+viewport_ranges_max=3
+## layer-state-001.hdf.kv
+cold_open_ms=0.093249
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.222 ms / chunk 65536 + shuffle + deflate 6: p95 0.241 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.226 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12880
+viewport_bytes_max=8144
+viewport_p50_ms=0.203706
+viewport_p95_ms=0.222081
+## layer-state-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.106832
+peak_rss_kib=12884
+viewport_bytes_max=5278
+viewport_p50_ms=0.216081
+viewport_p95_ms=0.225706
+## layer-state-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.10512400000000001
+peak_rss_kib=12568
+viewport_bytes_max=15583
+viewport_p50_ms=0.22370600000000002
+viewport_p95_ms=0.24116400000000002
+## layer-state-001.hdfr.contiguous.kv
+cold_open_ms=0.093249
+peak_rss_kib=12880
+viewport_bytes_max=8144
+viewport_p50_ms=0.203706
+viewport_p95_ms=0.222081
+## layer-state-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=3
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.00047491
+write_s chunk 65536 + shuffle + deflate 6=0.000605741
+write_s contiguous=0.001139858
+## layer-state-001.occt.kv
+lift_ms=0.350
+read_ms=1.043
+edges=3
+peak_rss_kib=68788
+## layer-state-001.part21.kv
+read_ms=0.042833
+scan_checksum=e78ac119d06fd7b0
+scan_instances=19
+scan_ms=0.023083
+scan_parameters=112
+scan_peak_rss_kib=2236
+## layer-state-001.prepare.kv
+entities=3
+geometry=f17f25b548a36ec8
+part21_bytes=1325
+part21_deflate_bytes=680
+pvec_bytes=616
+pvec_deflate_bytes=584
+pvec_lz4_bytes=624
+## layer-state-001.pvec.kv
+cold_open_ms=0.0027085
+cold_open_ms_p95=0.003
+cold_open_ms_p99=0.004875
+cold_open_ms_spread=0.8307181096547905
+peak_rss_kib=3072
+viewport_bytes_max=816
+viewport_bytes_p95=816
+viewport_p50_ms=0.006792
+viewport_p95_ms=0.00775
+viewport_p99_ms=0.014208
+viewport_ranges_max=3
+## line-001.hdf.kv
+cold_open_ms=0.10245800000000001
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (chunk 4096 + shuffle + deflate 6 + latest) with a 256 MiB chunk cache; all three: contiguous: p95 0.237 ms / chunk 65536 + shuffle + deflate 6: p95 0.233 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.225 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12876
+viewport_bytes_max=5245
+viewport_p50_ms=0.215998
+viewport_p95_ms=0.22478900000000002
+## line-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10245800000000001
+peak_rss_kib=12876
+viewport_bytes_max=5245
+viewport_p50_ms=0.215998
+viewport_p95_ms=0.22478900000000002
+## line-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.111291
+peak_rss_kib=12560
+viewport_bytes_max=15550
+viewport_p50_ms=0.222206
+viewport_p95_ms=0.233331
+## line-001.hdfr.contiguous.kv
+cold_open_ms=0.191123
+peak_rss_kib=12824
+viewport_bytes_max=8000
+viewport_p50_ms=0.206956
+viewport_p95_ms=0.23708
+## line-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000495202
+write_s chunk 65536 + shuffle + deflate 6=0.000613117
+write_s contiguous=0.001208441
+## line-001.occt.kv
+lift_ms=0.362
+read_ms=0.814
+edges=1
+peak_rss_kib=68788
+## line-001.part21.kv
+read_ms=0.028292
+scan_checksum=ae6b85f4c40e1705
+scan_instances=9
+scan_ms=0.015083
+scan_parameters=52
+scan_peak_rss_kib=2240
+## line-001.prepare.kv
+entities=1
+geometry=43cda3f9287c8c65
+part21_bytes=833
+part21_deflate_bytes=532
+pvec_bytes=400
+pvec_deflate_bytes=400
+pvec_lz4_bytes=400
+## line-001.pvec.kv
+cold_open_ms=0.002667
+cold_open_ms_p95=0.003083
+cold_open_ms_p99=0.012208
+cold_open_ms_spread=3.593175853018373
+peak_rss_kib=3072
+viewport_bytes_max=512
+viewport_bytes_p95=512
+viewport_p50_ms=0.0065
+viewport_p95_ms=0.007
+viewport_p99_ms=0.012083
+viewport_ranges_max=3
+## lwpolyline-closed-001.hdf.kv
+cold_open_ms=0.095624
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.226 ms / chunk 65536 + shuffle + deflate 6: p95 0.244 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.235 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12816
+viewport_bytes_max=8056
+viewport_p50_ms=0.211915
+viewport_p95_ms=0.22554000000000002
+## lwpolyline-closed-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.10770800000000001
+peak_rss_kib=12408
+viewport_bytes_max=5265
+viewport_p50_ms=0.224957
+viewport_p95_ms=0.235123
+## lwpolyline-closed-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.112873
+peak_rss_kib=12576
+viewport_bytes_max=17666
+viewport_p50_ms=0.23474699999999998
+viewport_p95_ms=0.243831
+## lwpolyline-closed-001.hdfr.contiguous.kv
+cold_open_ms=0.095624
+peak_rss_kib=12816
+viewport_bytes_max=8056
+viewport_p50_ms=0.211915
+viewport_p95_ms=0.22554000000000002
+## lwpolyline-closed-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000466785
+write_s chunk 65536 + shuffle + deflate 6=0.0005787
+write_s contiguous=0.001116401
+## lwpolyline-closed-001.occt.kv
+lift_ms=0.354
+read_ms=0.819
+edges=1
+peak_rss_kib=69040
+## lwpolyline-closed-001.part21.kv
+read_ms=0.059583000000000004
+scan_checksum=108d9ec7b7ceb465
+scan_instances=10
+scan_ms=0.013833
+scan_parameters=56
+scan_peak_rss_kib=2220
+## lwpolyline-closed-001.prepare.kv
+entities=1
+geometry=1ed6cb7ad7aac942
+part21_bytes=804
+part21_deflate_bytes=476
+pvec_bytes=432
+pvec_deflate_bytes=432
+pvec_lz4_bytes=440
+## lwpolyline-closed-001.pvec.kv
+cold_open_ms=0.0026249999999999997
+cold_open_ms_p95=0.003875
+cold_open_ms_p99=0.011208000000000001
+cold_open_ms_spread=3.2857142857142865
+peak_rss_kib=3072
+viewport_bytes_max=564
+viewport_bytes_p95=564
+viewport_p50_ms=0.006833
+viewport_p95_ms=0.007500000000000001
+viewport_p99_ms=0.012666
+viewport_ranges_max=3
+## mep-1e5.hdf.kv
+cold_open_ms=0.468453
+compressed_bytes=5808870
+contiguous_bytes=9242498
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 42.345 ms / chunk 65536 + shuffle + deflate 6: p95 4910.158 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 82.998 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=43032
+viewport_bytes_max=9247014
+viewport_p50_ms=10.652185
+viewport_p95_ms=42.344949
+## mep-1e5.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=17.178065999999998
+peak_rss_kib=46980
+viewport_bytes_max=5995547
+viewport_p50_ms=36.540484
+viewport_p95_ms=82.99848899999999
+## mep-1e5.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=19.242763999999998
+peak_rss_kib=46108
+viewport_bytes_max=950862252
+viewport_p50_ms=1195.148192
+viewport_p95_ms=4910.157577999999
+## mep-1e5.hdfr.contiguous.kv
+cold_open_ms=0.468453
+peak_rss_kib=43032
+viewport_bytes_max=9247014
+viewport_p50_ms=10.652185
+viewport_p95_ms=42.344949
+## mep-1e5.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=5991903
+bytes chunk 65536 + shuffle + deflate 6=5808870
+bytes contiguous=9242498
+entities=100000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.22722017
+write_s chunk 65536 + shuffle + deflate 6=0.225249906
+write_s contiguous=0.013378184
+## mep-1e5.occt.kv
+lift_ms=458.471
+read_ms=9768.730
+edges=100000
+peak_rss_kib=385688
+## mep-1e5.part21.kv
+read_ms=61.754419
+scan_checksum=debdf062b3ccc2d5
+scan_instances=527832
+scan_ms=141.311785
+scan_parameters=3078991
+scan_peak_rss_kib=38912
+## mep-1e5.prepare.kv
+entities=100000
+geometry=7757736fd5633aee
+part21_bytes=28394896
+part21_deflate_bytes=5863669
+pvec_bytes=2370104
+pvec_deflate_bytes=2283808
+pvec_lz4_bytes=3677200
+## mep-1e5.pvec.kv
+cold_open_ms=0.0044995
+cold_open_ms_p95=0.00575
+cold_open_ms_p99=0.005917
+cold_open_ms_spread=0.3427047449716637
+peak_rss_kib=11940
+viewport_bytes_max=2373935
+viewport_bytes_p95=2373935
+viewport_p50_ms=11.010348
+viewport_p95_ms=16.047047
+viewport_p99_ms=17.209909999999997
+viewport_ranges_max=7
+## nonunit-weight-001.hdf.kv
+cold_open_ms=0.106666
+compressed_bytes=7113
+contiguous_bytes=7976
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.315 ms / chunk 65536 + shuffle + deflate 6: p95 0.350 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.337 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12868
+viewport_bytes_max=10554
+viewport_p50_ms=0.300749
+viewport_p95_ms=0.315124
+## nonunit-weight-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.103166
+peak_rss_kib=12612
+viewport_bytes_max=8597
+viewport_p50_ms=0.32654
+viewport_p95_ms=0.337374
+## nonunit-weight-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.102374
+peak_rss_kib=12728
+viewport_bytes_max=32709
+viewport_p50_ms=0.335373
+viewport_p95_ms=0.35029
+## nonunit-weight-001.hdfr.contiguous.kv
+cold_open_ms=0.106666
+peak_rss_kib=12868
+viewport_bytes_max=10554
+viewport_p50_ms=0.300749
+viewport_p95_ms=0.315124
+## nonunit-weight-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=7113
+bytes chunk 65536 + shuffle + deflate 6=34176
+bytes contiguous=7976
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000733364
+write_s chunk 65536 + shuffle + deflate 6=0.000784531
+write_s contiguous=0.001365814
+## nonunit-weight-001.occt.kv
+lift_ms=0.348
+read_ms=0.876
+edges=1
+peak_rss_kib=69168
+## nonunit-weight-001.part21.kv
+read_ms=0.036166
+scan_checksum=06bb2f94851bb224
+scan_instances=10
+scan_ms=0.06916599999999999
+scan_parameters=83
+scan_peak_rss_kib=2236
+## nonunit-weight-001.prepare.kv
+entities=1
+geometry=1007f0e3d8bf5d53
+part21_bytes=1030
+part21_deflate_bytes=555
+pvec_bytes=992
+pvec_deflate_bytes=960
+pvec_lz4_bytes=992
+## nonunit-weight-001.pvec.kv
+cold_open_ms=0.002791
+cold_open_ms_p95=0.003125
+cold_open_ms_p99=0.01275
+cold_open_ms_spread=3.597993550698674
+peak_rss_kib=3072
+viewport_bytes_max=1687
+viewport_bytes_p95=1687
+viewport_p50_ms=0.007375
+viewport_p95_ms=0.007833
+viewport_p99_ms=0.013166
+viewport_ranges_max=3
+## nurbs-d2-offconic-001.hdf.kv
+cold_open_ms=0.0945
+compressed_bytes=7113
+contiguous_bytes=7976
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.312 ms / chunk 65536 + shuffle + deflate 6: p95 0.360 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.338 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12868
+viewport_bytes_max=10554
+viewport_p50_ms=0.297957
+viewport_p95_ms=0.312123
+## nurbs-d2-offconic-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.106333
+peak_rss_kib=12616
+viewport_bytes_max=8601
+viewport_p50_ms=0.328915
+viewport_p95_ms=0.338082
+## nurbs-d2-offconic-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.114042
+peak_rss_kib=12728
+viewport_bytes_max=32713
+viewport_p50_ms=0.337957
+viewport_p95_ms=0.36029
+## nurbs-d2-offconic-001.hdfr.contiguous.kv
+cold_open_ms=0.0945
+peak_rss_kib=12868
+viewport_bytes_max=10554
+viewport_p50_ms=0.297957
+viewport_p95_ms=0.312123
+## nurbs-d2-offconic-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=7113
+bytes chunk 65536 + shuffle + deflate 6=34176
+bytes contiguous=7976
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000773906
+write_s chunk 65536 + shuffle + deflate 6=0.000846697
+write_s contiguous=0.001313565
+## nurbs-d2-offconic-001.occt.kv
+lift_ms=0.350
+read_ms=0.889
+edges=1
+peak_rss_kib=69172
+## nurbs-d2-offconic-001.part21.kv
+read_ms=0.042125
+scan_checksum=c90d5e8f911c2a2c
+scan_instances=10
+scan_ms=0.015375000000000002
+scan_parameters=83
+scan_peak_rss_kib=2236
+## nurbs-d2-offconic-001.prepare.kv
+entities=1
+geometry=634e579f2e22d4fc
+part21_bytes=1029
+part21_deflate_bytes=564
+pvec_bytes=1000
+pvec_deflate_bytes=976
+pvec_lz4_bytes=1000
+## nurbs-d2-offconic-001.pvec.kv
+cold_open_ms=0.002667
+cold_open_ms_p95=0.003042
+cold_open_ms_p99=0.009708
+cold_open_ms_spread=2.6557930258717657
+peak_rss_kib=3072
+viewport_bytes_max=1703
+viewport_bytes_p95=1703
+viewport_p50_ms=0.006875
+viewport_p95_ms=0.007458
+viewport_p99_ms=0.010332999999999998
+viewport_ranges_max=3
+## nurbs-d3-001.hdf.kv
+cold_open_ms=0.10241600000000001
+compressed_bytes=7113
+contiguous_bytes=7976
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.315 ms / chunk 65536 + shuffle + deflate 6: p95 0.350 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.372 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12396
+viewport_bytes_max=10594
+viewport_p50_ms=0.300832
+viewport_p95_ms=0.315041
+## nurbs-d3-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.100458
+peak_rss_kib=12624
+viewport_bytes_max=8611
+viewport_p50_ms=0.330416
+viewport_p95_ms=0.372415
+## nurbs-d3-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.105083
+peak_rss_kib=12748
+viewport_bytes_max=32723
+viewport_p50_ms=0.33741499999999996
+viewport_p95_ms=0.349749
+## nurbs-d3-001.hdfr.contiguous.kv
+cold_open_ms=0.10241600000000001
+peak_rss_kib=12396
+viewport_bytes_max=10594
+viewport_p50_ms=0.300832
+viewport_p95_ms=0.315041
+## nurbs-d3-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=7113
+bytes chunk 65536 + shuffle + deflate 6=34176
+bytes contiguous=7976
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.00076903
+write_s chunk 65536 + shuffle + deflate 6=0.000788489
+write_s contiguous=0.001326814
+## nurbs-d3-001.occt.kv
+lift_ms=0.354
+read_ms=0.925
+edges=1
+peak_rss_kib=69168
+## nurbs-d3-001.part21.kv
+read_ms=0.0465
+scan_checksum=ce77a449c0810c3d
+scan_instances=11
+scan_ms=0.017499999999999998
+scan_parameters=90
+scan_peak_rss_kib=2236
+## nurbs-d3-001.prepare.kv
+entities=1
+geometry=4264f1ad2b6c9a65
+part21_bytes=1074
+part21_deflate_bytes=578
+pvec_bytes=1008
+pvec_deflate_bytes=984
+pvec_lz4_bytes=1008
+## nurbs-d3-001.pvec.kv
+cold_open_ms=0.00275
+cold_open_ms_p95=0.003125
+cold_open_ms_p99=0.004916
+cold_open_ms_spread=0.8178181818181819
+peak_rss_kib=3072
+viewport_bytes_max=1727
+viewport_bytes_p95=1727
+viewport_p50_ms=0.007083
+viewport_p95_ms=0.007875
+viewport_p99_ms=0.019041
+viewport_ranges_max=3
+## pathological-1e3.hdf.kv
+cold_open_ms=0.10866600000000001
+compressed_bytes=674007
+contiguous_bytes=1153884
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 3.475 ms / chunk 65536 + shuffle + deflate 6: p95 7.202 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 7.893 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=14980
+viewport_bytes_max=1158400
+viewport_p50_ms=0.300583
+viewport_p95_ms=3.4749440000000003
+## pathological-1e3.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.282624
+peak_rss_kib=16436
+viewport_bytes_max=712923
+viewport_p50_ms=0.502748
+viewport_p95_ms=7.893301
+## pathological-1e3.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.272457
+peak_rss_kib=16684
+viewport_bytes_max=675409
+viewport_p50_ms=0.504664
+viewport_p95_ms=7.201678
+## pathological-1e3.hdfr.contiguous.kv
+cold_open_ms=0.10866600000000001
+peak_rss_kib=14980
+viewport_bytes_max=1158400
+viewport_p50_ms=0.300583
+viewport_p95_ms=3.4749440000000003
+## pathological-1e3.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=709143
+bytes chunk 65536 + shuffle + deflate 6=674007
+bytes contiguous=1153884
+entities=1000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.018509944
+write_s chunk 65536 + shuffle + deflate 6=0.020751745
+write_s contiguous=0.00247134
+## pathological-1e3.occt.kv
+lift_ms=55.352
+read_ms=938.838
+edges=1000
+peak_rss_kib=95020
+## pathological-1e3.part21.kv
+read_ms=2.0189079999999997
+scan_checksum=84328a8532a056ac
+scan_instances=45403
+scan_ms=13.659694
+scan_parameters=363830
+scan_peak_rss_kib=6708
+## pathological-1e3.prepare.kv
+entities=1000
+geometry=33de92db5390ba02
+part21_bytes=3295883
+part21_deflate_bytes=758896
+pvec_bytes=757488
+pvec_deflate_bytes=508208
+pvec_lz4_bytes=762632
+## pathological-1e3.pvec.kv
+cold_open_ms=0.0050420000000000005
+cold_open_ms_p95=0.005292000000000001
+cold_open_ms_p99=0.006334
+cold_open_ms_spread=0.2729075763585879
+peak_rss_kib=5196
+viewport_bytes_max=761300
+viewport_bytes_p95=761300
+viewport_p50_ms=0.030458
+viewport_p95_ms=1.197453
+viewport_p99_ms=1.2127450000000002
+viewport_ranges_max=8
+## polyline-001.hdf.kv
+cold_open_ms=0.098583
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (chunk 4096 + shuffle + deflate 6 + latest) with a 256 MiB chunk cache; all three: contiguous: p95 0.236 ms / chunk 65536 + shuffle + deflate 6: p95 0.261 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.234 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12408
+viewport_bytes_max=5267
+viewport_p50_ms=0.224374
+viewport_p95_ms=0.233999
+## polyline-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.098583
+peak_rss_kib=12408
+viewport_bytes_max=5267
+viewport_p50_ms=0.224374
+viewport_p95_ms=0.233999
+## polyline-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.10058299999999999
+peak_rss_kib=12560
+viewport_bytes_max=17668
+viewport_p50_ms=0.238832
+viewport_p95_ms=0.261291
+## polyline-001.hdfr.contiguous.kv
+cold_open_ms=0.1055
+peak_rss_kib=12828
+viewport_bytes_max=8056
+viewport_p50_ms=0.218416
+viewport_p95_ms=0.236207
+## polyline-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000490451
+write_s chunk 65536 + shuffle + deflate 6=0.000577033
+write_s contiguous=0.001092401
+## polyline-001.occt.kv
+lift_ms=0.366
+read_ms=0.822
+edges=1
+peak_rss_kib=69040
+## polyline-001.part21.kv
+read_ms=0.036333
+scan_checksum=ed269ec7b7ceb465
+scan_instances=10
+scan_ms=0.013458000000000001
+scan_parameters=56
+scan_peak_rss_kib=2236
+## polyline-001.prepare.kv
+entities=1
+geometry=b69fc4dccba1dd0f
+part21_bytes=808
+part21_deflate_bytes=481
+pvec_bytes=424
+pvec_deflate_bytes=424
+pvec_lz4_bytes=432
+## polyline-001.pvec.kv
+cold_open_ms=0.0026249999999999997
+cold_open_ms_p95=0.003
+cold_open_ms_p99=0.004874
+cold_open_ms_spread=0.8727619047619047
+peak_rss_kib=3072
+viewport_bytes_max=558
+viewport_bytes_p95=558
+viewport_p50_ms=0.00675
+viewport_p95_ms=0.007459
+viewport_p99_ms=0.01225
+viewport_ranges_max=3
+## polyline2d-001.hdf.kv
+cold_open_ms=0.094041
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.232 ms / chunk 65536 + shuffle + deflate 6: p95 0.250 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.235 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12820
+viewport_bytes_max=8056
+viewport_p50_ms=0.214457
+viewport_p95_ms=0.231624
+## polyline2d-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.099166
+peak_rss_kib=12884
+viewport_bytes_max=5269
+viewport_p50_ms=0.225166
+viewport_p95_ms=0.23491599999999999
+## polyline2d-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.104125
+peak_rss_kib=12576
+viewport_bytes_max=17669
+viewport_p50_ms=0.233124
+viewport_p95_ms=0.250041
+## polyline2d-001.hdfr.contiguous.kv
+cold_open_ms=0.094041
+peak_rss_kib=12820
+viewport_bytes_max=8056
+viewport_p50_ms=0.214457
+viewport_p95_ms=0.231624
+## polyline2d-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000478702
+write_s chunk 65536 + shuffle + deflate 6=0.000619366
+write_s contiguous=0.001081693
+## polyline2d-001.occt.kv
+lift_ms=0.349
+read_ms=0.850
+edges=1
+peak_rss_kib=69044
+## polyline2d-001.part21.kv
+read_ms=0.029542
+scan_checksum=86a89ec7b7ceb465
+scan_instances=10
+scan_ms=0.0135
+scan_parameters=56
+scan_peak_rss_kib=2224
+## polyline2d-001.prepare.kv
+entities=1
+geometry=32ecbb483ebec420
+part21_bytes=808
+part21_deflate_bytes=482
+pvec_bytes=432
+pvec_deflate_bytes=432
+pvec_lz4_bytes=440
+## polyline2d-001.pvec.kv
+cold_open_ms=0.0026249999999999997
+cold_open_ms_p95=0.00425
+cold_open_ms_p99=0.011459
+cold_open_ms_spread=3.381333333333334
+peak_rss_kib=3072
+viewport_bytes_max=570
+viewport_bytes_p95=570
+viewport_p50_ms=0.006834
+viewport_p95_ms=0.007417
+viewport_p99_ms=0.008749999999999999
+viewport_ranges_max=3
+## repeated-knot-c0-001.hdf.kv
+cold_open_ms=0.091833
+compressed_bytes=6845
+contiguous_bytes=7704
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.291 ms / chunk 65536 + shuffle + deflate 6: p95 0.331 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.317 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12388
+viewport_bytes_max=10058
+viewport_p50_ms=0.27970700000000004
+viewport_p95_ms=0.290915
+## repeated-knot-c0-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.105083
+peak_rss_kib=13056
+viewport_bytes_max=8062
+viewport_p50_ms=0.30754000000000004
+viewport_p95_ms=0.316707
+## repeated-knot-c0-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.10262399999999999
+peak_rss_kib=12700
+viewport_bytes_max=30078
+viewport_p50_ms=0.317207
+viewport_p95_ms=0.33149900000000004
+## repeated-knot-c0-001.hdfr.contiguous.kv
+cold_open_ms=0.091833
+peak_rss_kib=12388
+viewport_bytes_max=10058
+viewport_p50_ms=0.27970700000000004
+viewport_p95_ms=0.290915
+## repeated-knot-c0-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=6845
+bytes chunk 65536 + shuffle + deflate 6=31808
+bytes contiguous=7704
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000696115
+write_s chunk 65536 + shuffle + deflate 6=0.000817197
+write_s contiguous=0.001261732
+## repeated-knot-c0-001.occt.kv
+lift_ms=0.507
+read_ms=1.104
+edges=1
+peak_rss_kib=69036
+## repeated-knot-c0-001.part21.kv
+read_ms=0.052
+scan_checksum=8cabc3b8de22ee60
+scan_instances=12
+scan_ms=0.015667
+scan_parameters=81
+scan_peak_rss_kib=2236
+## repeated-knot-c0-001.prepare.kv
+entities=1
+geometry=a25e52b8e0f6731d
+part21_bytes=958
+part21_deflate_bytes=537
+pvec_bytes=984
+pvec_deflate_bytes=936
+pvec_lz4_bytes=984
+## repeated-knot-c0-001.pvec.kv
+cold_open_ms=0.002875
+cold_open_ms_p95=0.003208
+cold_open_ms_p99=0.005292000000000001
+cold_open_ms_spread=0.8841739130434786
+peak_rss_kib=3072
+viewport_bytes_max=1671
+viewport_bytes_p95=1671
+viewport_p50_ms=0.006958
+viewport_p95_ms=0.007584
+viewport_p99_ms=0.016833
+viewport_ranges_max=3
+## spline-heavy-1e5.hdf.kv
+cold_open_ms=0.452499
+compressed_bytes=15648348
+contiguous_bytes=30673550
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 93.866 ms / chunk 65536 + shuffle + deflate 6: p95 174.279 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 167.073 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=88388
+viewport_bytes_max=30678066
+viewport_p50_ms=26.737677
+viewport_p95_ms=93.865811
+## spline-heavy-1e5.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=16.774879
+peak_rss_kib=94884
+viewport_bytes_max=16076414
+viewport_p50_ms=55.788602
+viewport_p95_ms=167.072889
+## spline-heavy-1e5.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=19.510999
+peak_rss_kib=94636
+viewport_bytes_max=15651632
+viewport_p50_ms=75.070065
+viewport_p95_ms=174.278673
+## spline-heavy-1e5.hdfr.contiguous.kv
+cold_open_ms=0.452499
+peak_rss_kib=88388
+viewport_bytes_max=30678066
+viewport_p50_ms=26.737677
+viewport_p95_ms=93.865811
+## spline-heavy-1e5.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=16072787
+bytes chunk 65536 + shuffle + deflate 6=15648348
+bytes contiguous=30673550
+entities=100000
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.527095642
+write_s chunk 65536 + shuffle + deflate 6=0.645212955
+write_s contiguous=0.046410087
+## spline-heavy-1e5.occt.kv
+lift_ms=1335.968
+read_ms=14251.932
+edges=100000
+peak_rss_kib=723272
+## spline-heavy-1e5.part21.kv
+read_ms=152.25957400000001
+scan_checksum=243b6717a725fe4b
+scan_instances=1118082
+scan_ms=385.67280900000003
+scan_parameters=8538227
+scan_peak_rss_kib=95720
+## spline-heavy-1e5.prepare.kv
+entities=100000
+geometry=3b947fedf0c73b1e
+part21_bytes=79877804
+part21_deflate_bytes=18679733
+pvec_bytes=12341936
+pvec_deflate_bytes=9323952
+pvec_lz4_bytes=12808856
+## spline-heavy-1e5.pvec.kv
+cold_open_ms=0.016688
+cold_open_ms_p95=0.029375
+cold_open_ms_p99=0.054875
+cold_open_ms_spread=2.2970397890699905
+peak_rss_kib=35404
+viewport_bytes_max=12345754
+viewport_bytes_p95=7215449
+viewport_p50_ms=8.041008
+viewport_p95_ms=16.84393
+viewport_p99_ms=17.490427999999998
+viewport_ranges_max=16
+## tiny-radius-001.hdf.kv
+cold_open_ms=0.09079100000000001
+compressed_bytes=4788
+contiguous_bytes=6560
+note=H2 layout of the phase 1 spike; viewport numbers from the configuration with the best p95 (contiguous) with a 256 MiB chunk cache; all three: contiguous: p95 0.217 ms / chunk 65536 + shuffle + deflate 6: p95 0.232 ms / chunk 4096 + shuffle + deflate 6 + latest: p95 0.225 ms; compressed is the smaller of the two compressed files; the layout has no spatial index so every viewport scans the bounds table; round trip bit exact: true
+peak_rss_kib=12816
+viewport_bytes_max=7992
+viewport_p50_ms=0.203707
+viewport_p95_ms=0.216666
+## tiny-radius-001.hdfr.chunk_4096_p_shuffle_p_deflate_6_p_latest.kv
+cold_open_ms=0.105208
+peak_rss_kib=12880
+viewport_bytes_max=5278
+viewport_p50_ms=0.216374
+viewport_p95_ms=0.225333
+## tiny-radius-001.hdfr.chunk_65536_p_shuffle_p_deflate_6.kv
+cold_open_ms=0.105333
+peak_rss_kib=12532
+viewport_bytes_max=15583
+viewport_p50_ms=0.222415
+viewport_p95_ms=0.232332
+## tiny-radius-001.hdfr.contiguous.kv
+cold_open_ms=0.09079100000000001
+peak_rss_kib=12816
+viewport_bytes_max=7992
+viewport_p50_ms=0.203707
+viewport_p95_ms=0.216666
+## tiny-radius-001.hdfw.kv
+bytes chunk 4096 + shuffle + deflate 6 + latest=4788
+bytes chunk 65536 + shuffle + deflate 6=24376
+bytes contiguous=6560
+entities=1
+roundtrip_exact chunk 4096 + shuffle + deflate 6 + latest=true
+roundtrip_exact chunk 65536 + shuffle + deflate 6=true
+roundtrip_exact contiguous=true
+write_s chunk 4096 + shuffle + deflate 6 + latest=0.000505159
+write_s chunk 65536 + shuffle + deflate 6=0.000591783
+write_s contiguous=0.0011554
+## tiny-radius-001.occt.kv
+lift_ms=0.464
+read_ms=2.106
+edges=1
+peak_rss_kib=68916
+## tiny-radius-001.part21.kv
+read_ms=0.029542
+scan_checksum=5c68730be27c429b
+scan_instances=8
+scan_ms=0.013667
+scan_parameters=41
+scan_peak_rss_kib=2240
+## tiny-radius-001.prepare.kv
+entities=1
+geometry=8e403af213bea32a
+part21_bytes=718
+part21_deflate_bytes=469
+pvec_bytes=432
+pvec_deflate_bytes=432
+pvec_lz4_bytes=424
+## tiny-radius-001.pvec.kv
+cold_open_ms=0.002667
+cold_open_ms_p95=0.0029579999999999997
+cold_open_ms_p99=0.00925
+cold_open_ms_spread=2.4840644919385073
+peak_rss_kib=3072
+viewport_bytes_max=564
+viewport_bytes_p95=564
+viewport_p50_ms=0.006666
+viewport_p95_ms=0.00725
+viewport_p99_ms=0.014124999999999999
+viewport_ranges_max=3
+## arc-seam-001.occt.err
+## architectural-1e3.occt.err
+## architectural-1e5.occt.err
+## bezier-d3-001.occt.err
+## bspline-d3-001.occt.err
+## bspline-d5-001.occt.err
+## bulge-arc-001.occt.err
+## bulge-arc-neg-001.occt.err
+## circle-001.occt.err
+## closed-by-endpoint-001.occt.err
+## closed-periodic-001.occt.err
+## ellipse-001.occt.err
+## elliptical-arc-001.occt.err
+## huge-coordinate-1e5.occt.err
+## industrial-1e5.occt.err
+## large-coords-001.occt.err
+## layer-state-001.occt.err
+## line-001.occt.err
+## lwpolyline-closed-001.occt.err
+## mep-1e5.occt.err
+## nonunit-weight-001.occt.err
+## nurbs-d2-offconic-001.occt.err
+## nurbs-d3-001.occt.err
+## pathological-1e3.occt.err
+## polyline-001.occt.err
+## polyline2d-001.occt.err
+## repeated-knot-c0-001.occt.err
+## spline-heavy-1e5.occt.err
+## tiny-radius-001.occt.err

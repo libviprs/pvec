@@ -1,10 +1,12 @@
 # PVec against STEP Part 21 and STEP-HDF, arm64 baseline (E1.4)
 
-Part of #334 and #512. Every number here is a row of the MERCURY runs at the pinned commit `b3f8a970d5d6e9d30707c99df0dbdaea27a6c705` (pvec main e7c90d61 plus the G3.1 tests and tools, no `src` change) (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1, corpus lock digest `9df09435a433a1d2`), and every row of the CSV next to it carries the seven pin columns. The P8 report this one replaces is archived byte for byte in `p8/` (x86_64 from MARS and arm64 from MERCURY, not re-run); BASELINE.md lists where the raw rows of the runs are.
+Part of #334, #512 and #515. Every number here is a row of the MERCURY run at the release commit `545cb7b406c7c8920dd5058c08e0d5e5a75493e3` (the head of the 0.2.0 bump PR, pvec#540, branch `e45-bump-0.2.0`, clean tree; `git diff ff289d7 545cb7b -- crates/*/src Cargo.toml Cargo.lock` is empty) (linux-aarch64, Apple M1, kernel 6.8.0-117, rustc 1.99.1, corpus lock digest `9df09435a433a1d2`, lock hash `d1ebf6dc5a71359b`), and every row of the CSV next to it carries the seven pin columns. The P8 report this one replaces is archived byte for byte in `p8/` (x86_64 from MARS and arm64 from MERCURY, not re-run); BASELINE.md lists where the raw rows of the runs are.
 
 ## Inputs, arms and platforms
 
-Corpus lock sha256 9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b. Platform: arm64 only (`linux-aarch64`, host `mercury`). The baseline took the 29 eligible entries (at most 100000 entities, the limit of the OCCT evaluator) for the three arms in `g31/baseline/step/linux-aarch64/rows.csv` (job `pvec-g31-baseline-step`), after the A/A pair of the same pin (`pvec-g31-aa-step`, two runs, the second in reverse entry order). architectural-1e6, architectural-1e7 and spline-heavy-1e6 are over the evaluator limit and are rows with no value and a note, one per arm, never a number carried over from P8. The wasm size of the artefact rows comes from the same pin as the timings. The CSV is `docs/bench/step_comparison.csv`, the P8 header plus the pin columns, and `crates/pvec-bench/tests/issue_61_vs_step.rs` holds this document to it.
+Corpus lock sha256 9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b. Platform: arm64 only (`linux-aarch64`, host `mercury`). The release-commit run took the 29 eligible entries (at most 100000 entities, the limit of the OCCT evaluator) for the three arms in `g37/baseline/step/linux-aarch64/rows.csv` (job `pvec-g37-release-step`, one run, forward order), from a clean checkout through the bench queue. The G3.1 baseline at `b3f8a97` (`g31/baseline/step/linux-aarch64/rows.csv`, job `pvec-g31-baseline-step`) and its A/A pair (`pvec-g31-aa-step`, two runs, the second in reverse entry order) stay as history. architectural-1e6, architectural-1e7 and spline-heavy-1e6 are over the evaluator limit and are rows with no value and a note, one per arm, never a number carried over from P8 (the same three entries as in G3.1). The wasm size of the artefact rows comes from the same pin as the timings. The CSV is `docs/bench/step_comparison.csv`, the P8 header plus the pin columns, and `crates/pvec-bench/tests/issue_61_vs_step.rs` holds this document to it.
+
+In-container load (G3.7): `pvec-g37-release-step` 313 samples every 10 s over 52 minutes, mean 1.02, max 1.94. No sample is above 2. The OCCT evaluator runs of the Part 21 arm go outside the sampled window, as in G3.1.
 
 In-container load (G3.1): `pvec-g31-baseline-step` 312 samples every 10 s over 52 minutes, mean 1.02, max 1.76; `pvec-g31-aa-step` run 1 mean 1.02, max 1.89, run 2 mean 1.00, max 1.19 (312 samples each). No sample is above 2.
 
@@ -23,7 +25,7 @@ A missed threshold is a result and is recorded below; P8.7 must then decide expl
 
 ## Results
 
-- cold-open-10x on linux-aarch64: PASS (architectural-1e5: Part 21 read 9817.1 ms against .pvec directory-ready 0.004 ms, 2355906.2x (needs 10x))
+- cold-open-10x on linux-aarch64: PASS (architectural-1e5: Part 21 read 9625.6 ms against .pvec directory-ready 0.004 ms, 2287442.0x (needs 10x))
 - viewport-bytes-20pct on linux-aarch64: NOT MEASURED (not measured: architectural-1e6 has no viewport bytes for .pvec or no Part 21 size on this platform)
 - compressed-size-110pct on linux-aarch64: PASS (29 entries compared, none above 10% over STEP-HDF)
 - viewport-p95-vs-hdf on linux-aarch64: PASS (29 entries compared, .pvec p95 never above STEP-HDF's)
