@@ -494,23 +494,6 @@ fn g37_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/bench/g37")
 }
 
-fn csv_files(root: PathBuf) -> Vec<PathBuf> {
-    let mut stack = vec![root];
-    let mut files = Vec::new();
-    while let Some(d) = stack.pop() {
-        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
-            let p = e.expect("entry").path();
-            if p.is_dir() {
-                stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "csv") {
-                files.push(p);
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
 fn commits_of(text: &str, name: &str) -> std::collections::BTreeSet<String> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().expect("a header").split(',').collect();
@@ -539,7 +522,19 @@ fn issue_515_every_g37_pass_has_its_load_samples_and_none_is_above_two() {
 
 #[test]
 fn issue_515_every_g37_row_and_every_report_row_names_the_release_commit_clean() {
-    let files = csv_files(g37_dir());
+    let mut stack = vec![g37_dir()];
+    let mut files = Vec::new();
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "csv") {
+                files.push(p);
+            }
+        }
+    }
+    files.sort();
     assert!(files.len() >= 5, "only {} CSV files under docs/bench/g37", files.len());
     for p in files {
         let text = fs::read_to_string(&p).expect("a CSV");
