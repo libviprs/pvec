@@ -41,7 +41,7 @@ regenerated lock shows up here, but the corpus is not frozen yet (see its row ab
 
 - [x] docs/bench/STEP_COMPARISON.md (P8.2): present at 545cb7b, one gate NOT MEASURED and none failed on arm64 (the P8 x64 red stays in p8/).
 - [x] docs/bench/LAYOUT.md (P8.3): present at 545cb7b, three gates red (soa, index, block size).
-- [x] docs/bench/GEOMETRY.md (P8.4): present at 545cb7b, two gates red (bspline3-point-at-150ns by 1.1 ns against the prototype's own reading, and walk-build-share-15pct).
+- [x] docs/bench/GEOMETRY.md (P8.4): present at 545cb7b, two gates red (bspline3-point-at-150ns by 1.04 ns against the prototype's own reading, and walk-build-share-15pct).
 - [x] docs/bench/PROGRESSIVE.md (P8.5): present at 545cb7b, one gate red (repeat-spread-20pct).
 - [x] docs/bench/TUNING.md (P8.6): the tuning log, with the rows of the index and viewport pass so far.
 
