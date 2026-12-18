@@ -215,16 +215,19 @@ fn issue_352_the_fuzz_line_states_the_architectures_of_the_runs() {
         !line.contains("No target ran for 4 hours on both architectures"),
         "four targets ran 4 hours on both architectures"
     );
-    for target in [
-        "fuzz_decompress_boundary",
-        "fuzz_directory_traversal",
-        "fuzz_raster_index",
-        "fuzz_raster_headers",
-    ] {
-        assert!(line.contains(target), "the fuzz line does not name `{target}` as a both architecture target");
+    for target in
+        ["fuzz_decompress_boundary", "fuzz_directory_traversal", "fuzz_raster_index", "fuzz_raster_headers"]
+    {
+        assert!(
+            line.contains(target),
+            "the fuzz line does not name `{target}` as a both architecture target"
+        );
     }
     assert!(line.contains("20 targets"), "the fuzz line does not say the repository has 20 targets");
-    let bins = fs::read_to_string(repo_root().join("fuzz/Cargo.toml")).expect("fuzz/Cargo.toml").matches("[[bin]]").count();
+    let bins = fs::read_to_string(repo_root().join("fuzz/Cargo.toml"))
+        .expect("fuzz/Cargo.toml")
+        .matches("[[bin]]")
+        .count();
     assert_eq!(bins, 20, "the fuzz line says 20 targets and fuzz/Cargo.toml has {bins}");
 }
 

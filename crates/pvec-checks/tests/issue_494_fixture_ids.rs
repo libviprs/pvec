@@ -22,7 +22,8 @@ fn lock_entry_names() -> Vec<String> {
 
 fn fixture_ids_section() -> String {
     let gate = read(GATE);
-    let rest = gate.split("\n## Fixture ids").nth(1).unwrap_or_else(|| panic!("{GATE} has no Fixture ids section"));
+    let rest =
+        gate.split("\n## Fixture ids").nth(1).unwrap_or_else(|| panic!("{GATE} has no Fixture ids section"));
     rest.split("\n## ").next().unwrap_or(rest).to_string()
 }
 
@@ -65,7 +66,9 @@ fn issue_494_the_handshake_is_the_fixture_list_and_the_viewer_links_here() {
 #[test]
 fn issue_494_the_gate_names_no_private_tracker() {
     let gate = read(GATE).to_lowercase();
-    for needle in ["http://", "https://", "planviewer", "iasbuilt", "#494", "baseline issue", "is the owner's answer"] {
+    for needle in
+        ["http://", "https://", "planviewer", "iasbuilt", "#494", "baseline issue", "is the owner's answer"]
+    {
         assert!(!gate.contains(needle), "{GATE} still mentions {needle}");
     }
 }

@@ -61,7 +61,10 @@ fn issue_513_each_arm_names_the_commit_it_was_built_from_and_the_host() {
                 .to_string()
         };
         let commit = value("commit");
-        assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()), "{arm}: commit {commit}");
+        assert!(
+            commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()),
+            "{arm}: commit {commit}"
+        );
         assert_eq!(value("host"), "mercury", "{arm}");
         assert!(!value("rustc").is_empty(), "{arm}");
         assert!(!value("image").is_empty(), "{arm}");
@@ -100,11 +103,20 @@ fn issue_513_the_soa_numbers_name_the_commit_that_read_them() {
     })
     .collect();
     for (p, line) in &soa_lines {
-        assert!(line.contains("152.8M") && line.contains("b3f8a970"), "{p}: 152.8M must sit with b3f8a970: {line}");
+        assert!(
+            line.contains("152.8M") && line.contains("b3f8a970"),
+            "{p}: 152.8M must sit with b3f8a970: {line}"
+        );
         assert!(!line.contains("150M"), "{p}: the rounded 150M is gone: {line}");
-        assert!(!line.contains("copy bandwidth"), "{p}: 4.74 MB fits the L2, so not a copy bandwidth claim: {line}");
+        assert!(
+            !line.contains("copy bandwidth"),
+            "{p}: 4.74 MB fits the L2, so not a copy bandwidth claim: {line}"
+        );
         if line.contains("222.6M") {
-            assert!(line.contains("disturbed") && line.contains("e14/baseline"), "{p}: 222.6M is only the disturbed first run: {line}");
+            assert!(
+                line.contains("disturbed") && line.contains("e14/baseline"),
+                "{p}: 222.6M is only the disturbed first run: {line}"
+            );
         }
     }
     for (p, line) in &soa_lines {
@@ -121,17 +133,25 @@ fn issue_513_the_soa_numbers_name_the_commit_that_read_them() {
 fn issue_513_the_bezier_notes_say_same_host_and_name_composite_and_the_p8_provenance() {
     for (p, start) in [("bench/GEOMETRY.md", "G3.2 (#513)"), ("bench/p8/GEOMETRY.md", "G3.2 note")] {
         let text = read(p);
-        let line = text.lines().find(|l| l.starts_with(start)).unwrap_or_else(|| panic!("{p}: no {start} line"));
-        for needle in ["composite", "55.9", "28.95", "same host", "10 of 12", "e7b777f", "--locked", "M1", "not found"] {
+        let line =
+            text.lines().find(|l| l.starts_with(start)).unwrap_or_else(|| panic!("{p}: no {start} line"));
+        for needle in
+            ["composite", "55.9", "28.95", "same host", "10 of 12", "e7b777f", "--locked", "M1", "not found"]
+        {
             assert!(line.contains(needle), "{p}: the line does not say {needle}: {line}");
         }
         assert!(!line.contains("different host environment"), "{p}: {line}");
     }
     assert!(read("bench/GEOMETRY.md").contains("about 55.9 ns in all three arms"));
-    assert!(read("bench/BASELINE.md").contains("e14/baseline-rerun") && read("bench/BASELINE.md").contains("153.0M"));
+    assert!(
+        read("bench/BASELINE.md").contains("e14/baseline-rerun")
+            && read("bench/BASELINE.md").contains("153.0M")
+    );
     let baseline = read("bench/BASELINE.md");
     let section = baseline.split("### G3.2").nth(1).expect("BASELINE.md has no G3.2 section");
-    for needle in ["composite", "same host", "10 of 12", "e7b777f", "--locked", "not archived", "pvec-g32-arms"] {
+    for needle in
+        ["composite", "same host", "10 of 12", "e7b777f", "--locked", "not archived", "pvec-g32-arms"]
+    {
         assert!(section.contains(needle), "BASELINE.md G3.2 section does not say {needle}");
     }
     assert!(!section.contains("different host environment"));
