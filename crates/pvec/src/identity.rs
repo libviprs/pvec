@@ -23,8 +23,10 @@ impl PvecReader {
     }
     /// The stable id and the revision of last change of each entity, read from the id pages that hold them only: `None` in the slot of an entity past the count, and in every slot when the file has no identity.
     pub fn stable_ids_of(&self, entities: &[EntityId]) -> Result<Vec<Option<(StableId, u32)>>, PvecError> {
-        let _ = entities;
-        Ok(Vec::new())
+        match self.inner.identity_stable_ids(entities).map_err(container)? {
+            Some(answers) => Ok(answers),
+            None => Ok(vec![None; entities.len()]),
+        }
     }
     /// What became of `id` read at revision `seen` of `lineage`.
     pub fn resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError> {
@@ -237,7 +239,7 @@ mod tests {
         let r = PvecReader::open(big()).unwrap();
         let all = r.stable_ids().unwrap();
         let table = r.inner.identity_table().unwrap().unwrap();
-        let asked: Vec<EntityId> = [0u32, 5, 32_767, 32_768, 40_000, N - 1, N]
+        let asked: Vec<EntityId> = [0u32, 5, 32_767, 32_768, 40_000, 65_535, N]
             .iter()
             .map(|i| EntityId::new(*i).unwrap())
             .collect();

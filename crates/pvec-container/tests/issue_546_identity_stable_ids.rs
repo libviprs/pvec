@@ -13,7 +13,6 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 use support::art::{self, SEALED};
-use support::fixtures::mixed;
 
 const N: u32 = IDS_PER_PAGE * 2 + 5;
 

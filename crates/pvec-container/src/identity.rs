@@ -956,6 +956,80 @@ pub(crate) fn decode_ids_page(
     Ok((ids, changed))
 }
 
+pub(crate) struct IdPageReads {
+    pub(crate) block: usize,
+    pub(crate) count: u32,
+    pub(crate) rows: Vec<(usize, usize)>,
+}
+
+pub(crate) fn plan_stable_ids(
+    header: &IdentityHeader,
+    entries: &[crate::directory::BlockEntry],
+    entities: &[EntityId],
+) -> Result<(Vec<Option<(StableId, u32)>>, Vec<IdPageReads>), IdentityError> {
+    let count = entity_count(entries);
+    let pages: Vec<(usize, &crate::directory::BlockEntry)> =
+        entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_IDS_KIND).collect();
+    if pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0) {
+        return Err(IdentityError::Directory);
+    }
+    let mut out = vec![None; entities.len()];
+    if header.ordinal == 0 {
+        if !pages.is_empty() {
+            return Err(IdentityError::Pages);
+        }
+        for (slot, e) in entities.iter().enumerate() {
+            if u64::from(e.index()) < count {
+                out[slot] = Some((StableId::new(u64::from(e.index())), 0));
+            }
+        }
+        return Ok((out, Vec::new()));
+    }
+    let mut total = 0u64;
+    for (i, (_, e)) in pages.iter().enumerate() {
+        let last = i + 1 == pages.len();
+        if e.cell as usize != i || e.count == 0 || e.count > IDS_PER_PAGE || (e.count != IDS_PER_PAGE && !last) {
+            return Err(IdentityError::Pages);
+        }
+        total += u64::from(e.count);
+    }
+    if total != count {
+        return Err(IdentityError::Pages);
+    }
+    let mut wanted: std::collections::BTreeMap<usize, Vec<(usize, usize)>> = std::collections::BTreeMap::new();
+    for (slot, e) in entities.iter().enumerate() {
+        if u64::from(e.index()) < count {
+            let (page, row) = ((e.index() / IDS_PER_PAGE) as usize, (e.index() % IDS_PER_PAGE) as usize);
+            wanted.entry(page).or_default().push((slot, row));
+        }
+    }
+    let reads = wanted
+        .into_iter()
+        .map(|(page, rows)| IdPageReads { block: pages[page].0, count: pages[page].1.count, rows })
+        .collect();
+    Ok((out, reads))
+}
+
+pub(crate) fn pick_stable_ids(
+    header: &IdentityHeader,
+    raw: &[u8],
+    read: &IdPageReads,
+    out: &mut [Option<(StableId, u32)>],
+) -> Result<(), IdentityError> {
+    let (ids, changed) = decode_ids_page(header.page_encoding, raw, read.count as usize)?;
+    for (slot, row) in &read.rows {
+        let (id, at) = (ids[*row], changed[*row]);
+        if id >= header.next_id {
+            return Err(IdentityError::BadId);
+        }
+        if at > header.ordinal {
+            return Err(IdentityError::ChangedAt);
+        }
+        out[*slot] = Some((StableId::new(id), at));
+    }
+    Ok(())
+}
+
 pub(crate) struct Index {
     pub(crate) firsts: Vec<u64>,
     pub(crate) successors: Vec<(u64, u64)>,
