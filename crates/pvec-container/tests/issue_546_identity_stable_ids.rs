@@ -4,7 +4,7 @@ mod support;
 use pvec_container::identity::{IDS_PER_PAGE, IdentityTable, Keyed, Previous, carry};
 use pvec_container::limits::Limits;
 use pvec_container::negotiate::ReaderCapabilities;
-use pvec_container::reader::{AsyncContainerReader, ContainerReader, ReaderConfig};
+use pvec_container::reader::{AsyncContainerReader, ContainerReader, ReadError, ReaderConfig};
 use pvec_container::source::{MemorySource, Recording};
 use pvec_container::writer::ContainerWriter;
 use pvec_entity::{EntityId, StableId};
@@ -211,4 +211,35 @@ fn issue_546_the_async_reader_answers_none_for_a_file_without_identity_and_the_i
     let first = open_async(artifact(Some(&first_revision())));
     let got = block_on(first.identity_stable_ids(&[entity(3), entity(N)])).unwrap().unwrap();
     assert_eq!(got, vec![Some((StableId::new(3), 0)), None]);
+}
+
+fn contradicting_first_revisions() -> Vec<IdentityTable> {
+    let mut low_next_id = first_revision();
+    low_next_id.header.next_id = u64::from(N) - 1;
+    let mut parent_set = first_revision();
+    parent_set.header.parent = [7; 32];
+    vec![low_next_id, parent_set]
+}
+
+#[test]
+fn issue_546_an_ordinal_zero_header_that_contradicts_the_file_is_refused_like_the_table_and_reads_no_page() {
+    for t in contradicting_first_revisions() {
+        let r = open(artifact(Some(&t)));
+        let table_rule = match r.identity_table() {
+            Err(ReadError::Identity(e)) => e.rule(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(table_rule, "IDENT-01");
+        let before = r.stats().requests;
+        match r.identity_stable_ids(&[entity(3)]) {
+            Err(ReadError::Identity(e)) => assert_eq!(e.rule(), "IDENT-01"),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(r.stats().requests, before);
+        let async_reader = open_async(artifact(Some(&t)));
+        match block_on(async_reader.identity_stable_ids(&[entity(3)])) {
+            Err(ReadError::Identity(e)) => assert_eq!(e.rule(), "IDENT-01"),
+            other => panic!("{other:?}"),
+        }
+    }
 }
