@@ -37,6 +37,21 @@ fn issue_544_the_amendment_applies_the_reversal_threshold_and_names_what_would_r
 }
 
 #[test]
+fn issue_544_the_amendment_counts_the_windows_won_at_a_lines_own_transform_price() {
+    let a = amendment();
+    for figure in ["100 of 200", "0.96", "9.95 ns"] {
+        assert!(a.contains(figure), "no {figure}");
+    }
+}
+
+#[test]
+fn issue_544_the_amendment_rests_on_real_drawings_and_says_bytes_read_is_not_a_reopen_criterion() {
+    let a = amendment();
+    assert!(a.contains("on real drawings"));
+    assert!(a.contains("bytes read is not a reopen criterion"));
+}
+
+#[test]
 fn issue_544_the_amendment_says_the_48_bytes_and_the_time_column_are_not_measured() {
     let a = amendment();
     assert!(a.contains("not a measured one"));
