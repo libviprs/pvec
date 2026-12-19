@@ -977,7 +977,11 @@ reader.rs: AsyncContainerReader<S>::async fn read_blocks(&self, ids: &[BlockId])
 reader.rs: AsyncContainerReader<S>::advanced_chunk_count(&self) -> Result<usize, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn advanced(&self, chunk: usize) -> Result<Option<AdvancedSet>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn verify_artifact_digest(&self) -> Result<DigestStatus, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn identity(&self) -> Result<Option<IdentityHeader>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn identity_stable_ids(&self, entities: &[EntityId]) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn identity_resolution(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Option<Resolution>, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn identity_resolutions(&self, lineage: &[u8; 16], seen: u32, ids: &[StableId]) -> Result<Option<Vec<Resolution>>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn read_stored(&self, id: BlockId) -> Result<Bytes, ReadError>
 reader.rs: AsyncContainerReader<S>::rasters(&self) -> Vec<u32>
 reader.rs: AsyncContainerReader<S>::async fn raster_index(&self, raster: u32) -> Result<Arc<RasterIndex>, ReadError>

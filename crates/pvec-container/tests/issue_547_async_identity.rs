@@ -1,6 +1,7 @@
 #![allow(missing_docs)]
 mod support;
 
+use pvec_capabilities::CapabilityId;
 use pvec_container::identity::{
     IDS_PER_PAGE, IdentityTable, Keyed, Previous, Resolution, carry, prove_successors,
 };
@@ -99,6 +100,12 @@ fn config() -> ReaderConfig {
 
 fn open_async(bytes: Arc<[u8]>) -> AsyncContainerReader<Source> {
     block_on(AsyncContainerReader::open(Recording::new(MemorySource::new(bytes)), config())).expect("opens")
+}
+
+fn open_async_without_identity(bytes: Arc<[u8]>) -> AsyncContainerReader<Source> {
+    let mut built = config();
+    built.capabilities = ReaderCapabilities::v1().without(CapabilityId::new(30));
+    block_on(AsyncContainerReader::open(Recording::new(MemorySource::new(bytes)), built)).expect("opens")
 }
 
 fn open_sync(bytes: Arc<[u8]>) -> ContainerReader<MemorySource<Arc<[u8]>>> {
@@ -216,15 +223,17 @@ fn issue_547_the_requests_and_bytes_are_the_header_the_index_and_the_pages_the_i
 }
 
 #[test]
-fn issue_547_the_accountant_peak_above_the_cache_is_two_decoded_pages_and_the_output() {
+fn issue_547_the_accountant_peak_above_the_cache_bounds_the_in_flight_transfer_by_two_pages_and_the_output() {
     let (bytes, table) = big();
     let lineage = table.header.lineage;
     let r = open_async(bytes.clone());
     let baseline = r.accountant().peak();
     let got = block_on(r.identity_resolutions(&lineage, 0, &hundred())).unwrap().unwrap();
     let cached = r.stats().decoded_bytes;
-    let room = 2 * 12 * u64::from(IDS_PER_PAGE) + (got.len() * std::mem::size_of::<Resolution>()) as u64;
-    assert!(r.accountant().peak().saturating_sub(baseline + cached) <= room);
+    let room = 2 * 16 * u64::from(IDS_PER_PAGE) + (got.len() * std::mem::size_of::<Resolution>()) as u64;
+    let peak = r.accountant().peak();
+    assert!(peak >= baseline + cached);
+    assert!(peak - baseline - cached <= room);
     let table_reservation = u64::from(N) * 16;
     assert!(r.accountant().peak() < baseline + table_reservation);
 }
@@ -287,4 +296,19 @@ fn issue_547_none_means_what_it_means_on_the_sync_reader() {
         assert_eq!(single, sync.identity_resolution(&l, 0, id(0)).unwrap());
         assert_eq!(block_on(r.identity_resolutions(&l, 0, &[id(0)])).unwrap(), resolution);
     }
+}
+
+#[test]
+fn issue_547_a_reader_that_skipped_the_identity_blocks_at_open_answers_none_and_reads_nothing() {
+    let (bytes, table) = big();
+    let lineage = table.header.lineage;
+    let r = open_async_without_identity(bytes.clone());
+    assert!(r.partial_open().is_some());
+    let opened = r.stats().requests;
+    assert_eq!(block_on(r.identity()).unwrap(), None);
+    assert_eq!(block_on(r.identity_entities(&[id(3)])).unwrap(), None);
+    assert_eq!(block_on(r.identity_stable_ids(&[pvec_entity::EntityId::new(3).unwrap()])).unwrap(), None);
+    assert_eq!(block_on(r.identity_resolution(&lineage, 0, id(3))).unwrap(), Some(Resolution::Unknown));
+    assert_eq!(block_on(r.identity_resolutions(&lineage, 0, &[id(3), id(4)])).unwrap().unwrap().len(), 2);
+    assert_eq!(r.stats().requests, opened);
 }
