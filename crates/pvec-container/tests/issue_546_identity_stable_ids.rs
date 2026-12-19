@@ -32,12 +32,8 @@ fn second(page_encoding: u16) -> IdentityTable {
     let ks: Vec<Vec<u8>> = (0..N).map(|i| format!("h{i}").into_bytes()).collect();
     let first_keys: Vec<Keyed<'_>> = ks.iter().map(|k| Keyed { key: k, digest: 0 }).collect();
     let first = carry(1, b"big", None, &first_keys).unwrap();
-    let changed: Vec<Keyed<'_>> = ks
-        .iter()
-        .enumerate()
-        .rev()
-        .map(|(i, k)| Keyed { key: k, digest: u64::from(i % 3 == 0) })
-        .collect();
+    let changed: Vec<Keyed<'_>> =
+        ks.iter().enumerate().rev().map(|(i, k)| Keyed { key: k, digest: u64::from(i % 3 == 0) }).collect();
     let (mut t, _) = carry(
         1,
         b"",
@@ -147,7 +143,14 @@ fn issue_546_the_first_revision_answers_the_entity_index_and_reads_no_id_page() 
     let before = r.stats().requests;
     let asked = [entity(0), entity(7), entity(N - 1)];
     let got = r.identity_stable_ids(&asked).unwrap().unwrap();
-    assert_eq!(got, vec![Some((StableId::new(0), 0)), Some((StableId::new(7), 0)), Some((StableId::new(u64::from(N) - 1), 0))]);
+    assert_eq!(
+        got,
+        vec![
+            Some((StableId::new(0), 0)),
+            Some((StableId::new(7), 0)),
+            Some((StableId::new(u64::from(N) - 1), 0))
+        ]
+    );
     assert_eq!(r.stats().requests, before);
     assert!(id_pages(&r).is_empty());
 }
@@ -205,7 +208,8 @@ fn issue_546_the_async_reader_gives_the_same_answers_requests_and_bytes() {
 }
 
 #[test]
-fn issue_546_the_async_reader_answers_none_for_a_file_without_identity_and_the_index_for_the_first_revision() {
+fn issue_546_the_async_reader_answers_none_for_a_file_without_identity_and_the_index_for_the_first_revision()
+{
     let none = open_async(artifact(None));
     assert_eq!(block_on(none.identity_stable_ids(&[entity(1)])).unwrap(), None);
     let first = open_async(artifact(Some(&first_revision())));

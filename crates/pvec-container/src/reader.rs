@@ -1244,6 +1244,7 @@ impl<S: BlockSource> ContainerReader<S> {
     }
 
     /// The stable id and the revision of last change of each entity, read from the header and one id page for each distinct page the entities fall in: `None` when the file has no identity, `None` in the slot of an entity past the count.
+    #[allow(clippy::type_complexity)]
     pub fn identity_stable_ids(
         &self,
         entities: &[EntityId],

@@ -962,6 +962,7 @@ pub(crate) struct IdPageReads {
     pub(crate) rows: Vec<(usize, usize)>,
 }
 
+#[allow(clippy::type_complexity)]
 pub(crate) fn plan_stable_ids(
     header: &IdentityHeader,
     entries: &[crate::directory::BlockEntry],
@@ -978,6 +979,9 @@ pub(crate) fn plan_stable_ids(
         if !pages.is_empty() {
             return Err(IdentityError::Pages);
         }
+        if header.parent != [0; 32] || header.next_id != count {
+            return Err(IdentityError::Contradiction);
+        }
         for (slot, e) in entities.iter().enumerate() {
             if u64::from(e.index()) < count {
                 out[slot] = Some((StableId::new(u64::from(e.index())), 0));
@@ -988,7 +992,11 @@ pub(crate) fn plan_stable_ids(
     let mut total = 0u64;
     for (i, (_, e)) in pages.iter().enumerate() {
         let last = i + 1 == pages.len();
-        if e.cell as usize != i || e.count == 0 || e.count > IDS_PER_PAGE || (e.count != IDS_PER_PAGE && !last) {
+        if e.cell as usize != i
+            || e.count == 0
+            || e.count > IDS_PER_PAGE
+            || (e.count != IDS_PER_PAGE && !last)
+        {
             return Err(IdentityError::Pages);
         }
         total += u64::from(e.count);
@@ -996,7 +1004,8 @@ pub(crate) fn plan_stable_ids(
     if total != count {
         return Err(IdentityError::Pages);
     }
-    let mut wanted: std::collections::BTreeMap<usize, Vec<(usize, usize)>> = std::collections::BTreeMap::new();
+    let mut wanted: std::collections::BTreeMap<usize, Vec<(usize, usize)>> =
+        std::collections::BTreeMap::new();
     for (slot, e) in entities.iter().enumerate() {
         if u64::from(e.index()) < count {
             let (page, row) = ((e.index() / IDS_PER_PAGE) as usize, (e.index() % IDS_PER_PAGE) as usize);

@@ -239,10 +239,8 @@ mod tests {
         let r = PvecReader::open(big()).unwrap();
         let all = r.stable_ids().unwrap();
         let table = r.inner.identity_table().unwrap().unwrap();
-        let asked: Vec<EntityId> = [0u32, 5, 32_767, 32_768, 40_000, 65_535, N]
-            .iter()
-            .map(|i| EntityId::new(*i).unwrap())
-            .collect();
+        let asked: Vec<EntityId> =
+            [0u32, 5, 32_767, 32_768, 40_000, 65_535, N].iter().map(|i| EntityId::new(*i).unwrap()).collect();
         let fresh = PvecReader::open(big()).unwrap();
         fresh.identity().unwrap();
         let before = fresh.inner.stats().cache_misses;
@@ -264,9 +262,12 @@ mod tests {
         let first = r.stable_ids_of(&[EntityId::new(1).unwrap(), EntityId::new(9).unwrap()]).unwrap();
         assert_eq!(first, vec![Some((StableId::new(1), 0)), None]);
         let mut w = PvecWriter::new(manifest()).unwrap();
-        w.push(EntityId::new(0).unwrap(), &Curve::Polyline(
-            Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 1.0, y: 5.0 }]).unwrap(),
-        ))
+        w.push(
+            EntityId::new(0).unwrap(),
+            &Curve::Polyline(
+                Polyline::new(vec![Point2 { x: 0.0, y: 0.0 }, Point2 { x: 1.0, y: 5.0 }]).unwrap(),
+            ),
+        )
         .unwrap();
         let bare = PvecReader::open(w.finish().unwrap()).unwrap();
         assert_eq!(bare.stable_ids_of(&[EntityId::new(0).unwrap()]).unwrap(), vec![None]);
