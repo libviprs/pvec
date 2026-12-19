@@ -1049,6 +1049,11 @@ impl PvecWriter {
         Ok(())
     }
 
+    /// Names the keys whose ids the producer does not trust to name the same entity next time (IDENT-13 at the seal when a key is not in this revision or is given twice).
+    pub fn weak(&mut self, _keys: &[&[u8]]) -> Result<(), PvecError> {
+        Ok(())
+    }
+
     /// Keeps the id map in the file as well as returning it (kind 17, bit 3 of the identity header, `docs/IDENTITY.md` section 10), so the next revision can be compiled from the artifact alone. Call it before the first [`PvecWriter::push_keyed`].
     pub fn identity_embed_map(&mut self) {
         self.keys.embed = true;

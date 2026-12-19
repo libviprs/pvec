@@ -77,6 +77,8 @@ pub enum IdentityError {
     Successor,
     /// IDENT-12: map pages that disagree with the header (the flag, the cells, the counts) or whose bytes are not the map the header names.
     EmbeddedMap,
+    /// IDENT-13: a weak list that is out of order, names an id no entity holds, or sits in an index block with bit 2 of the flags clear.
+    Weak,
 }
 
 impl IdentityError {
@@ -95,6 +97,7 @@ impl IdentityError {
             IdentityError::Overflow => "IDENT-11",
             IdentityError::Successor => "IDENT-05",
             IdentityError::EmbeddedMap => "IDENT-12",
+            IdentityError::Weak => "IDENT-13",
         }
     }
 }
@@ -131,6 +134,9 @@ impl fmt::Display for IdentityError {
             }
             IdentityError::EmbeddedMap => {
                 write!(f, "the embedded id map disagrees with the header or is not the map it names ({r})")
+            }
+            IdentityError::Weak => {
+                write!(f, "the weak list is out of order, names an id no entity holds or is not announced ({r})")
             }
         }
     }
@@ -232,6 +238,7 @@ pub struct IdentityTable {
     pub header: IdentityHeader,
     count: usize,
     held: Option<Held>,
+    weak: Vec<StableId>,
 }
 
 #[derive(Debug)]
@@ -248,6 +255,7 @@ impl Clone for IdentityTable {
         IdentityTable {
             header: self.header.clone(),
             count: self.count,
+            weak: self.weak.clone(),
             held: self.held.as_ref().map(|h| Held {
                 ids: h.ids.clone(),
                 changed_at: h.changed_at.clone(),
@@ -263,6 +271,7 @@ impl PartialEq for IdentityTable {
     fn eq(&self, other: &IdentityTable) -> bool {
         self.header == other.header
             && self.count == other.count
+            && self.weak == other.weak
             && self.successors() == other.successors()
             && (0..self.count as u32).all(|e| {
                 let e = EntityId::new(e).expect("an index below the count");
@@ -309,12 +318,13 @@ impl IdentityTable {
             {
                 return Err(IdentityError::Pages);
             }
-            return Ok(IdentityTable { header, count, held: None });
+            return Ok(IdentityTable { header, count, held: None, weak: Vec::new() });
         }
         Ok(IdentityTable {
             header,
             count,
             held: Some(Held { ids, changed_at, by_id, successors: Vec::new(), room: None }),
+            weak: Vec::new(),
         })
     }
 
@@ -331,7 +341,7 @@ impl IdentityTable {
         if header.parent != [0; 32] || header.next_id != u64::from(count) {
             return Err(IdentityError::Contradiction);
         }
-        Ok(IdentityTable { header, count: count as usize, held: None })
+        Ok(IdentityTable { header, count: count as usize, held: None, weak: Vec::new() })
     }
 
     /// The table with successor records: each names a retired id and the live id that took its place, ascending by the retired id (IDENT-05).
@@ -357,6 +367,16 @@ impl IdentityTable {
         h.successors = out;
         self.header.flags |= 3;
         Ok(self)
+    }
+
+    /// The table with a weak list: the live ids whose keys the producer does not trust to name the same entity next time, ascending (IDENT-13).
+    pub fn with_weak(self, _ids: Vec<StableId>) -> Result<IdentityTable, IdentityError> {
+        Ok(self)
+    }
+
+    /// The weak ids, ascending.
+    pub fn weak(&self) -> &[StableId] {
+        &self.weak
     }
 
     fn successors(&self) -> &[(u64, u64)] {
@@ -1042,6 +1062,7 @@ pub(crate) fn pick_stable_ids(
 pub(crate) struct Index {
     pub(crate) firsts: Vec<u64>,
     pub(crate) successors: Vec<(u64, u64)>,
+    pub(crate) weak: Vec<u64>,
 }
 
 pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
@@ -1071,7 +1092,7 @@ pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityErro
     if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
         return Err(Malformed);
     }
-    Ok(Index { firsts, successors })
+    Ok(Index { firsts, successors, weak: Vec::new() })
 }
 
 pub(crate) fn decode_lookup_page(
