@@ -28,6 +28,10 @@ impl PvecReader {
             None => Ok(vec![None; entities.len()]),
         }
     }
+    /// The weak ids of the file, ascending, read from the index block alone and the lookup pages that hold them.
+    pub fn weak_ids(&self) -> Result<Vec<StableId>, PvecError> {
+        Ok(self.inner.identity_weak().map_err(container)?.unwrap_or_default())
+    }
     /// What became of `id` read at revision `seen` of `lineage`.
     pub fn resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError> {
         if let Some(answer) = self.inner.identity_resolution(lineage, seen, id).map_err(container)? {

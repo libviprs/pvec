@@ -541,6 +541,7 @@ identity.rs: IdentityError::Directory
 identity.rs: IdentityError::Overflow
 identity.rs: IdentityError::Successor
 identity.rs: IdentityError::EmbeddedMap
+identity.rs: IdentityError::Weak
 identity.rs: IdentityError::rule(&self) -> &'static str
 identity.rs: impl fmt::Display for IdentityError
 identity.rs: impl std::error::Error for IdentityError {}
@@ -569,6 +570,8 @@ identity.rs: impl Eq for IdentityTable {}
 identity.rs: IdentityTable::new(header: IdentityHeader, ids: Vec<StableId>, changed_at: Vec<u32>) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::first(header: IdentityHeader, count: u32) -> Result<IdentityTable, IdentityError>
 identity.rs: IdentityTable::with_successors(mut self, records: Vec<(StableId, StableId)>) -> Result<IdentityTable, IdentityError>
+identity.rs: IdentityTable::with_weak(mut self, ids: Vec<StableId>) -> Result<IdentityTable, IdentityError>
+identity.rs: IdentityTable::weak(&self) -> &[StableId]
 identity.rs: IdentityTable::len(&self) -> usize
 identity.rs: IdentityTable::is_empty(&self) -> bool
 identity.rs: IdentityTable::stable_id(&self, entity: EntityId) -> Option<StableId>
@@ -958,6 +961,7 @@ reader.rs: ContainerReader<S>::calibration(&self) -> Result<Option<Calibration>,
 reader.rs: ContainerReader<S>::source_revision(&self) -> Result<Option<SourceRevision>, ReadError>
 reader.rs: ContainerReader<S>::identity(&self) -> Result<Option<IdentityHeader>, ReadError>
 reader.rs: ContainerReader<S>::identity_table(&self) -> Result<Option<IdentityTable>, ReadError>
+reader.rs: ContainerReader<S>::identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError>
 reader.rs: ContainerReader<S>::identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
 reader.rs: ContainerReader<S>::identity_stable_ids(&self, entities: &[EntityId]) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError>
 reader.rs: ContainerReader<S>::identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError>
@@ -978,6 +982,7 @@ reader.rs: AsyncContainerReader<S>::advanced_chunk_count(&self) -> Result<usize,
 reader.rs: AsyncContainerReader<S>::async fn advanced(&self, chunk: usize) -> Result<Option<AdvancedSet>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn verify_artifact_digest(&self) -> Result<DigestStatus, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn identity(&self) -> Result<Option<IdentityHeader>, ReadError>
+reader.rs: AsyncContainerReader<S>::async fn identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn identity_stable_ids(&self, entities: &[EntityId]) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError>
 reader.rs: AsyncContainerReader<S>::async fn identity_resolution(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Option<Resolution>, ReadError>

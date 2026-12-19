@@ -1242,18 +1242,44 @@ impl<S: BlockSource> ContainerReader<S> {
             IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())?
                 .with_room(room)
         };
-        if table.header.flags & 2 == 0 {
+        let flags = table.header.flags;
+        if flags & 6 == 0 {
             return Ok(Some(table));
         }
         let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
             return Err(ReadError::Identity(IdentityError::Directory));
         };
         let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
-        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
-            .map_err(ReadError::Identity)?
-            .successors;
-        let records = records.into_iter().map(|(r, l)| (StableId::new(r), StableId::new(l))).collect();
-        table.with_successors(records).map(Some).map_err(ReadError::Identity)
+        let index = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&table.header).map_err(ReadError::Identity)?;
+        let table = if flags & 2 == 0 {
+            table
+        } else {
+            let records = index.successors.iter().map(|(r, l)| (StableId::new(*r), StableId::new(*l)));
+            table.with_successors(records.collect()).map_err(ReadError::Identity)?
+        };
+        table.with_weak(weak).map(Some).map_err(ReadError::Identity)
+    }
+
+    /// The weak ids of the file, ascending, read from the index block: `None` when the file has no identity.
+    pub fn identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
+            return match header.flags & 4 {
+                0 => Ok(Some(Vec::new())),
+                _ => Err(ReadError::Identity(IdentityError::Directory)),
+            };
+        };
+        let index = decode_index(self.read_block(dir.index)?.as_bytes(), dir.pages.len())
+            .map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
+        if !weak.is_empty() && self.entities_in(&dir, &index.firsts, &weak)?.contains(&None) {
+            return Err(ReadError::Identity(IdentityError::Weak));
+        }
+        Ok(Some(weak))
     }
 
     /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
@@ -1266,13 +1292,22 @@ impl<S: BlockSource> ContainerReader<S> {
         }
         let index = self.read_block(dir.index)?;
         let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
+        self.entities_in(&dir, &firsts, ids).map(Some)
+    }
+
+    fn entities_in(
+        &self,
+        dir: &LookupDir,
+        firsts: &[u64],
+        ids: &[StableId],
+    ) -> Result<Vec<Option<EntityId>>, ReadError> {
         let mut out = vec![None; ids.len()];
-        for (p, slots) in lookup_wanted(&firsts, ids) {
+        for (p, slots) in lookup_wanted(firsts, ids) {
             let (block, count) = dir.pages[p];
             let bytes = self.read_block(BlockId(block as u32))?;
             lookup_pick(bytes.as_bytes(), count, firsts[p], dir.entities, ids, &slots, &mut out)?;
         }
-        Ok(Some(out))
+        Ok(out)
     }
 
     /// The stable id and the revision of last change of each entity, read from the header and one id page for each distinct page the entities fall in: `None` when the file has no identity, `None` in the slot of an entity past the count.
@@ -1622,6 +1657,26 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
     }
 
+    /// As [`ContainerReader::identity_weak`].
+    pub async fn identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError> {
+        let Some(header) = self.identity().await? else {
+            return Ok(None);
+        };
+        let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
+            return match header.flags & 4 {
+                0 => Ok(Some(Vec::new())),
+                _ => Err(ReadError::Identity(IdentityError::Directory)),
+            };
+        };
+        let index = self.read_block(dir.index).await?;
+        let index = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
+        if !weak.is_empty() && self.entities_in(&dir, &index.firsts, &weak).await?.contains(&None) {
+            return Err(ReadError::Identity(IdentityError::Weak));
+        }
+        Ok(Some(weak))
+    }
+
     /// As [`ContainerReader::identity_stable_ids`].
     #[allow(clippy::type_complexity)]
     pub async fn identity_stable_ids(
@@ -1652,13 +1707,22 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         }
         let index = self.read_block(dir.index).await?;
         let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
-        let wanted = lookup_wanted(&firsts, ids);
+        self.entities_in(&dir, &firsts, ids).await.map(Some)
+    }
+
+    async fn entities_in(
+        &self,
+        dir: &LookupDir,
+        firsts: &[u64],
+        ids: &[StableId],
+    ) -> Result<Vec<Option<EntityId>>, ReadError> {
+        let wanted = lookup_wanted(firsts, ids);
         let blocks: Vec<BlockId> = wanted.keys().map(|p| BlockId(dir.pages[*p].0 as u32)).collect();
         let mut out = vec![None; ids.len()];
         for ((p, slots), bytes) in wanted.iter().zip(self.read_blocks(&blocks).await?) {
             lookup_pick(bytes.as_bytes(), dir.pages[*p].1, firsts[*p], dir.entities, ids, slots, &mut out)?;
         }
-        Ok(Some(out))
+        Ok(out)
     }
 
     /// As [`ContainerReader::identity_resolution`].

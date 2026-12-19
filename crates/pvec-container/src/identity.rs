@@ -17,10 +17,10 @@ pub const IDENTITY_HEADER_KIND: u16 = 13;
 /// The block kind of an id page.
 pub const IDENTITY_IDS_KIND: u16 = 14;
 
-/// The block kind of a lookup page: reserved and specified under capability 30, no writer emits it yet (`docs/IDENTITY.md` section 8).
+/// The block kind of a lookup page, written when header flag bit 0 is set (`docs/IDENTITY.md` section 8).
 pub const IDENTITY_LOOKUP_KIND: u16 = 15;
 
-/// The block kind of the identity index: reserved and specified under capability 30, no writer emits it yet.
+/// The block kind of the identity index, written with the lookup pages (`docs/IDENTITY.md` section 8).
 pub const IDENTITY_INDEX_KIND: u16 = 16;
 
 /// LIMIT-20: the most bytes the header block may be stored as or decode to.
@@ -77,6 +77,8 @@ pub enum IdentityError {
     Successor,
     /// IDENT-12: map pages that disagree with the header (the flag, the cells, the counts) or whose bytes are not the map the header names.
     EmbeddedMap,
+    /// IDENT-13: a weak list that is out of order, names an id no entity holds, or sits in an index block with bit 2 of the flags clear.
+    Weak,
 }
 
 impl IdentityError {
@@ -95,6 +97,7 @@ impl IdentityError {
             IdentityError::Overflow => "IDENT-11",
             IdentityError::Successor => "IDENT-05",
             IdentityError::EmbeddedMap => "IDENT-12",
+            IdentityError::Weak => "IDENT-13",
         }
     }
 }
@@ -131,6 +134,12 @@ impl fmt::Display for IdentityError {
             }
             IdentityError::EmbeddedMap => {
                 write!(f, "the embedded id map disagrees with the header or is not the map it names ({r})")
+            }
+            IdentityError::Weak => {
+                write!(
+                    f,
+                    "the weak list is out of order, names an id no entity holds or is not announced ({r})"
+                )
             }
         }
     }
@@ -232,6 +241,7 @@ pub struct IdentityTable {
     pub header: IdentityHeader,
     count: usize,
     held: Option<Held>,
+    weak: Vec<StableId>,
 }
 
 #[derive(Debug)]
@@ -248,6 +258,7 @@ impl Clone for IdentityTable {
         IdentityTable {
             header: self.header.clone(),
             count: self.count,
+            weak: self.weak.clone(),
             held: self.held.as_ref().map(|h| Held {
                 ids: h.ids.clone(),
                 changed_at: h.changed_at.clone(),
@@ -263,6 +274,7 @@ impl PartialEq for IdentityTable {
     fn eq(&self, other: &IdentityTable) -> bool {
         self.header == other.header
             && self.count == other.count
+            && self.weak == other.weak
             && self.successors() == other.successors()
             && (0..self.count as u32).all(|e| {
                 let e = EntityId::new(e).expect("an index below the count");
@@ -309,12 +321,13 @@ impl IdentityTable {
             {
                 return Err(IdentityError::Pages);
             }
-            return Ok(IdentityTable { header, count, held: None });
+            return Ok(IdentityTable { header, count, held: None, weak: Vec::new() });
         }
         Ok(IdentityTable {
             header,
             count,
             held: Some(Held { ids, changed_at, by_id, successors: Vec::new(), room: None }),
+            weak: Vec::new(),
         })
     }
 
@@ -331,7 +344,7 @@ impl IdentityTable {
         if header.parent != [0; 32] || header.next_id != u64::from(count) {
             return Err(IdentityError::Contradiction);
         }
-        Ok(IdentityTable { header, count: count as usize, held: None })
+        Ok(IdentityTable { header, count: count as usize, held: None, weak: Vec::new() })
     }
 
     /// The table with successor records: each names a retired id and the live id that took its place, ascending by the retired id (IDENT-05).
@@ -357,6 +370,29 @@ impl IdentityTable {
         h.successors = out;
         self.header.flags |= 3;
         Ok(self)
+    }
+
+    /// The table with a weak list: the live ids whose keys the producer does not trust to name the same entity next time, ascending (IDENT-13).
+    pub fn with_weak(mut self, ids: Vec<StableId>) -> Result<IdentityTable, IdentityError> {
+        let live = |id: u64| match &self.held {
+            None => id < self.count as u64,
+            Some(h) => h.by_id.binary_search_by_key(&id, |e| h.ids[*e as usize].get()).is_ok(),
+        };
+        if ids.windows(2).any(|w| w[0].get() >= w[1].get()) || !ids.iter().all(|i| live(i.get())) {
+            return Err(IdentityError::Weak);
+        }
+        if ids.is_empty() {
+            self.header.flags &= if self.successors().is_empty() { !5 } else { !4 };
+        } else {
+            self.header.flags |= 5;
+        }
+        self.weak = ids;
+        Ok(self)
+    }
+
+    /// The weak ids, ascending.
+    pub fn weak(&self) -> &[StableId] {
+        &self.weak
     }
 
     fn successors(&self) -> &[(u64, u64)] {
@@ -447,31 +483,34 @@ impl IdentityTable {
                 };
                 out.push(packed_block(raw_block(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
             }
-            if self.header.flags & 1 != 0 {
-                let mut firsts = Vec::new();
-                for (page, rows) in h.by_id.chunks(IDS_PER_PAGE as usize).enumerate() {
-                    firsts.extend_from_slice(&h.ids[rows[0] as usize].get().to_le_bytes());
-                    let b: Vec<u8> = rows
-                        .iter()
-                        .flat_map(|e| {
-                            h.ids[*e as usize].get().to_le_bytes().into_iter().chain(e.to_le_bytes())
-                        })
-                        .collect();
-                    out.push(packed_block(raw_block(
-                        IDENTITY_LOOKUP_KIND,
-                        page as u32,
-                        rows.len() as u32,
-                        b,
-                    )));
-                }
-                firsts.extend_from_slice(&(h.successors.len() as u32).to_le_bytes());
-                for (retired, live) in &h.successors {
-                    firsts.extend_from_slice(&retired.to_le_bytes());
-                    firsts.extend_from_slice(&live.to_le_bytes());
-                }
-                firsts.extend_from_slice(&0u32.to_le_bytes());
-                out.push(packed_block(raw_block(IDENTITY_INDEX_KIND, 0, 1, firsts)));
+        }
+        if self.header.flags & 1 != 0 {
+            let row = |i: usize| match &self.held {
+                Some(h) => (h.ids[h.by_id[i] as usize].get(), h.by_id[i]),
+                None => (i as u64, i as u32),
+            };
+            let mut firsts = Vec::new();
+            for (page, start) in (0..self.count).step_by(IDS_PER_PAGE as usize).enumerate() {
+                let end = (start + IDS_PER_PAGE as usize).min(self.count);
+                firsts.extend_from_slice(&row(start).0.to_le_bytes());
+                let b: Vec<u8> = (start..end)
+                    .flat_map(|i| {
+                        let (id, entity) = row(i);
+                        id.to_le_bytes().into_iter().chain(entity.to_le_bytes())
+                    })
+                    .collect();
+                out.push(packed_block(raw_block(IDENTITY_LOOKUP_KIND, page as u32, (end - start) as u32, b)));
             }
+            firsts.extend_from_slice(&(self.successors().len() as u32).to_le_bytes());
+            for (retired, live) in self.successors() {
+                firsts.extend_from_slice(&retired.to_le_bytes());
+                firsts.extend_from_slice(&live.to_le_bytes());
+            }
+            firsts.extend_from_slice(&(self.weak.len() as u32).to_le_bytes());
+            for id in &self.weak {
+                firsts.extend_from_slice(&id.get().to_le_bytes());
+            }
+            out.push(packed_block(raw_block(IDENTITY_INDEX_KIND, 0, 1, firsts)));
         }
         out
     }
@@ -1042,6 +1081,7 @@ pub(crate) fn pick_stable_ids(
 pub(crate) struct Index {
     pub(crate) firsts: Vec<u64>,
     pub(crate) successors: Vec<(u64, u64)>,
+    pub(crate) weak: Vec<u64>,
 }
 
 pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityError> {
@@ -1071,7 +1111,20 @@ pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityErro
     if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
         return Err(Malformed);
     }
-    Ok(Index { firsts, successors })
+    let weak: Vec<u64> = b[end + 4..].chunks_exact(8).map(u64s).collect();
+    if weak.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(Malformed);
+    }
+    Ok(Index { firsts, successors, weak })
+}
+
+impl Index {
+    pub(crate) fn weak_ids(&self, header: &IdentityHeader) -> Result<Vec<StableId>, IdentityError> {
+        if header.flags & 4 == 0 && !self.weak.is_empty() {
+            return Err(IdentityError::Weak);
+        }
+        Ok(self.weak.iter().copied().map(StableId::new).collect())
+    }
 }
 
 pub(crate) fn decode_lookup_page(

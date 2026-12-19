@@ -872,7 +872,7 @@ impl Registry {
             c(
                 ids::IDENTITY,
                 "identity",
-                "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 reserved for the lookup pages and the index; embeds no curve; see issues 347 and 400",
+                "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 for the lookup pages and the index, and the weak list; embeds no curve; see issues 347 and 400",
             ),
         ];
         let mut entries = entries;

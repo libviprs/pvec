@@ -45,6 +45,7 @@ hit.rs: pub fn curve_meets_box(curve: &Curve, min: [f64; 2], max: [f64; 2]) -> b
 identity.rs: PvecReader::identity(&self) -> Result<Option<IdentityHeader>, PvecError>
 identity.rs: PvecReader::stable_ids(&self) -> Result<Vec<(EntityId, StableId)>, PvecError>
 identity.rs: PvecReader::stable_ids_of(&self, entities: &[EntityId]) -> Result<Vec<Option<(StableId, u32)>>, PvecError>
+identity.rs: PvecReader::weak_ids(&self) -> Result<Vec<StableId>, PvecError>
 identity.rs: PvecReader::resolve(&self, lineage: &[u8; 16], seen: u32, id: StableId) -> Result<Resolution, PvecError>
 identity.rs: PvecReader::identity_ranges(&self, entities: &[EntityId], ids: &[StableId]) -> Result<Vec<Range<u64>>, PvecError>
 lib.rs: pub mod components
