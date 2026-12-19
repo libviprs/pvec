@@ -13,7 +13,7 @@ use crate::engine::{Core, DigestCheck, Need, OpenOptions, Opening, Validation};
 use crate::identity::{
     IDENTITY_HEADER_KIND, IDENTITY_IDS_KIND, IDENTITY_INDEX_KIND, IDENTITY_LOOKUP_KIND, IDENTITY_MAP_KIND,
     IDS_PER_PAGE, IdentityError, IdentityHeader, IdentityTable, Resolution, assemble_map, decode_header,
-    decode_ids_page, decode_index, decode_lookup_page, entity_count,
+    decode_ids_page, decode_index, decode_lookup_page, entity_count, pick_stable_ids, plan_stable_ids,
 };
 use crate::integrity::{DigestStatus, IntegrityError};
 use crate::limits::{Accountant, ByteClass, LimitExceeded, LimitKind, Limits, LimitsError, Reservation};
@@ -544,6 +544,25 @@ impl Shared {
             rasters: Mutex::new(HashMap::new()),
             placements: Mutex::new(None),
         }
+    }
+
+    fn identity_header_block(&self) -> Result<Option<BlockId>, ReadError> {
+        let entries = &self.core.entries;
+        let mut headers = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_HEADER_KIND);
+        let Some((i, e)) = headers.next() else {
+            return Ok(None);
+        };
+        if headers.next().is_some() || e.cell != 0 || e.subtype != 0 || e.flags != 0 {
+            return Err(ReadError::Identity(IdentityError::Directory));
+        }
+        let id = BlockId(i as u32);
+        if self.core.partial.as_ref().is_some_and(|p| p.blocks.iter().any(|b| b.block == id)) {
+            return Ok(None);
+        }
+        self.config
+            .limits
+            .check(LimitKind::IdentityHeaderBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
+        Ok(Some(id))
     }
 
     fn placements_cached(&self) -> Option<Result<Arc<Vec<Placement>>, ReadError>> {
@@ -1107,21 +1126,9 @@ impl<S: BlockSource> ContainerReader<S> {
 
     /// The identity header of the file (kind 13, capability 30, issue 347): `None` when the file has none or this reader skipped it at open.
     pub fn identity(&self) -> Result<Option<IdentityHeader>, ReadError> {
-        let entries = self.entries();
-        let mut headers = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_HEADER_KIND);
-        let Some((i, e)) = headers.next() else {
+        let Some(id) = self.shared.identity_header_block()? else {
             return Ok(None);
         };
-        if headers.next().is_some() || e.cell != 0 || e.subtype != 0 || e.flags != 0 {
-            return Err(ReadError::Identity(IdentityError::Directory));
-        }
-        let id = BlockId(i as u32);
-        if self.partial_open().is_some_and(|p| p.blocks.iter().any(|b| b.block == id)) {
-            return Ok(None);
-        }
-        let limits = &self.shared.config.limits;
-        limits
-            .check(LimitKind::IdentityHeaderBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
         let block = self.read_block(id)?;
         decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
     }
@@ -1232,6 +1239,23 @@ impl<S: BlockSource> ContainerReader<S> {
                     out[n] = Some(EntityId::new(rows[r].1).map_err(|_| bad(IdentityError::Pages))?);
                 }
             }
+        }
+        Ok(Some(out))
+    }
+
+    /// The stable id and the revision of last change of each entity, read from the header and one id page for each distinct page the entities fall in: `None` when the file has no identity, `None` in the slot of an entity past the count.
+    #[allow(clippy::type_complexity)]
+    pub fn identity_stable_ids(
+        &self,
+        entities: &[EntityId],
+    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let (mut out, reads) = plan_stable_ids(&header, self.entries(), entities)?;
+        for read in &reads {
+            let block = self.read_block(BlockId(read.block as u32))?;
+            pick_stable_ids(&header, block.as_bytes(), read, &mut out)?;
         }
         Ok(Some(out))
     }
@@ -1555,6 +1579,24 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
             check.feed(&bytes);
         }
         check.finish()
+    }
+
+    /// As [`ContainerReader::identity_stable_ids`].
+    pub async fn identity_stable_ids(
+        &self,
+        entities: &[EntityId],
+    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+        let Some(id) = self.shared.identity_header_block()? else {
+            return Ok(None);
+        };
+        let block = self.read_block(id).await?;
+        let header = decode_header(block.as_bytes()).map_err(ReadError::Identity)?;
+        let (mut out, reads) = plan_stable_ids(&header, self.entries(), entities)?;
+        for read in &reads {
+            let block = self.read_block(BlockId(read.block as u32)).await?;
+            pick_stable_ids(&header, block.as_bytes(), read, &mut out)?;
+        }
+        Ok(Some(out))
     }
 
     /// As [`ContainerReader::read_stored`].
