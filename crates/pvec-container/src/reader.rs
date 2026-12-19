@@ -1268,12 +1268,15 @@ impl<S: BlockSource> ContainerReader<S> {
             return Ok(None);
         };
         let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
-            return Ok(Some(Vec::new()));
+            return match header.flags & 4 {
+                0 => Ok(Some(Vec::new())),
+                _ => Err(ReadError::Identity(IdentityError::Directory)),
+            };
         };
         let index = decode_index(self.read_block(dir.index)?.as_bytes(), dir.pages.len())
             .map_err(ReadError::Identity)?;
         let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
-        if !weak.is_empty() && self.identity_entities(&weak)?.is_none_or(|held| held.contains(&None)) {
+        if !weak.is_empty() && self.entities_in(&dir, &index.firsts, &weak)?.contains(&None) {
             return Err(ReadError::Identity(IdentityError::Weak));
         }
         Ok(Some(weak))
@@ -1289,13 +1292,22 @@ impl<S: BlockSource> ContainerReader<S> {
         }
         let index = self.read_block(dir.index)?;
         let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
+        self.entities_in(&dir, &firsts, ids).map(Some)
+    }
+
+    fn entities_in(
+        &self,
+        dir: &LookupDir,
+        firsts: &[u64],
+        ids: &[StableId],
+    ) -> Result<Vec<Option<EntityId>>, ReadError> {
         let mut out = vec![None; ids.len()];
-        for (p, slots) in lookup_wanted(&firsts, ids) {
+        for (p, slots) in lookup_wanted(firsts, ids) {
             let (block, count) = dir.pages[p];
             let bytes = self.read_block(BlockId(block as u32))?;
             lookup_pick(bytes.as_bytes(), count, firsts[p], dir.entities, ids, &slots, &mut out)?;
         }
-        Ok(Some(out))
+        Ok(out)
     }
 
     /// The stable id and the revision of last change of each entity, read from the header and one id page for each distinct page the entities fall in: `None` when the file has no identity, `None` in the slot of an entity past the count.
@@ -1651,12 +1663,15 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
             return Ok(None);
         };
         let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
-            return Ok(Some(Vec::new()));
+            return match header.flags & 4 {
+                0 => Ok(Some(Vec::new())),
+                _ => Err(ReadError::Identity(IdentityError::Directory)),
+            };
         };
         let index = self.read_block(dir.index).await?;
         let index = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?;
         let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
-        if !weak.is_empty() && self.identity_entities(&weak).await?.is_none_or(|held| held.contains(&None)) {
+        if !weak.is_empty() && self.entities_in(&dir, &index.firsts, &weak).await?.contains(&None) {
             return Err(ReadError::Identity(IdentityError::Weak));
         }
         Ok(Some(weak))
@@ -1692,13 +1707,22 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         }
         let index = self.read_block(dir.index).await?;
         let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
-        let wanted = lookup_wanted(&firsts, ids);
+        self.entities_in(&dir, &firsts, ids).await.map(Some)
+    }
+
+    async fn entities_in(
+        &self,
+        dir: &LookupDir,
+        firsts: &[u64],
+        ids: &[StableId],
+    ) -> Result<Vec<Option<EntityId>>, ReadError> {
+        let wanted = lookup_wanted(firsts, ids);
         let blocks: Vec<BlockId> = wanted.keys().map(|p| BlockId(dir.pages[*p].0 as u32)).collect();
         let mut out = vec![None; ids.len()];
         for ((p, slots), bytes) in wanted.iter().zip(self.read_blocks(&blocks).await?) {
             lookup_pick(bytes.as_bytes(), dir.pages[*p].1, firsts[*p], dir.entities, ids, slots, &mut out)?;
         }
-        Ok(Some(out))
+        Ok(out)
     }
 
     /// As [`ContainerReader::identity_resolution`].

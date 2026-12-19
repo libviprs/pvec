@@ -17,10 +17,10 @@ pub const IDENTITY_HEADER_KIND: u16 = 13;
 /// The block kind of an id page.
 pub const IDENTITY_IDS_KIND: u16 = 14;
 
-/// The block kind of a lookup page: reserved and specified under capability 30, no writer emits it yet (`docs/IDENTITY.md` section 8).
+/// The block kind of a lookup page, written when header flag bit 0 is set (`docs/IDENTITY.md` section 8).
 pub const IDENTITY_LOOKUP_KIND: u16 = 15;
 
-/// The block kind of the identity index: reserved and specified under capability 30, no writer emits it yet.
+/// The block kind of the identity index, written with the lookup pages (`docs/IDENTITY.md` section 8).
 pub const IDENTITY_INDEX_KIND: u16 = 16;
 
 /// LIMIT-20: the most bytes the header block may be stored as or decode to.
@@ -382,7 +382,7 @@ impl IdentityTable {
             return Err(IdentityError::Weak);
         }
         if ids.is_empty() {
-            self.header.flags &= !4;
+            self.header.flags &= if self.successors().is_empty() { !5 } else { !4 };
         } else {
             self.header.flags |= 5;
         }

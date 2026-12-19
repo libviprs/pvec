@@ -246,7 +246,14 @@ fn issue_542_naming_weak_ids_and_then_none_leaves_the_artifact_as_it_was() {
 fn issue_542_clearing_the_weak_list_keeps_the_bits_successors_need() {
     let r = revs();
     let records = prove_successors(&r.first_map, &r.second_map, &[(b"h3", b"n3")]).unwrap();
-    let t = r.second.with_successors(records).unwrap().with_weak(ids(&[1])).unwrap().with_weak(Vec::new()).unwrap();
+    let t = r
+        .second
+        .with_successors(records)
+        .unwrap()
+        .with_weak(ids(&[1]))
+        .unwrap()
+        .with_weak(Vec::new())
+        .unwrap();
     assert_eq!(t.header.flags & 7, 3);
     assert_eq!(open(written(&t)).identity_table().unwrap().unwrap(), t);
 }
