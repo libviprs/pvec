@@ -245,7 +245,7 @@ fn issue_547_a_seen_revision_that_has_caught_up_makes_every_live_id_exact() {
 
 #[test]
 fn issue_547_another_lineage_is_unknown_without_a_single_request() {
-    let (bytes, table) = big();
+    let (bytes, _) = big();
     let r = open_async(bytes.clone());
     let opened = r.stats().requests;
     let other = [0xEE; 16];

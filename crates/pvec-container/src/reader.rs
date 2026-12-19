@@ -526,6 +526,41 @@ struct Shared {
     placements: Mutex<Option<Result<Arc<Vec<Placement>>, ReadError>>>,
 }
 
+struct LookupDir {
+    index: BlockId,
+    pages: Vec<(usize, u32)>,
+    entities: u64,
+}
+
+fn lookup_wanted(firsts: &[u64], ids: &[StableId]) -> BTreeMap<usize, Vec<usize>> {
+    let mut wanted: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (n, id) in ids.iter().enumerate() {
+        if let Some(p) = firsts.partition_point(|f| *f <= id.get()).checked_sub(1) {
+            wanted.entry(p).or_default().push(n);
+        }
+    }
+    wanted
+}
+
+fn lookup_pick(
+    raw: &[u8],
+    count: u32,
+    first: u64,
+    entities: u64,
+    ids: &[StableId],
+    slots: &[usize],
+    out: &mut [Option<EntityId>],
+) -> Result<(), ReadError> {
+    let bad = ReadError::Identity;
+    let rows = decode_lookup_page(raw, count, first, entities).map_err(bad)?;
+    for n in slots {
+        if let Ok(r) = rows.binary_search_by_key(&ids[*n].get(), |r| r.0) {
+            out[*n] = Some(EntityId::new(rows[r].1).map_err(|_| bad(IdentityError::Pages))?);
+        }
+    }
+    Ok(())
+}
+
 enum TilePlan {
     NotStored,
     Inline(Tile, Bytes),
@@ -563,6 +598,46 @@ impl Shared {
             .limits
             .check(LimitKind::IdentityHeaderBytes, u64::from(e.stored_length.max(e.uncompressed_length)))?;
         Ok(Some(id))
+    }
+
+    fn lookup_dir(&self) -> Result<Option<LookupDir>, ReadError> {
+        let entries = &self.core.entries;
+        let bad = ReadError::Identity;
+        let mut indexes = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_INDEX_KIND);
+        let pages: Vec<(usize, &BlockEntry)> =
+            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_LOOKUP_KIND).collect();
+        let Some((ii, ie)) = indexes.next() else {
+            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
+        };
+        if indexes.next().is_some()
+            || ie.cell != 0
+            || ie.subtype != 0
+            || ie.flags != 0
+            || pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0)
+        {
+            return Err(bad(IdentityError::Directory));
+        }
+        let index = BlockId(ii as u32);
+        if self.core.partial.as_ref().is_some_and(|p| p.blocks.iter().any(|b| b.block == index)) {
+            return Ok(None);
+        }
+        let entities = entity_count(entries);
+        let mut total = 0u64;
+        for (i, (_, e)) in pages.iter().enumerate() {
+            let last = i + 1 == pages.len();
+            if e.cell as usize != i
+                || e.count == 0
+                || e.count > IDS_PER_PAGE
+                || (e.count != IDS_PER_PAGE && !last)
+            {
+                return Err(bad(IdentityError::Pages));
+            }
+            total += u64::from(e.count);
+        }
+        if total != entities {
+            return Err(bad(IdentityError::Pages));
+        }
+        Ok(Some(LookupDir { index, pages: pages.iter().map(|(i, e)| (*i, e.count)).collect(), entities }))
     }
 
     fn placements_cached(&self) -> Option<Result<Arc<Vec<Placement>>, ReadError>> {
@@ -1183,62 +1258,19 @@ impl<S: BlockSource> ContainerReader<S> {
 
     /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
     pub fn identity_entities(&self, ids: &[StableId]) -> Result<Option<Vec<Option<EntityId>>>, ReadError> {
-        let entries = self.entries();
-        let bad = |e: IdentityError| ReadError::Identity(e);
-        let mut indexes = entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_INDEX_KIND);
-        let pages: Vec<(usize, &BlockEntry)> =
-            entries.iter().enumerate().filter(|(_, e)| e.kind == IDENTITY_LOOKUP_KIND).collect();
-        let Some((ii, ie)) = indexes.next() else {
-            return if pages.is_empty() { Ok(None) } else { Err(bad(IdentityError::Directory)) };
-        };
-        if indexes.next().is_some()
-            || ie.cell != 0
-            || ie.subtype != 0
-            || ie.flags != 0
-            || pages.iter().any(|(_, e)| e.subtype != 0 || e.flags != 0)
-        {
-            return Err(bad(IdentityError::Directory));
-        }
-        let index_id = BlockId(ii as u32);
-        if self.partial_open().is_some_and(|p| p.blocks.iter().any(|b| b.block == index_id)) {
+        let Some(dir) = self.shared.lookup_dir()? else {
             return Ok(None);
-        }
-        let entities = entity_count(entries);
-        let mut total = 0u64;
-        for (i, (_, e)) in pages.iter().enumerate() {
-            let last = i + 1 == pages.len();
-            if e.cell as usize != i
-                || e.count == 0
-                || e.count > IDS_PER_PAGE
-                || (e.count != IDS_PER_PAGE && !last)
-            {
-                return Err(bad(IdentityError::Pages));
-            }
-            total += u64::from(e.count);
-        }
-        if total != entities {
-            return Err(bad(IdentityError::Pages));
-        }
+        };
         if ids.is_empty() {
             return Ok(Some(Vec::new()));
         }
-        let firsts = decode_index(self.read_block(index_id)?.as_bytes(), pages.len()).map_err(bad)?.firsts;
-        let mut wanted: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for (n, id) in ids.iter().enumerate() {
-            if let Some(p) = firsts.partition_point(|f| *f <= id.get()).checked_sub(1) {
-                wanted.entry(p).or_default().push(n);
-            }
-        }
+        let index = self.read_block(dir.index)?;
+        let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
         let mut out = vec![None; ids.len()];
-        for (p, slots) in wanted {
-            let (block, e) = pages[p];
+        for (p, slots) in lookup_wanted(&firsts, ids) {
+            let (block, count) = dir.pages[p];
             let bytes = self.read_block(BlockId(block as u32))?;
-            let rows = decode_lookup_page(bytes.as_bytes(), e.count, firsts[p], entities).map_err(bad)?;
-            for n in slots {
-                if let Ok(r) = rows.binary_search_by_key(&ids[n].get(), |r| r.0) {
-                    out[n] = Some(EntityId::new(rows[r].1).map_err(|_| bad(IdentityError::Pages))?);
-                }
-            }
+            lookup_pick(bytes.as_bytes(), count, firsts[p], dir.entities, ids, &slots, &mut out)?;
         }
         Ok(Some(out))
     }
@@ -1581,20 +1613,139 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
         check.finish()
     }
 
-    /// As [`ContainerReader::identity_stable_ids`].
-    pub async fn identity_stable_ids(
-        &self,
-        entities: &[EntityId],
-    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+    /// As [`ContainerReader::identity`].
+    pub async fn identity(&self) -> Result<Option<IdentityHeader>, ReadError> {
         let Some(id) = self.shared.identity_header_block()? else {
             return Ok(None);
         };
         let block = self.read_block(id).await?;
-        let header = decode_header(block.as_bytes()).map_err(ReadError::Identity)?;
+        decode_header(block.as_bytes()).map(Some).map_err(ReadError::Identity)
+    }
+
+    /// As [`ContainerReader::identity_stable_ids`].
+    #[allow(clippy::type_complexity)]
+    pub async fn identity_stable_ids(
+        &self,
+        entities: &[EntityId],
+    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+        let Some(header) = self.identity().await? else {
+            return Ok(None);
+        };
         let (mut out, reads) = plan_stable_ids(&header, self.entries(), entities)?;
         for read in &reads {
             let block = self.read_block(BlockId(read.block as u32)).await?;
             pick_stable_ids(&header, block.as_bytes(), read, &mut out)?;
+        }
+        Ok(Some(out))
+    }
+
+    /// As [`ContainerReader::identity_entities`], the distinct lookup pages fetched through [`AsyncContainerReader::read_blocks`].
+    pub async fn identity_entities(
+        &self,
+        ids: &[StableId],
+    ) -> Result<Option<Vec<Option<EntityId>>>, ReadError> {
+        let Some(dir) = self.shared.lookup_dir()? else {
+            return Ok(None);
+        };
+        if ids.is_empty() {
+            return Ok(Some(Vec::new()));
+        }
+        let index = self.read_block(dir.index).await?;
+        let firsts = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?.firsts;
+        let wanted = lookup_wanted(&firsts, ids);
+        let blocks: Vec<BlockId> = wanted.keys().map(|p| BlockId(dir.pages[*p].0 as u32)).collect();
+        let mut out = vec![None; ids.len()];
+        for ((p, slots), bytes) in wanted.iter().zip(self.read_blocks(&blocks).await?) {
+            lookup_pick(bytes.as_bytes(), dir.pages[*p].1, firsts[*p], dir.entities, ids, slots, &mut out)?;
+        }
+        Ok(Some(out))
+    }
+
+    /// As [`ContainerReader::identity_resolution`].
+    pub async fn identity_resolution(
+        &self,
+        lineage: &[u8; 16],
+        seen: u32,
+        id: StableId,
+    ) -> Result<Option<Resolution>, ReadError> {
+        Ok(self.identity_resolutions(lineage, seen, &[id]).await?.map(|v| v[0]))
+    }
+
+    /// What became of each of `ids` read at revision `seen` of `lineage`, from the header, the index and each distinct lookup page and id page the ids sit on, each fetched once; `None` when there are no lookup pages.
+    pub async fn identity_resolutions(
+        &self,
+        lineage: &[u8; 16],
+        seen: u32,
+        ids: &[StableId],
+    ) -> Result<Option<Vec<Resolution>>, ReadError> {
+        let bad = ReadError::Identity;
+        let mut out = vec![Resolution::Unknown; ids.len()];
+        let Some(header) = self.identity().await? else {
+            return Ok(Some(out));
+        };
+        let admitted: Vec<usize> = (0..ids.len()).filter(|n| header.admits(lineage, seen, ids[*n])).collect();
+        if admitted.is_empty() {
+            return Ok(Some(out));
+        }
+        if header.ordinal == 0 || header.flags & 1 == 0 {
+            return Ok(None);
+        }
+        let asked: Vec<StableId> = admitted.iter().map(|n| ids[*n]).collect();
+        let Some(found) = self.identity_entities(&asked).await? else {
+            return Ok(None);
+        };
+        let held: Vec<EntityId> = found.iter().flatten().copied().collect();
+        let (mut rows, reads) = plan_stable_ids(&header, self.entries(), &held)?;
+        let blocks: Vec<BlockId> = reads.iter().map(|r| BlockId(r.block as u32)).collect();
+        for (read, block) in reads.iter().zip(self.read_blocks(&blocks).await?) {
+            pick_stable_ids(&header, block.as_bytes(), read, &mut rows)?;
+        }
+        let mut rows = rows.into_iter();
+        let mut retired = Vec::new();
+        for (n, entity) in admitted.iter().zip(&found) {
+            if entity.is_none() {
+                retired.push(*n);
+                continue;
+            }
+            let (row_id, changed) = rows.next().flatten().ok_or(bad(IdentityError::Pages))?;
+            if row_id != ids[*n] {
+                return Err(bad(IdentityError::Pages));
+            }
+            let entity = entity.ok_or(bad(IdentityError::Pages))?;
+            out[*n] = if changed <= seen { Resolution::Exact(entity) } else { Resolution::Changed(entity) };
+        }
+        if retired.is_empty() {
+            return Ok(Some(out));
+        }
+        for n in &retired {
+            out[*n] = Resolution::Gone;
+        }
+        if header.flags & 2 == 0 {
+            return Ok(Some(out));
+        }
+        let entries = self.entries();
+        let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
+            return Err(bad(IdentityError::Directory));
+        };
+        let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
+        let index = self.read_block(BlockId(index as u32)).await?;
+        let records = decode_index(index.as_bytes(), lookups).map_err(bad)?.successors;
+        let linked: Vec<(usize, StableId)> = retired
+            .iter()
+            .filter_map(|n| {
+                let at = records.binary_search_by_key(&ids[*n].get(), |r| r.0).ok()?;
+                Some((*n, StableId::new(records[at].1)))
+            })
+            .collect();
+        let lives: Vec<StableId> = linked.iter().map(|(_, live)| *live).collect();
+        let Some(held) = self.identity_entities(&lives).await? else {
+            return if lives.is_empty() { Ok(Some(out)) } else { Err(bad(IdentityError::Successor)) };
+        };
+        for ((n, live), entity) in linked.iter().zip(held) {
+            if entity.is_none() {
+                return Err(bad(IdentityError::Successor));
+            }
+            out[*n] = Resolution::Successor(*live);
         }
         Ok(Some(out))
     }

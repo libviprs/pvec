@@ -4,8 +4,11 @@ use pvec_checks::repo_root;
 use std::fs;
 
 fn amendment() -> String {
-    let text = fs::read_to_string(repo_root().join("docs/adr/0017-instance-and-transform-storage.md")).expect("ADR 0017");
-    let from = text.find("## Amendment 2026-12-19: repeated-blocks-1e5, priced").expect("the repeated-blocks amendment");
+    let text = fs::read_to_string(repo_root().join("docs/adr/0017-instance-and-transform-storage.md"))
+        .expect("ADR 0017");
+    let from = text
+        .find("## Amendment 2026-12-19: repeated-blocks-1e5, priced")
+        .expect("the repeated-blocks amendment");
     let rest = &text[from + 3..];
     let to = rest.find("\n## ").map_or(rest.len(), |i| i + 3);
     text[from..from + to].to_string()
