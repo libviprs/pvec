@@ -104,7 +104,8 @@ fn issue_542_a_first_revision_with_weak_ids_writes_the_lookup_pages_and_the_inde
     assert_eq!(r.identity_table().unwrap().unwrap(), t);
     assert_eq!(r.identity_weak().unwrap(), Some(ids(&[0, 141])));
     let lineage = t.header.lineage;
-    assert!(matches!(r.identity_resolution(&lineage, 0, id(7)).unwrap(), Some(Resolution::Exact(_))));
+    assert!(matches!(t.resolve(&lineage, 0, id(7)), Resolution::Exact(_)));
+    assert_eq!(r.identity_resolution(&lineage, 0, id(7)).unwrap(), None);
 }
 
 #[test]
@@ -118,8 +119,7 @@ fn issue_542_a_first_revision_without_weak_ids_is_still_a_header_alone() {
 fn issue_542_a_file_with_no_weak_list_or_no_identity_answers_empty_or_none() {
     let plain = open(written(&revs().second));
     assert_eq!(plain.identity_weak().unwrap(), Some(Vec::new()));
-    let mut w = mixed().load(&[]).unwrap();
-    let none = open(w.finish().unwrap());
+    let none = open(mixed().load(&[]).unwrap().finish().unwrap());
     assert_eq!(none.identity_weak().unwrap(), None);
 }
 
@@ -180,7 +180,11 @@ fn issue_542_a_reader_refuses_a_weak_list_that_breaks_the_rule_and_keeps_the_hea
         ("repeated", tail(&[2, 2]), "IDENT-09"),
         ("a retired id", tail(&[3]), "IDENT-13"),
         ("an id never allocated", tail(&[900]), "IDENT-13"),
-        ("a cut list", [0u32.to_le_bytes().to_vec(), 2u32.to_le_bytes().to_vec(), vec![0; 8]].concat(), "IDENT-09"),
+        (
+            "a cut list",
+            [0u32.to_le_bytes().to_vec(), 2u32.to_le_bytes().to_vec(), vec![0; 8]].concat(),
+            "IDENT-09",
+        ),
     ];
     for (name, tail, rule) in bad {
         let r = open(with_index(&t, &tail));

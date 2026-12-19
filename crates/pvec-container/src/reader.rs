@@ -1242,23 +1242,41 @@ impl<S: BlockSource> ContainerReader<S> {
             IdentityTable::from_pages(header, count, rows, |b: &Arc<DecodedBlock>| b.as_bytes())?
                 .with_room(room)
         };
-        if table.header.flags & 2 == 0 {
+        let flags = table.header.flags;
+        if flags & 6 == 0 {
             return Ok(Some(table));
         }
         let Some(index) = entries.iter().position(|e| e.kind == IDENTITY_INDEX_KIND) else {
             return Err(ReadError::Identity(IdentityError::Directory));
         };
         let lookups = entries.iter().filter(|e| e.kind == IDENTITY_LOOKUP_KIND).count();
-        let records = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
-            .map_err(ReadError::Identity)?
-            .successors;
-        let records = records.into_iter().map(|(r, l)| (StableId::new(r), StableId::new(l))).collect();
-        table.with_successors(records).map(Some).map_err(ReadError::Identity)
+        let index = decode_index(self.read_block(BlockId(index as u32))?.as_bytes(), lookups)
+            .map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&table.header).map_err(ReadError::Identity)?;
+        let table = if flags & 2 == 0 {
+            table
+        } else {
+            let records = index.successors.iter().map(|(r, l)| (StableId::new(*r), StableId::new(*l)));
+            table.with_successors(records.collect()).map_err(ReadError::Identity)?
+        };
+        table.with_weak(weak).map(Some).map_err(ReadError::Identity)
     }
 
     /// The weak ids of the file, ascending, read from the index block: `None` when the file has no identity.
     pub fn identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError> {
-        Ok(None)
+        let Some(header) = self.identity()? else {
+            return Ok(None);
+        };
+        let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
+            return Ok(Some(Vec::new()));
+        };
+        let index = decode_index(self.read_block(dir.index)?.as_bytes(), dir.pages.len())
+            .map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
+        if !weak.is_empty() && self.identity_entities(&weak)?.is_none_or(|held| held.contains(&None)) {
+            return Err(ReadError::Identity(IdentityError::Weak));
+        }
+        Ok(Some(weak))
     }
 
     /// The entity that holds each stable id, read from the index block and at most one lookup page for each distinct page the ids fall in.
@@ -1629,7 +1647,19 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
 
     /// As [`ContainerReader::identity_weak`].
     pub async fn identity_weak(&self) -> Result<Option<Vec<StableId>>, ReadError> {
-        Ok(None)
+        let Some(header) = self.identity().await? else {
+            return Ok(None);
+        };
+        let Some(dir) = self.shared.lookup_dir()?.filter(|_| header.flags & 1 != 0) else {
+            return Ok(Some(Vec::new()));
+        };
+        let index = self.read_block(dir.index).await?;
+        let index = decode_index(index.as_bytes(), dir.pages.len()).map_err(ReadError::Identity)?;
+        let weak = index.weak_ids(&header).map_err(ReadError::Identity)?;
+        if !weak.is_empty() && self.identity_entities(&weak).await?.is_none_or(|held| held.contains(&None)) {
+            return Err(ReadError::Identity(IdentityError::Weak));
+        }
+        Ok(Some(weak))
     }
 
     /// As [`ContainerReader::identity_stable_ids`].

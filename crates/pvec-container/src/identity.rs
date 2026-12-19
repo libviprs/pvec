@@ -136,7 +136,10 @@ impl fmt::Display for IdentityError {
                 write!(f, "the embedded id map disagrees with the header or is not the map it names ({r})")
             }
             IdentityError::Weak => {
-                write!(f, "the weak list is out of order, names an id no entity holds or is not announced ({r})")
+                write!(
+                    f,
+                    "the weak list is out of order, names an id no entity holds or is not announced ({r})"
+                )
             }
         }
     }
@@ -370,7 +373,20 @@ impl IdentityTable {
     }
 
     /// The table with a weak list: the live ids whose keys the producer does not trust to name the same entity next time, ascending (IDENT-13).
-    pub fn with_weak(self, _ids: Vec<StableId>) -> Result<IdentityTable, IdentityError> {
+    pub fn with_weak(mut self, ids: Vec<StableId>) -> Result<IdentityTable, IdentityError> {
+        let live = |id: u64| match &self.held {
+            None => id < self.count as u64,
+            Some(h) => h.by_id.binary_search_by_key(&id, |e| h.ids[*e as usize].get()).is_ok(),
+        };
+        if ids.windows(2).any(|w| w[0].get() >= w[1].get()) || !ids.iter().all(|i| live(i.get())) {
+            return Err(IdentityError::Weak);
+        }
+        if ids.is_empty() {
+            self.header.flags &= !4;
+        } else {
+            self.header.flags |= 5;
+        }
+        self.weak = ids;
         Ok(self)
     }
 
@@ -467,31 +483,34 @@ impl IdentityTable {
                 };
                 out.push(packed_block(raw_block(IDENTITY_IDS_KIND, page as u32, ids.len() as u32, b)));
             }
-            if self.header.flags & 1 != 0 {
-                let mut firsts = Vec::new();
-                for (page, rows) in h.by_id.chunks(IDS_PER_PAGE as usize).enumerate() {
-                    firsts.extend_from_slice(&h.ids[rows[0] as usize].get().to_le_bytes());
-                    let b: Vec<u8> = rows
-                        .iter()
-                        .flat_map(|e| {
-                            h.ids[*e as usize].get().to_le_bytes().into_iter().chain(e.to_le_bytes())
-                        })
-                        .collect();
-                    out.push(packed_block(raw_block(
-                        IDENTITY_LOOKUP_KIND,
-                        page as u32,
-                        rows.len() as u32,
-                        b,
-                    )));
-                }
-                firsts.extend_from_slice(&(h.successors.len() as u32).to_le_bytes());
-                for (retired, live) in &h.successors {
-                    firsts.extend_from_slice(&retired.to_le_bytes());
-                    firsts.extend_from_slice(&live.to_le_bytes());
-                }
-                firsts.extend_from_slice(&0u32.to_le_bytes());
-                out.push(packed_block(raw_block(IDENTITY_INDEX_KIND, 0, 1, firsts)));
+        }
+        if self.header.flags & 1 != 0 {
+            let row = |i: usize| match &self.held {
+                Some(h) => (h.ids[h.by_id[i] as usize].get(), h.by_id[i]),
+                None => (i as u64, i as u32),
+            };
+            let mut firsts = Vec::new();
+            for (page, start) in (0..self.count).step_by(IDS_PER_PAGE as usize).enumerate() {
+                let end = (start + IDS_PER_PAGE as usize).min(self.count);
+                firsts.extend_from_slice(&row(start).0.to_le_bytes());
+                let b: Vec<u8> = (start..end)
+                    .flat_map(|i| {
+                        let (id, entity) = row(i);
+                        id.to_le_bytes().into_iter().chain(entity.to_le_bytes())
+                    })
+                    .collect();
+                out.push(packed_block(raw_block(IDENTITY_LOOKUP_KIND, page as u32, (end - start) as u32, b)));
             }
+            firsts.extend_from_slice(&(self.successors().len() as u32).to_le_bytes());
+            for (retired, live) in self.successors() {
+                firsts.extend_from_slice(&retired.to_le_bytes());
+                firsts.extend_from_slice(&live.to_le_bytes());
+            }
+            firsts.extend_from_slice(&(self.weak.len() as u32).to_le_bytes());
+            for id in &self.weak {
+                firsts.extend_from_slice(&id.get().to_le_bytes());
+            }
+            out.push(packed_block(raw_block(IDENTITY_INDEX_KIND, 0, 1, firsts)));
         }
         out
     }
@@ -1092,7 +1111,20 @@ pub(crate) fn decode_index(b: &[u8], pages: usize) -> Result<Index, IdentityErro
     if weak.checked_mul(8).and_then(|n| n.checked_add(end + 4)) != Some(b.len()) {
         return Err(Malformed);
     }
-    Ok(Index { firsts, successors, weak: Vec::new() })
+    let weak: Vec<u64> = b[end + 4..].chunks_exact(8).map(u64s).collect();
+    if weak.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(Malformed);
+    }
+    Ok(Index { firsts, successors, weak })
+}
+
+impl Index {
+    pub(crate) fn weak_ids(&self, header: &IdentityHeader) -> Result<Vec<StableId>, IdentityError> {
+        if header.flags & 4 == 0 && !self.weak.is_empty() {
+            return Err(IdentityError::Weak);
+        }
+        Ok(self.weak.iter().copied().map(StableId::new).collect())
+    }
 }
 
 pub(crate) fn decode_lookup_page(

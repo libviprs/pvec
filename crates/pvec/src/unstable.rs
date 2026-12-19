@@ -56,7 +56,7 @@ pub use pvec_components::{
 pub use pvec_container::blocks::raster::TileIn;
 pub use pvec_container::identity::Previous;
 use pvec_container::identity::{
-    IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry, prove_successors,
+    IdMap, IdentityError, IdentityHeader, IdentityTable, Keyed, MAX_KEY_BYTES, carry, prove_successors,
 };
 use pvec_container::identity_spill::{CarryError, MapRead, SpillCarry};
 use pvec_container::integrity::sha256;
@@ -634,7 +634,7 @@ impl PvecWriter {
         if self.touched || self.spill.is_some() {
             return Err(write_error("SPILL-01"));
         }
-        if !self.keys.links.is_empty() {
+        if !self.keys.links.is_empty() || !self.keys.weak.is_empty() {
             return Err(write_error("IDENT-08"));
         }
         let budget = usize::try_from(budget).unwrap_or(usize::MAX);
@@ -943,6 +943,7 @@ pub(crate) struct Keys {
     spilled: Option<SpillCarry>,
     embed: bool,
     links: Vec<(Vec<u8>, Vec<u8>)>,
+    weak: Vec<Vec<u8>>,
     pub(crate) pushed: u32,
 }
 
@@ -964,7 +965,7 @@ fn carry_error(e: CarryError) -> PvecError {
 impl Keys {
     fn table(&self) -> Result<Option<(IdentityTable, Vec<u8>)>, PvecError> {
         let Some(lineage) = &self.lineage else {
-            return if self.rows.is_empty() && self.links.is_empty() {
+            return if self.rows.is_empty() && self.links.is_empty() && self.weak.is_empty() {
                 Ok(None)
             } else {
                 Err(write_error("IDENT-08"))
@@ -981,18 +982,26 @@ impl Keys {
             artifact_digest: *artifact_digest,
             map,
         });
-        let (table, map) =
+        let (mut table, map) =
             carry(lineage.scheme, &lineage.seed, previous, &keyed).map_err(|e| write_error(e.rule()))?;
-        if self.links.is_empty() {
-            return Ok(Some((table, map)));
+        if !self.links.is_empty() {
+            let Some((_, _, parent_map)) = &lineage.previous else {
+                return Err(write_error(IdentityError::Successor.rule()));
+            };
+            let links: Vec<(&[u8], &[u8])> =
+                self.links.iter().map(|(old, new)| (old.as_slice(), new.as_slice())).collect();
+            let records = prove_successors(parent_map, &map, &links).map_err(|e| write_error(e.rule()))?;
+            table = table.with_successors(records).map_err(|e| write_error(e.rule()))?;
         }
-        let Some((_, _, parent_map)) = &lineage.previous else {
-            return Err(write_error(IdentityError::Successor.rule()));
-        };
-        let links: Vec<(&[u8], &[u8])> =
-            self.links.iter().map(|(old, new)| (old.as_slice(), new.as_slice())).collect();
-        let records = prove_successors(parent_map, &map, &links).map_err(|e| write_error(e.rule()))?;
-        let table = table.with_successors(records).map_err(|e| write_error(e.rule()))?;
+        if !self.weak.is_empty() {
+            let current = IdMap::decode(&map).map_err(|e| write_error(e.rule()))?;
+            let mut ids = Vec::with_capacity(self.weak.len());
+            for key in &self.weak {
+                ids.push(current.get(key).ok_or_else(|| write_error(IdentityError::Weak.rule()))?.id);
+            }
+            ids.sort_unstable_by_key(|id| id.get());
+            table = table.with_weak(ids).map_err(|e| write_error(e.rule()))?;
+        }
         Ok(Some((table, map)))
     }
 }
@@ -1050,7 +1059,11 @@ impl PvecWriter {
     }
 
     /// Names the keys whose ids the producer does not trust to name the same entity next time (IDENT-13 at the seal when a key is not in this revision or is given twice).
-    pub fn weak(&mut self, _keys: &[&[u8]]) -> Result<(), PvecError> {
+    pub fn weak(&mut self, keys: &[&[u8]]) -> Result<(), PvecError> {
+        if self.spill.is_some() {
+            return Err(write_error("IDENT-08"));
+        }
+        self.keys.weak = keys.iter().map(|k| k.to_vec()).collect();
         Ok(())
     }
 

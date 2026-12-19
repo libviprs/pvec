@@ -96,13 +96,9 @@ fn issue_542_weak_keys_and_successor_links_travel_together() {
     let one = first();
     let old = keys(false)[RETIRED].clone();
     let weak = keys(false)[0].clone();
-    let bytes = build(
-        Some(&one),
-        Some(&[weak.as_slice()]),
-        &[(old.as_slice(), b"redrawn".as_slice())],
-        &keys(true),
-    )
-    .unwrap();
+    let bytes =
+        build(Some(&one), Some(&[weak.as_slice()]), &[(old.as_slice(), b"redrawn".as_slice())], &keys(true))
+            .unwrap();
     let lineage = one.table.header.lineage;
     let retired = one.table.stable_id(EntityId::new(RETIRED as u32).unwrap()).unwrap();
     let reader = PvecReader::open(bytes.clone()).unwrap();
