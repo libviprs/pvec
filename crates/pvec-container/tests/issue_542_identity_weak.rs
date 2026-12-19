@@ -217,3 +217,45 @@ fn issue_542_the_async_reader_answers_the_weak_list_the_sync_reader_does() {
     let reader = block_on(AsyncContainerReader::open(MemorySource::new(bytes), config())).unwrap();
     assert_eq!(block_on(reader.identity_weak()).unwrap(), Some(ids(&[1, 142])));
 }
+
+#[test]
+fn issue_542_a_header_that_announces_a_weak_list_with_no_index_is_ident_10() {
+    let mut t = revs().second;
+    t.header.flags = 4;
+    let bytes = written(&t);
+    let r = open(bytes.clone());
+    let table = r.identity_table();
+    assert!(matches!(&table, Err(ReadError::Identity(e)) if e.rule() == "IDENT-10"), "{table:?}");
+    let sync = r.identity_weak();
+    assert!(matches!(&sync, Err(ReadError::Identity(e)) if e.rule() == "IDENT-10"), "{sync:?}");
+    let reader = block_on(AsyncContainerReader::open(MemorySource::new(bytes), config())).unwrap();
+    let asynced = block_on(reader.identity_weak());
+    assert!(matches!(&asynced, Err(ReadError::Identity(e)) if e.rule() == "IDENT-10"), "{asynced:?}");
+}
+
+#[test]
+fn issue_542_naming_weak_ids_and_then_none_leaves_the_artifact_as_it_was() {
+    for plain in [revs().first, revs().second] {
+        let cleared = plain.clone().with_weak(ids(&[1])).unwrap().with_weak(Vec::new()).unwrap();
+        assert_eq!(cleared.header.flags, plain.header.flags);
+        assert_eq!(written(&cleared), written(&plain));
+    }
+}
+
+#[test]
+fn issue_542_clearing_the_weak_list_keeps_the_bits_successors_need() {
+    let r = revs();
+    let records = prove_successors(&r.first_map, &r.second_map, &[(b"h3", b"n3")]).unwrap();
+    let t = r.second.with_successors(records).unwrap().with_weak(ids(&[1])).unwrap().with_weak(Vec::new()).unwrap();
+    assert_eq!(t.header.flags & 7, 3);
+    assert_eq!(open(written(&t)).identity_table().unwrap().unwrap(), t);
+}
+
+#[test]
+fn issue_542_a_first_revision_header_with_bit_0_set_by_hand_gets_the_lookup_pages_and_the_index() {
+    let mut t = revs().first;
+    t.header.flags |= 1;
+    let a = Art::new(written(&t));
+    assert_eq!((kinds(&a, 13), kinds(&a, 14), kinds(&a, 15), kinds(&a, 16)), (1, 0, 1, 1));
+    assert_eq!(open(a.bytes).identity_weak().unwrap(), Some(Vec::new()));
+}
