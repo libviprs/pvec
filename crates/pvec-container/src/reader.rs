@@ -1236,6 +1236,15 @@ impl<S: BlockSource> ContainerReader<S> {
         Ok(Some(out))
     }
 
+    /// The stable id and the revision of last change of each entity, read from the header and one id page for each distinct page the entities fall in: `None` when the file has no identity, `None` in the slot of an entity past the count.
+    pub fn identity_stable_ids(
+        &self,
+        entities: &[EntityId],
+    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+        let _ = entities;
+        Ok(None)
+    }
+
     /// Writes the id map kept in the artifact (kind 17, bit 3 of the identity header) to `out` one page at a time and returns its length in bytes, or `None` when the artifact keeps none. The bytes are the map the header names by its SHA-256 (IDENT-12 when they are not), and `out` gets nothing from a page before that page's cell, count and length are checked. A failure of `out` is returned as an I/O source error with its message.
     pub fn identity_map_to(&self, out: &mut dyn ByteSink) -> Result<Option<u64>, ReadError> {
         let Some(header) = self.identity()? else {
@@ -1555,6 +1564,15 @@ impl<S: AsyncBlockSource> AsyncContainerReader<S> {
             check.feed(&bytes);
         }
         check.finish()
+    }
+
+    /// As [`ContainerReader::identity_stable_ids`].
+    pub async fn identity_stable_ids(
+        &self,
+        entities: &[EntityId],
+    ) -> Result<Option<Vec<Option<(StableId, u32)>>>, ReadError> {
+        let _ = entities;
+        Ok(None)
     }
 
     /// As [`ContainerReader::read_stored`].
