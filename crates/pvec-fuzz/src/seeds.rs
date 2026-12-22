@@ -266,7 +266,9 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
     }
 
     fn text_font_seed() -> Option<Vec<u8>> {
-        use pvec_components::{FontClass, FontFace, FontRun, TextFontStream, TextRecord, TextStream, encode_streams};
+        use pvec_components::{
+            FontClass, FontFace, FontRun, TextFontStream, TextRecord, TextStream, encode_streams,
+        };
         let registry = pvec_capabilities::Registry::v1();
         let records = ["A", "GRID B", "NOTE", "PLAN"]
             .iter()
@@ -297,11 +299,11 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
                 face(FontClass::Sans, true, true, 700, 75, "ArialNarrow-Bold"),
                 face(FontClass::Stroke, false, false, 0, 0, "romans"),
             ],
-            runs: vec![FontRun { first: 0, count: 2, face: 0 }, FontRun { first: 2, count: 1, face: 1 }, FontRun {
-                first: 3,
-                count: 1,
-                face: 2,
-            }],
+            runs: vec![
+                FontRun { first: 0, count: 2, face: 0 },
+                FontRun { first: 2, count: 1, face: 1 },
+                FontRun { first: 3, count: 1, face: 2 },
+            ],
         };
         let text = TextStream { records };
         encode_streams(&[text.into_stream(&registry).ok()?, fonts.into_stream(&registry).ok()?]).ok()

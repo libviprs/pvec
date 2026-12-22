@@ -66,11 +66,16 @@ fn issue_551_the_0_1_0_reader_opens_the_text_font_golden_and_decodes_every_block
     let bytes = std::fs::read(&file).expect("the text_font golden is checked in");
     let old = old_reader_output(&binary, &file);
     assert_eq!(old.first().map(String::as_str), Some("open"), "0.1.0 opens it: {old:?}");
-    let new = ContainerReader::open(MemorySource::new(bytes), ReaderConfig::default()).expect("the current reader opens it");
+    let new = ContainerReader::open(MemorySource::new(bytes), ReaderConfig::default())
+        .expect("the current reader opens it");
     assert_eq!(old.len() - 1, new.entries().len(), "both readers list the same directory");
     for (i, line) in old[1..].iter().enumerate() {
         let f: Vec<&str> = line.split(' ').collect();
-        assert_eq!((f[0], f[1], f[3]), ("block", i.to_string().as_str(), "ok"), "0.1.0 decodes block {i}: {line}");
+        assert_eq!(
+            (f[0], f[1], f[3]),
+            ("block", i.to_string().as_str(), "ok"),
+            "0.1.0 decodes block {i}: {line}"
+        );
         let b = new.read_block(BlockId(i as u32)).expect("the current reader decodes it too");
         assert_eq!(pvec_corpus::sha256::hex_digest(b.as_bytes()), f[4], "block {i}");
     }

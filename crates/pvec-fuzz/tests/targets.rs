@@ -316,5 +316,8 @@ fn issue_551_the_component_stream_inputs_carry_a_text_font_stream_that_decodes()
             })
         })
     });
-    assert!(carries, "no seed of fuzz_component_streams holds a text_font stream, so libFuzzer starts blind to 32");
+    assert!(
+        carries,
+        "no seed of fuzz_component_streams holds a text_font stream, so libFuzzer starts blind to 32"
+    );
 }
