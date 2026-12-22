@@ -41,7 +41,7 @@ fn list(text: Option<&String>) -> Vec<String> {
 }
 
 fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
-    let mut old = (14..=30).fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
+    let mut old = (14..=32).fold(ReaderCapabilities::v1(), |r, id| r.without(CapabilityId::new(id)));
     old.version = Version::new(1, 0, 0);
     let mut new = ReaderCapabilities::v1().with(CapabilityId::new(99), 3, 1);
     new.version = Version::new(1, 1, 0);
@@ -54,7 +54,8 @@ fn readers() -> Vec<(&'static str, ReaderCapabilities)> {
         .without(CapabilityId::new(27))
         .without(CapabilityId::new(28))
         .without(CapabilityId::new(29))
-        .without(CapabilityId::new(30));
+        .without(CapabilityId::new(30))
+        .without(CapabilityId::new(32));
     raster.version = Version::new(1, 1, 0);
     let text =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/reader-0.1.0.caps"))

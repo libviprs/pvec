@@ -124,7 +124,7 @@ fn the_first_revision_writes_the_header_and_nothing_else_with_30_declared_option
     let d = a.manifest.capabilities.iter().find(|d| d.id == cap(30)).expect("30 is declared");
     assert_eq!((d.requirement, d.version), (Requirement::Optional, Version::new(1, 0, 0)));
     assert_eq!(a.manifest.min_reader, Version::new(1, 0, 0), "an optional 30 does not raise min_reader");
-    assert_eq!(FORMAT_VERSION, Version::new(1, 6, 0), "30 shares the format version move of 29");
+    assert_eq!(FORMAT_VERSION, Version::new(1, 7, 0));
     let r = open(a.bytes, ReaderCapabilities::v1(), Limits::DEFAULT);
     assert_eq!(r.identity().unwrap(), Some(t.header.clone()));
     let read = r.identity_table().unwrap().expect("a table");

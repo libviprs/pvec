@@ -92,7 +92,7 @@ fn kind_12_is_owned_by_capability_29_and_the_rules_say_so() {
     assert!(CAPABILITY_OWNED_KINDS.contains(&(12, "source_revision", cap(29))), "{CAPABILITY_OWNED_KINDS:?}");
     let rule = NEGOTIATE_RULES.iter().find(|(r, _)| *r == "NEGOTIATE-06").unwrap().1;
     assert!(rule.contains("kind 12 belongs to capability 29"), "{rule}");
-    assert_eq!(FORMAT_VERSION, Version::new(1, 6, 0));
+    assert_eq!(FORMAT_VERSION, Version::new(1, 7, 0));
 }
 
 #[test]

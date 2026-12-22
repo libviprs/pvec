@@ -97,6 +97,8 @@ pub mod ids {
     pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
     /// The stable entity id section (issue 347, EPIC E).
     pub const IDENTITY: CapabilityId = CapabilityId::new(30);
+    /// The font of text records (issue 551, ADR 0025).
+    pub const TEXT_FONT: CapabilityId = CapabilityId::new(32);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.

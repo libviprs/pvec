@@ -42,7 +42,7 @@ fn reader_named(name: &str) -> ReaderCapabilities {
     let mut r = ReaderCapabilities::v1();
     match name {
         "s_old" => {
-            r = (14..=30).fold(r, |r, id| r.without(CapabilityId::new(id)));
+            r = (14..=32).fold(r, |r, id| r.without(CapabilityId::new(id)));
             r.version = Version::new(1, 0, 0);
         }
         "s_raster" => {
@@ -55,7 +55,8 @@ fn reader_named(name: &str) -> ReaderCapabilities {
                 .without(CapabilityId::new(27))
                 .without(CapabilityId::new(28))
                 .without(CapabilityId::new(29))
-                .without(CapabilityId::new(30));
+                .without(CapabilityId::new(30))
+                .without(CapabilityId::new(32));
             r.version = Version::new(1, 1, 0);
         }
         "s_new" => {

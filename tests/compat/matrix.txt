@@ -239,3 +239,28 @@ garbage = 18:31:64
 outcome = refuse
 rule = NEGOTIATE-01
 named = 31
+
+case old-reader-text-font-file-open-degraded
+reader = s_old
+base = mixed
+caps = 32:optional:1.0
+outcome = open_degraded
+skipped = 14,15,16,18,20,32
+reasons = not_implemented,not_implemented,not_implemented,not_implemented,not_implemented,not_implemented
+geometry = same
+
+case reader-0-1-0-text-font-file-open-degraded
+reader = r010
+base = mixed
+caps = 32:optional:1.0
+outcome = open_degraded
+skipped = 32
+reasons = not_implemented
+geometry = same
+
+case current-reader-text-font-file-open
+reader = v1
+base = mixed
+caps = 32:optional:1.0
+outcome = open
+geometry = same
