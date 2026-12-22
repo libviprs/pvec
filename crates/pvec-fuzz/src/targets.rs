@@ -373,7 +373,9 @@ pub fn fuzz_component_streams(data: &[u8]) -> String {
                     "a decoded raster stream did not survive a round trip"
                 );
             }
-            for s in opened.streams.iter().filter(|s| s.capability == pvec_components::TextFontStream::CAPABILITY) {
+            for s in
+                opened.streams.iter().filter(|s| s.capability == pvec_components::TextFontStream::CAPABILITY)
+            {
                 if let Ok(fonts) = pvec_components::TextFontStream::decode(&s.payload) {
                     assert_eq!(
                         fonts.encode().as_deref(),

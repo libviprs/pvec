@@ -165,7 +165,10 @@ fn issue_551_comp_04_a_name_over_127_bytes() {
     let ok = "n".repeat(127);
     assert!(one(face(FontClass::Sans, false, false, false, &ok)).encode().is_ok());
     assert_eq!(rule_of(one(face(FontClass::Sans, false, false, false, &format!("{ok}n")))), "COMP-04");
-    assert_eq!(decode_rule(&raw(&[raw_face(1, 0, 0, 0, "n".repeat(128).as_bytes())], &[(0, 1, 0)])), "COMP-04");
+    assert_eq!(
+        decode_rule(&raw(&[raw_face(1, 0, 0, 0, "n".repeat(128).as_bytes())], &[(0, 1, 0)])),
+        "COMP-04"
+    );
     let mut b = raw(&[raw_face(1, 0, 0, 0, b"")], &[(0, 1, 0)]);
     b[14..16].copy_from_slice(&0xFFFFu16.to_le_bytes());
     assert_eq!(decode_rule(&b), "COMP-04");
@@ -192,7 +195,11 @@ fn issue_551_comp_30_control_and_bidi_characters_in_a_name() {
         "Arial\u{61c}",
     ] {
         assert_eq!(rule_of(one(face(FontClass::Sans, false, false, false, bad))), "COMP-30", "{bad:?}");
-        assert_eq!(decode_rule(&raw(&[raw_face(1, 0, 0, 0, bad.as_bytes())], &[(0, 1, 0)])), "COMP-30", "{bad:?}");
+        assert_eq!(
+            decode_rule(&raw(&[raw_face(1, 0, 0, 0, bad.as_bytes())], &[(0, 1, 0)])),
+            "COMP-30",
+            "{bad:?}"
+        );
     }
     for ok in ["ArialNarrow-Bold", "Arial,Bold", "MS Gothic", "\u{5b8b}\u{4f53}", ""] {
         assert!(one(face(FontClass::Sans, false, false, false, ok)).encode().is_ok(), "{ok:?}");
@@ -201,8 +208,11 @@ fn issue_551_comp_30_control_and_bidi_characters_in_a_name() {
 
 #[test]
 fn issue_551_comp_31_a_weight_that_contradicts_bold_or_is_out_of_range() {
-    let weighted = |bold: bool, weight: u16| FontFace { weight, ..face(FontClass::Sans, bold, false, false, "") };
-    for (bold, weight) in [(true, 1u16), (true, 400), (true, 599), (false, 600), (false, 900), (true, 1001), (false, 1001)] {
+    let weighted =
+        |bold: bool, weight: u16| FontFace { weight, ..face(FontClass::Sans, bold, false, false, "") };
+    for (bold, weight) in
+        [(true, 1u16), (true, 400), (true, 599), (false, 600), (false, 900), (true, 1001), (false, 1001)]
+    {
         assert_eq!(rule_of(one(weighted(bold, weight))), "COMP-31", "bold {bold} weight {weight}");
         let flags = u8::from(bold);
         assert_eq!(decode_rule(&raw(&[raw_face(1, flags, weight, 0, b"")], &[(0, 1, 0)])), "COMP-31");
@@ -214,8 +224,11 @@ fn issue_551_comp_31_a_weight_that_contradicts_bold_or_is_out_of_range() {
 
 #[test]
 fn issue_551_comp_31_a_width_that_contradicts_narrow_or_is_out_of_range() {
-    let wide = |narrow: bool, width: u16| FontFace { width, ..face(FontClass::Sans, false, false, narrow, "") };
-    for (narrow, width) in [(true, 91u16), (true, 100), (false, 90), (false, 50), (true, 24), (false, 401), (true, 1)] {
+    let wide =
+        |narrow: bool, width: u16| FontFace { width, ..face(FontClass::Sans, false, false, narrow, "") };
+    for (narrow, width) in
+        [(true, 91u16), (true, 100), (false, 90), (false, 50), (true, 24), (false, 401), (true, 1)]
+    {
         assert_eq!(rule_of(one(wide(narrow, width))), "COMP-31", "narrow {narrow} width {width}");
         let flags = if narrow { 4 } else { 0 };
         assert_eq!(decode_rule(&raw(&[raw_face(1, flags, 0, width, b"")], &[(0, 1, 0)])), "COMP-31");
@@ -244,12 +257,14 @@ fn issue_551_comp_09_a_run_that_names_a_face_the_table_does_not_have() {
 
 #[test]
 fn issue_551_comp_28_runs_strictly_ascending_with_no_overlap() {
-    for runs in [
-        vec![run(3, 1, 0), run(0, 1, 1)],
-        vec![run(0, 3, 0), run(2, 1, 1)],
-        vec![run(4, 1, 0), run(4, 1, 1)],
-    ] {
-        assert_eq!(rule_of(TextFontStream { faces: sheet_faces(), runs: runs.clone() }), "COMP-28", "{runs:?}");
+    for runs in
+        [vec![run(3, 1, 0), run(0, 1, 1)], vec![run(0, 3, 0), run(2, 1, 1)], vec![run(4, 1, 0), run(4, 1, 1)]]
+    {
+        assert_eq!(
+            rule_of(TextFontStream { faces: sheet_faces(), runs: runs.clone() }),
+            "COMP-28",
+            "{runs:?}"
+        );
         let r: Vec<_> = runs.iter().map(|r| (r.first, r.count, r.face)).collect();
         assert_eq!(decode_rule(&raw(&[raw_face(1, 0, 0, 0, b""), raw_face(2, 0, 0, 0, b"")], &r)), "COMP-28");
     }
