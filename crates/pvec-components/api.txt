@@ -173,6 +173,8 @@ error.rs: ComponentError::ClipCycle
 error.rs: ComponentError::ClipTooDeep
 error.rs: ComponentError::NotAscending
 error.rs: ComponentError::BadUri
+error.rs: ComponentError::BadFontName
+error.rs: ComponentError::ContradictoryFace
 error.rs: ComponentError::rule(&self) -> &'static str
 error.rs: impl fmt::Display for ComponentError
 error.rs: impl std::error::Error for ComponentError {}
@@ -256,6 +258,7 @@ lib.rs: pub use payloads::{ Fill, HatchRecord, HatchStream, LAYER_FROZEN, LAYER_
 lib.rs: pub use raster::{ Band, MAX_RASTERS, PixelFormat, Placement, RASTER_CAPABILITY, RASTER_ERRORS, RasterError, RasterId, RasterRead, RasterSkip, TileCodec, decode_rasters, encode_rasters, read_rasters, }
 lib.rs: pub use semantic::{ ElementClass, ElementEntry, EntityGeometry, MAX_HOLES, Origin, RegionError, RegionKind, RegionRecord, SemanticClassStream, SemanticRead, SourceTag, }
 lib.rs: pub use source_revision::{ MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND, SourceRevision, SourceRevisionError, decode_source_revision, encode_source_revision, }
+lib.rs: pub use text_font::{ FontClass, FontFace, FontRun, MAX_FONT_FACES, MAX_FONT_NAME, MAX_FONT_RUNS, TextFontStream, }
 link.rs: pub const MAX_LINKS: usize
 link.rs: pub const MAX_URI: usize
 link.rs: pub const MAX_LINK_DESCRIPTION: usize
@@ -512,3 +515,34 @@ source_revision.rs: impl fmt::Display for SourceRevisionError
 source_revision.rs: impl std::error::Error for SourceRevisionError {}
 source_revision.rs: pub fn encode_source_revision(r: &SourceRevision) -> Result<Vec<u8>, SourceRevisionError>
 source_revision.rs: pub fn decode_source_revision(bytes: &[u8]) -> Result<SourceRevision, SourceRevisionError>
+text_font.rs: pub const MAX_FONT_FACES: usize
+text_font.rs: pub const MAX_FONT_RUNS: usize
+text_font.rs: pub const MAX_FONT_NAME: usize
+text_font.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] #[non_exhaustive] pub enum FontClass
+text_font.rs: FontClass::Unknown
+text_font.rs: FontClass::Sans
+text_font.rs: FontClass::Serif
+text_font.rs: FontClass::Monospace
+text_font.rs: FontClass::Script
+text_font.rs: FontClass::Symbol
+text_font.rs: FontClass::Stroke
+text_font.rs: #[derive(Clone, Debug, PartialEq, Eq, Hash)] pub struct FontFace
+text_font.rs: FontFace.class: FontClass
+text_font.rs: FontFace.bold: bool
+text_font.rs: FontFace.italic: bool
+text_font.rs: FontFace.narrow: bool
+text_font.rs: FontFace.weight: u16
+text_font.rs: FontFace.width: u16
+text_font.rs: FontFace.name: String
+text_font.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct FontRun
+text_font.rs: FontRun.first: u32
+text_font.rs: FontRun.count: u32
+text_font.rs: FontRun.face: u32
+text_font.rs: #[derive(Clone, Debug, PartialEq, Eq)] pub struct TextFontStream
+text_font.rs: TextFontStream.faces: Vec<FontFace>
+text_font.rs: TextFontStream.runs: Vec<FontRun>
+text_font.rs: TextFontStream::const CAPABILITY: CapabilityId
+text_font.rs: TextFontStream::encode(&self) -> Res<Vec<u8>>
+text_font.rs: TextFontStream::decode(bytes: &[u8]) -> Res<TextFontStream>
+text_font.rs: TextFontStream::validate(&self, text: &TextStream) -> Res<()>
+text_font.rs: TextFontStream::into_stream(&self, registry: &Registry) -> Res<Stream>

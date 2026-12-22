@@ -1,6 +1,6 @@
 [package]
 name = "pvec-numeric"
-version = "0.2.0"
+version = "0.2.1"
 description = "The single numeric policy for PVec: tolerances, degeneracy rules and limits"
 edition.workspace = true
 rust-version.workspace = true

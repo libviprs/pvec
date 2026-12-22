@@ -33,13 +33,13 @@ fn active(format: &str) -> Snapshot {
 #[test]
 fn the_committed_policy_numbers_are_the_ones_the_document_states() {
     assert_eq!((DEPRECATED_MIN_MINORS, WRITE_DISABLED_MIN_MINORS), (2, 2));
-    assert_eq!(FORMAT_VERSION, Version::new(1, 6, 0));
+    assert_eq!(FORMAT_VERSION, Version::new(1, 7, 0));
 }
 
 #[test]
 fn the_v1_registry_round_trips_through_its_snapshot_text() {
     let s = Snapshot::from_registry(&Registry::v1());
-    assert_eq!(s.entries.len(), 30);
+    assert_eq!(s.entries.len(), 31);
     assert!(s.entries.iter().all(|e| e.status == Status::Active));
     let since = |id: u32| match id {
         21 => Version::new(1, 1, 0),
@@ -182,7 +182,7 @@ fn the_step_from_1_0_0_to_1_1_0_that_adds_the_raster_entry_is_a_legal_non_breaki
     let old = Snapshot::parse(
         &Snapshot::from_registry(&Registry::v1())
             .render()
-            .replace("format_version = \"1.6.0\"", "format_version = \"1.0.0\""),
+            .replace("format_version = \"1.7.0\"", "format_version = \"1.0.0\""),
     )
     .unwrap();
     let mut old = old;
@@ -243,6 +243,7 @@ fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entri
  {
     let mut new = Snapshot::from_registry(&Registry::v1());
     new.format_version = Version::new(1, 5, 0);
+    new.entries.retain(|e| e.id < 31);
     let mut old = new.clone();
     old.format_version = Version::new(1, 4, 0);
     old.entries.retain(|e| e.id < 29);
@@ -253,6 +254,30 @@ fn the_step_from_1_4_0_to_1_5_0_that_adds_the_source_revision_and_identity_entri
     );
     let added: Vec<_> = new.entries.iter().filter(|e| e.id >= 29).map(|e| e.name.as_str()).collect();
     assert_eq!(added, vec!["source_revision", "identity"]);
+}
+
+#[test]
+fn issue_551_the_step_from_1_6_0_to_1_7_0_that_adds_text_font_is_a_legal_non_breaking_one() {
+    let new = Snapshot::from_registry(&Registry::v1());
+    assert_eq!(new.format_version, Version::new(1, 7, 0));
+    let mut old = new.clone();
+    old.format_version = Version::new(1, 6, 0);
+    old.entries.retain(|e| e.id < 31);
+    assert_eq!(lint_transition(&old, &new), vec![], "32 is an optional component at 1.0.0, min reader 1.0.0");
+    let added: Vec<_> = new.entries.iter().filter(|e| e.id > 31).map(|e| e.name.as_str()).collect();
+    assert_eq!(added, vec!["text_font"]);
+    assert!(new.retired.iter().any(|(id, _)| *id == 31), "31 stays retired and is not reused");
+}
+
+#[test]
+fn issue_551_the_registry_passes_the_lint_against_the_published_0_2_0_snapshot() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/registry-0.2.0.toml");
+    let published =
+        Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.2.0.toml"))
+            .expect("it parses");
+    assert_eq!(published.format_version, Version::new(1, 6, 0));
+    assert!(published.entries.iter().all(|e| e.id <= 30));
+    assert_eq!(lint_transition(&published, &Snapshot::from_registry(&Registry::v1())), vec![]);
 }
 
 fn published_0_1_0() -> Snapshot {

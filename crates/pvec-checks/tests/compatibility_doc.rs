@@ -34,6 +34,11 @@ fn the_committed_snapshot_passes_the_lint_against_the_last_published_release() {
             .expect("the 0.1.0 snapshot parses");
     let findings = lint_transition(&published, &committed);
     assert!(findings.is_empty(), "the registry change breaks the rules against 0.1.0: {findings:#?}");
+    let published =
+        Snapshot::parse(&fs::read_to_string(repo_root().join("tests/compat/registry-0.2.0.toml")).unwrap())
+            .expect("the 0.2.0 snapshot parses");
+    let findings = lint_transition(&published, &committed);
+    assert!(findings.is_empty(), "the registry change breaks the rules against 0.2.0: {findings:#?}");
     if let Some(path) = std::env::var_os("PVEC_CAPABILITIES_BASE") {
         let base = Snapshot::parse(&fs::read_to_string(path).unwrap()).expect("the base snapshot parses");
         let findings = lint_transition(&base, &committed);
@@ -133,7 +138,7 @@ fn the_document_and_the_matrix_agree_on_the_raster_row() {
 #[test]
 fn the_committed_snapshot_has_entry_21_raster_optional_at_1_1_0() {
     let text = fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap();
-    assert!(text.starts_with("# ") && text.contains("format_version = \"1.6.0\""));
+    assert!(text.starts_with("# ") && text.contains("format_version = \"1.7.0\""));
     let s = Snapshot::parse(&text).unwrap();
     let e = s.entries.iter().find(|e| e.id == 21).expect("entry 21");
     assert_eq!((e.name.as_str(), e.class.as_str(), e.requirement.as_str()), ("raster", "raster", "optional"));
@@ -145,7 +150,7 @@ fn the_committed_snapshot_has_entry_21_raster_optional_at_1_1_0() {
 fn the_committed_snapshot_has_entry_22_calibration_optional_at_1_2_0() {
     let text = fs::read_to_string(repo_root().join("docs/capabilities.toml")).unwrap();
     let s = Snapshot::parse(&text).unwrap();
-    assert_eq!(s.format_version.to_string(), "1.6.0");
+    assert_eq!(s.format_version.to_string(), "1.7.0");
     let e = s.entries.iter().find(|e| e.id == 22).expect("entry 22");
     assert_eq!(
         (e.name.as_str(), e.class.as_str(), e.requirement.as_str()),
@@ -163,7 +168,7 @@ fn the_document_has_the_calibration_row_and_the_matrix_its_three_cases() {
     for needle in [
         "kind 11, capability 22",
         "Effect::Uncalibrated",
-        "`FORMAT_VERSION`, 1.6.0 today",
+        "`FORMAT_VERSION`, 1.7.0 today",
         "calibration) cannot be declared required",
     ] {
         assert!(d.contains(needle), "docs/COMPATIBILITY.md does not say {needle:?}");

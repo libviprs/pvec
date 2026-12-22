@@ -72,6 +72,7 @@ with its reason, so nothing is dropped without saying so.
 | `entity_link` | Component | `none` | `Unsupported` | a component stream is not geometry; the AP242 reference export writes the 2D curve profile only, and presentation, layers and product structure are outside it |
 | `source_revision` | Component | `none` | `Unsupported` | a component stream is not geometry; the AP242 reference export writes the 2D curve profile only, and presentation, layers and product structure are outside it |
 | `identity` | Component | `none` | `Unsupported` | a component stream is not geometry; the AP242 reference export writes the 2D curve profile only, and presentation, layers and product structure are outside it |
+| `text_font` | Component | `none` | `Unsupported` | a component stream is not geometry; the AP242 reference export writes the 2D curve profile only, and presentation, layers and product structure are outside it |
 | `raster` | Component | `none` | `Unsupported` | a raster is pixels, not geometry; the AP242 reference export writes the 2D curve profile only and records the raster as Unsupported (ADR 0018) |
 | `calibration` | Component | `none` | `Unsupported` | a calibration is a scale and a georeference for the page, not geometry; the AP242 reference export writes the 2D curve profile only and records it as Unsupported (ADR 0019) |
 
@@ -330,6 +331,7 @@ generated from `gml::MAPPING` and a test fails if this copy drifts
 | `entity_link` | Component | `none` | `Unsupported` | a component stream is not geometry; the GML export writes curve geometry only |
 | `source_revision` | Component | `none` | `Unsupported` | a component stream is not geometry; the GML export writes curve geometry only |
 | `identity` | Component | `none` | `Unsupported` | a component stream is not geometry; the GML export writes curve geometry only |
+| `text_font` | Component | `none` | `Unsupported` | a component stream is not geometry; the GML export writes curve geometry only |
 | `raster` | Component | `none` | `Unsupported` | a raster is pixels, not geometry; the GML export writes curve geometry only and records the raster as Unsupported (ADR 0018) |
 | `calibration` | Component | `none` | `Unsupported` | a calibration is a scale and a georeference for the page, not geometry; the GML export writes curve geometry only and records it as Unsupported (ADR 0019) |
 <!-- mapping-table:end -->

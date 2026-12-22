@@ -128,6 +128,10 @@ pub enum ComponentError {
     NotAscending,
     /// A link target whose scheme is not http, https or mailto, or that holds a control character or a space.
     BadUri,
+    /// A face name that holds a control or bidirectional formatting character.
+    BadFontName,
+    /// A face whose weight or width is out of range or contradicts its bold or narrow flag.
+    ContradictoryFace,
 }
 
 impl ComponentError {
@@ -159,6 +163,8 @@ impl ComponentError {
             ComponentError::TilingTooLarge => "COMP-27",
             ComponentError::NotAscending => "COMP-28",
             ComponentError::BadUri => "COMP-29",
+            ComponentError::BadFontName => "COMP-30",
+            ComponentError::ContradictoryFace => "COMP-31",
         }
     }
 }

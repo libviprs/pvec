@@ -2,7 +2,7 @@
 
 Style, text, hatch, provenance and the semantic class of what is drawn evolve on a different schedule from the geometry mathematics, so they
 are not geometry. Each is an independently versioned, independently skippable stream with its own registry
-capability (`docs/CAPABILITIES.md`, ids 14 to 20, 23 to 26 of the paint model, and 27 and 28 of issue 324, `docs/PAINT.md`), and none of them can move a conformance verdict. The
+capability (`docs/CAPABILITIES.md`, ids 14 to 20, 23 to 26 of the paint model, 27 and 28 of issue 324, `docs/PAINT.md`, and 32, the font of text records, ADR 0025), and none of them can move a conformance verdict. The
 implementation is `crates/pvec-components`. This is the layout of the streams, version 1 (`line_style` is at version 2, which a version 1 line style payload is skipped for by major version). The block
 framing, compression and negotiation around a stream set belong to phase 4.
 
@@ -70,6 +70,7 @@ Each is consumed exactly. Strings are a u32 byte length and UTF-8 bytes, at most
 | 26 | `clip` | clip count (at most 65,536), run count (at most 2^20), the clips (rule, three reserved bytes, parent or `0xFFFFFFFF`, boundary kind 1, boundary count 1 to 4,096, the entity ids), then 16 byte runs: kind, first, count, clip. `docs/PAINT.md` section 2.5 |
 | 27 | `background_fill` | hatch record count (at most 2^20), then the hatch record indices as u32, strictly ascending (COMP-28), each naming a solid hatch record (COMP-22). The record's own RGBA stays the fallback. Issue 324 |
 | 28 | `entity_link` | link count (at most 2^20), then per link: entity (u32), URI length (u16, 1 to 2,048) and its UTF-8 bytes, description length (u16, at most 1,024) and its UTF-8 bytes. Entities strictly ascending, so one link an entity. The scheme is http, https or mailto, any case, with no control character or space (COMP-29). Issue 324 |
+| 32 | `text_font` | face count (1 to 4,096 faces), run count (1 to 2^20), then per face: family class u8 (0 unknown, 1 sans, 2 serif, 3 monospace, 4 script, 5 symbol, 6 stroke; COMP-11 above), style flags u8 (bit 0 bold, bit 1 italic, bit 2 narrow, the rest zero, COMP-12), weight u16 (0 not stated, else 1 to 1,000, 600 and up exactly when bold), width u16 in percent (0 not stated, else 25 to 400, 90 and down exactly when narrow; COMP-31 otherwise), name length u16 (at most 127 bytes) and the name in UTF-8 with no control or bidi character (COMP-30); then 12 byte runs: first text record, count (at least 1), face index (COMP-09), strictly ascending with no overlap (COMP-28). A record no run names has no font; the font never changes layout. A run past the last text record is COMP-22 at validation. ADR 0025 |
 
 The layer flags say what the layer table said and nothing about drawing: whether an off or frozen layer is
 drawn is the consumer's policy. A set bit above bit 2 is refused on write and on read, so the byte cannot
@@ -135,16 +136,18 @@ query by class.
 | COMP-19 | a closure tolerance that is not finite and non-negative (validation) |
 | COMP-20 | a stream major version the decoder has no layout for |
 | COMP-21 | a paint item named twice in a paint order |
-| COMP-22 | a paint item that does not exist (a clip ring entity included): an entity not drawn, or a record past the end of its stream, and a fill paint assignment past the end of the hatch stream (validation) |
+| COMP-22 | a paint item that does not exist (a clip ring entity included): an entity not drawn, or a record past the end of its stream, and a fill paint assignment past the end of the hatch stream, and a text font run past the last text record (validation) |
 | COMP-23 | a gradient or tiling that cannot be evaluated: a zero-length axis, a negative radius, two identical circles of equal radius, a singular transform (a tiling's pattern transform included) |
 | COMP-24 | gradient stops out of order or outside 0 to 1 |
 | COMP-25 | a clip whose parent is not an earlier clip |
 | COMP-26 | a chain of clips deeper than eight |
 | COMP-27 | a tiling with more than 8,192 points in all its primitives |
-| COMP-28 | keys that are not strictly ascending: the entities of a stroke paint stream, the hatch records of a fill paint stream and of a background fill stream, the entities of an entity link stream |
+| COMP-28 | keys that are not strictly ascending: the entities of a stroke paint stream, the hatch records of a fill paint stream and of a background fill stream, the entities of an entity link stream, the runs of a text font stream |
 | COMP-29 | a link target whose scheme is not http, https or mailto, or that holds a control character or a space |
+| COMP-30 | a face name of a text font stream that holds a control or bidirectional formatting character |
+| COMP-31 | a face of a text font stream whose weight or width is out of range or contradicts its bold or narrow flag |
 
 ## What this does not decide
 
-The meaning of text and font policy (N5.5, EPIC M rendering), the hatch semantics (N5.6), the content of
-provenance records (N3.2) and the block framing and compression (phase 4).
+How a viewer picks a face for a text font stream (ADR 0025 stores the identity, not the rendering), the hatch
+semantics (N5.6), the content of provenance records (N3.2) and the block framing and compression (phase 4).

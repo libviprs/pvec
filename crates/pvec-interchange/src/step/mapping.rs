@@ -180,6 +180,7 @@ pub const MAPPING: &[MappingRow] = &[
     row!("entity_link", Component, "none", Unsupported, COMPONENT_REASON),
     row!("source_revision", Component, "none", Unsupported, COMPONENT_REASON),
     row!("identity", Component, "none", Unsupported, COMPONENT_REASON),
+    row!("text_font", Component, "none", Unsupported, COMPONENT_REASON),
     row!(
         "raster",
         Component,

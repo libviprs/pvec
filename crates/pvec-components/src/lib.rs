@@ -25,6 +25,7 @@ mod payloads;
 mod raster;
 mod semantic;
 mod source_revision;
+mod text_font;
 
 pub use background::{BackgroundFillStream, MAX_BACKGROUND_FILLS};
 pub use calibration::{
@@ -65,4 +66,7 @@ pub use semantic::{
 pub use source_revision::{
     MAX_SOURCE_LABEL, MAX_SOURCE_REVISION_BYTES, SOURCE_REVISION_CAPABILITY, SOURCE_REVISION_KIND,
     SourceRevision, SourceRevisionError, decode_source_revision, encode_source_revision,
+};
+pub use text_font::{
+    FontClass, FontFace, FontRun, MAX_FONT_FACES, MAX_FONT_NAME, MAX_FONT_RUNS, TextFontStream,
 };

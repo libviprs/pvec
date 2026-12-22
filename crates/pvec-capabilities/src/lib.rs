@@ -97,6 +97,8 @@ pub mod ids {
     pub const SOURCE_REVISION: CapabilityId = CapabilityId::new(29);
     /// The stable entity id section (issue 347, EPIC E).
     pub const IDENTITY: CapabilityId = CapabilityId::new(30);
+    /// The font of text records (issue 551, ADR 0025).
+    pub const TEXT_FONT: CapabilityId = CapabilityId::new(32);
 }
 
 /// A semantic version. Ordering is major, then minor, then patch.
@@ -873,6 +875,11 @@ impl Registry {
                 ids::IDENTITY,
                 "identity",
                 "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 for the lookup pages and the index, and the weak list; embeds no curve; see issues 347 and 400",
+            ),
+            c(
+                ids::TEXT_FONT,
+                "text_font",
+                "a table of faces (family class, bold, italic and narrow, an optional weight and width, a name hint of at most 127 bytes) and runs of text records that name a face; never changes layout, embeds no curve; see issue 551 and ADR 0025",
             ),
         ];
         let mut entries = entries;
