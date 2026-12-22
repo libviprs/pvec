@@ -1,6 +1,6 @@
 [package]
 name = "pvec-stream"
-version = "0.2.0"
+version = "0.2.1"
 description = "Viewport streaming over a PVec container: the spatial directory over source-space bounds"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,11 @@ repository.workspace = true
 publish = true
 
 [dependencies]
-pvec-components = { path = "../pvec-components", version = "=0.2.0" }
-pvec-container = { path = "../pvec-container", version = "=0.2.0" }
-pvec-entity = { path = "../pvec-entity", version = "=0.2.0" }
-pvec-geometry = { path = "../pvec-geometry", version = "=0.2.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
+pvec-components = { path = "../pvec-components", version = "=0.2.1" }
+pvec-container = { path = "../pvec-container", version = "=0.2.1" }
+pvec-entity = { path = "../pvec-entity", version = "=0.2.1" }
+pvec-geometry = { path = "../pvec-geometry", version = "=0.2.1" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.1" }
 
 [features]
 # Counts the calls of `tier0_outcome` on the calling thread (`classifications`), for tests that pin how often a writer classifies.

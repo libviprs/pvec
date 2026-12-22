@@ -1,6 +1,6 @@
 [package]
 name = "pvec-entity"
-version = "0.2.0"
+version = "0.2.1"
 description = "The file-local stable EntityId and the dense table that resolves an id to its bounds"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,8 +11,8 @@ repository.workspace = true
 publish = true
 
 [dependencies]
-pvec-geometry = { path = "../pvec-geometry", version = "=0.2.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
+pvec-geometry = { path = "../pvec-geometry", version = "=0.2.1" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.1" }
 
 [lints]
 workspace = true

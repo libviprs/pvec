@@ -1,6 +1,6 @@
 [package]
 name = "pvec-facade"
-version = "0.2.0"
+version = "0.2.1"
 description = "The PVec facade: the semantic reader and writer surface, with the container encoding kept out of sight"
 edition.workspace = true
 rust-version.workspace = true
@@ -27,14 +27,14 @@ wasm = []
 unstable-stream = ["dep:pvec-stream"]
 
 [dependencies]
-pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.0" }
-pvec-codec = { path = "../pvec-codec", version = "=0.2.0" }
-pvec-components = { path = "../pvec-components", version = "=0.2.0" }
-pvec-container = { path = "../pvec-container", version = "=0.2.0" }
-pvec-entity = { path = "../pvec-entity", version = "=0.2.0" }
-pvec-geometry = { path = "../pvec-geometry", version = "=0.2.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
-pvec-stream = { path = "../pvec-stream", version = "=0.2.0", optional = true }
+pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.1" }
+pvec-codec = { path = "../pvec-codec", version = "=0.2.1" }
+pvec-components = { path = "../pvec-components", version = "=0.2.1" }
+pvec-container = { path = "../pvec-container", version = "=0.2.1" }
+pvec-entity = { path = "../pvec-entity", version = "=0.2.1" }
+pvec-geometry = { path = "../pvec-geometry", version = "=0.2.1" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.1" }
+pvec-stream = { path = "../pvec-stream", version = "=0.2.1", optional = true }
 
 [dev-dependencies]
 pvec-bench = { path = "../pvec-bench" }

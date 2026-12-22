@@ -265,9 +265,52 @@ pub fn for_target(target: &str, seeds: &[Seed]) -> Vec<Vec<u8>> {
         encode_streams(&[Stream { capability: RASTER_CAPABILITY, version, payload }]).ok()
     }
 
+    fn text_font_seed() -> Option<Vec<u8>> {
+        use pvec_components::{FontClass, FontFace, FontRun, TextFontStream, TextRecord, TextStream, encode_streams};
+        let registry = pvec_capabilities::Registry::v1();
+        let records = ["A", "GRID B", "NOTE", "PLAN"]
+            .iter()
+            .zip(1u32..)
+            .map(|(text, n)| {
+                Some(TextRecord {
+                    entity: pvec_entity::EntityId::new(n).ok()?,
+                    x: f64::from(n) * 40.0,
+                    y: 700.0,
+                    height: 9.0,
+                    rotation: 0.0,
+                    text: (*text).into(),
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let face = |class, bold, narrow, weight, width, name: &str| FontFace {
+            class,
+            bold,
+            italic: false,
+            narrow,
+            weight,
+            width,
+            name: name.into(),
+        };
+        let fonts = TextFontStream {
+            faces: vec![
+                face(FontClass::Sans, false, true, 0, 0, "ArialNarrow"),
+                face(FontClass::Sans, true, true, 700, 75, "ArialNarrow-Bold"),
+                face(FontClass::Stroke, false, false, 0, 0, "romans"),
+            ],
+            runs: vec![FontRun { first: 0, count: 2, face: 0 }, FontRun { first: 2, count: 1, face: 1 }, FontRun {
+                first: 3,
+                count: 1,
+                face: 2,
+            }],
+        };
+        let text = TextStream { records };
+        encode_streams(&[text.into_stream(&registry).ok()?, fonts.into_stream(&registry).ok()?]).ok()
+    }
+
     let mut out: Vec<Vec<u8>> = Vec::new();
     if target == "fuzz_component_streams" {
         out.extend(raster_seed());
+        out.extend(text_font_seed());
     }
     for s in seeds {
         let bytes = &s.bytes;

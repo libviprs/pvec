@@ -1,6 +1,6 @@
 [package]
 name = "pvec-container"
-version = "0.2.0"
+version = "0.2.1"
 description = "The PVec container: header, manifest, blocks, block directory and the deterministic writer"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,11 @@ repository.workspace = true
 publish = true
 
 [dependencies]
-pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.0" }
-pvec-components = { path = "../pvec-components", version = "=0.2.0" }
-pvec-entity = { path = "../pvec-entity", version = "=0.2.0" }
-pvec-geometry = { path = "../pvec-geometry", version = "=0.2.0" }
-pvec-numeric = { path = "../pvec-numeric", version = "=0.2.0" }
+pvec-capabilities = { path = "../pvec-capabilities", version = "=0.2.1" }
+pvec-components = { path = "../pvec-components", version = "=0.2.1" }
+pvec-entity = { path = "../pvec-entity", version = "=0.2.1" }
+pvec-geometry = { path = "../pvec-geometry", version = "=0.2.1" }
+pvec-numeric = { path = "../pvec-numeric", version = "=0.2.1" }
 # Pure Rust, no build script and no native source (a test reads Cargo.lock to keep it so). The codecs
 # are ADR 0006's candidates, LZ4 and deflate; XXH3 is its block checksum.
 lz4_flex = { version = "0.14", default-features = false, features = ["safe-encode", "safe-decode", "std"] }
