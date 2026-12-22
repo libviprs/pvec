@@ -518,7 +518,7 @@ source_revision.rs: pub fn decode_source_revision(bytes: &[u8]) -> Result<Source
 text_font.rs: pub const MAX_FONT_FACES: usize
 text_font.rs: pub const MAX_FONT_RUNS: usize
 text_font.rs: pub const MAX_FONT_NAME: usize
-text_font.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub enum FontClass
+text_font.rs: #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] #[non_exhaustive] pub enum FontClass
 text_font.rs: FontClass::Unknown
 text_font.rs: FontClass::Sans
 text_font.rs: FontClass::Serif

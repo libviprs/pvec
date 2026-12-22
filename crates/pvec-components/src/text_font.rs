@@ -18,6 +18,7 @@ const NARROW: u8 = 4;
 
 /// The family a face belongs to, what a viewer falls back on when it does not know the name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FontClass {
     /// Not stated.
     Unknown,
