@@ -77,8 +77,7 @@ pub struct FontFace {
     pub weight: u16,
     /// Percent of the normal width, 0 when not stated, else 25 to 400, and 90 or less exactly when `narrow`.
     pub width: u16,
-    /// The base font name without its subset tag, possibly empty, at most 127 bytes with no control or bidi
-    /// character. A hint to match against names the viewer knows, never a path, a URL or a font string.
+    /// Name hint without the subset tag: at most 127 bytes, no control or bidi character, never a path.
     pub name: String,
 }
 
