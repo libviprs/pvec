@@ -132,9 +132,12 @@ fn issue_551_the_layout_is_the_one_the_design_check_fixed() {
 
 #[test]
 fn issue_551_regular_is_flags_zero_and_each_flag_has_its_bit() {
-    for (bold, italic, narrow, flags) in
-        [(false, false, false, 0u8), (true, false, false, 1), (false, true, false, 2), (false, false, true, 4)]
-    {
+    for (bold, italic, narrow, flags) in [
+        (false, false, false, 0u8),
+        (true, false, false, 1),
+        (false, true, false, 2),
+        (false, false, true, 4),
+    ] {
         let b = one(face(FontClass::Sans, bold, italic, narrow, "x")).encode().unwrap();
         assert_eq!(b[9], flags);
     }
@@ -149,7 +152,11 @@ fn issue_551_comp_11_an_undefined_family_class() {
 #[test]
 fn issue_551_comp_12_a_style_bit_above_bit_2() {
     for bit in 3..8 {
-        assert_eq!(decode_rule(&raw(&[raw_face(1, 1 << bit, 0, 0, b"")], &[(0, 1, 0)])), "COMP-12", "bit {bit}");
+        assert_eq!(
+            decode_rule(&raw(&[raw_face(1, 1 << bit, 0, 0, b"")], &[(0, 1, 0)])),
+            "COMP-12",
+            "bit {bit}"
+        );
     }
 }
 

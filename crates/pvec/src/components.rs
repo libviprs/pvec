@@ -3,9 +3,10 @@
 
 pub use pvec_components::{
     BackgroundFillStream, ClipRecord, ClipRun, ClipStream, ElementClass, ElementEntry, EntityGeometry,
-    EntityLink, EntityLinkStream, Fill, FillAssignment, FillPaintStream, FillRule, FillSource, Gradient,
-    GradientCoords, HatchStream, ItemKind, LAYER_FROZEN, LAYER_LOCKED, LAYER_OFF, LayerStream, LineStyleDef,
-    LineStyleStream, Origin, PaintOrderStream, PaintRun, ProvenanceRecord, ProvenanceStream, RegionError,
-    RegionKind, RegionRecord, SemanticClassStream, SkipReason, Skipped, SourceTag, Stop, Stream,
-    StrokePaintStream, StrokeWidth, TextStream, Tiling, TilingPrimitive,
+    EntityLink, EntityLinkStream, Fill, FillAssignment, FillPaintStream, FillRule, FillSource, FontClass,
+    FontFace, FontRun, Gradient, GradientCoords, HatchStream, ItemKind, LAYER_FROZEN, LAYER_LOCKED,
+    LAYER_OFF, LayerStream, LineStyleDef, LineStyleStream, Origin, PaintOrderStream, PaintRun,
+    ProvenanceRecord, ProvenanceStream, RegionError, RegionKind, RegionRecord, SemanticClassStream,
+    SkipReason, Skipped, SourceTag, Stop, Stream, StrokePaintStream, StrokeWidth, TextFontStream, TextStream,
+    Tiling, TilingPrimitive,
 };

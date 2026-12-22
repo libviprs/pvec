@@ -68,6 +68,7 @@ These are fixed by the layout of the stream, not fields of `Limits`: a decoder h
 | 26 `clip` | 65,536 clips and 2^20 runs; 1 to 4,096 entities in a boundary (`COMP-05` below, `COMP-03` above); chains 8 deep (`COMP-26`); a parent that is not an earlier clip is `COMP-25`; an item named by two runs is `COMP-21` |
 | 27 `background_fill` | 2^20 hatch records (4 bytes each, so 4 MiB); indices that do not strictly ascend are `COMP-28`, an index that is not a solid hatch record `COMP-22` |
 | 28 `entity_link` | 2^20 links; a URI of 2,048 bytes and a description of 1,024 bytes at most (`COMP-04`), an empty URI `COMP-05`, a scheme other than http, https or mailto, or a control character or space in the URI, `COMP-29`; entities that do not strictly ascend `COMP-28` |
+| 32 `text_font` | 4,096 faces and 2^20 runs (12 bytes each, so 12 MiB); a name of 127 bytes at most (`COMP-04`) with no control or bidi character (`COMP-30`); no faces, no runs or a run of zero records is `COMP-05`, a weight or width out of range or against its flag `COMP-31`, runs that do not strictly ascend or overlap `COMP-28` |
 
 ## Refusal behaviour
 

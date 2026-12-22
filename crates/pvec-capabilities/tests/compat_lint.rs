@@ -272,8 +272,9 @@ fn issue_551_the_step_from_1_6_0_to_1_7_0_that_adds_text_font_is_a_legal_non_bre
 #[test]
 fn issue_551_the_registry_passes_the_lint_against_the_published_0_2_0_snapshot() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/compat/registry-0.2.0.toml");
-    let published = Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.2.0.toml"))
-        .expect("it parses");
+    let published =
+        Snapshot::parse(&std::fs::read_to_string(path).expect("tests/compat/registry-0.2.0.toml"))
+            .expect("it parses");
     assert_eq!(published.format_version, Version::new(1, 6, 0));
     assert!(published.entries.iter().all(|e| e.id <= 30));
     assert_eq!(lint_transition(&published, &Snapshot::from_registry(&Registry::v1())), vec![]);

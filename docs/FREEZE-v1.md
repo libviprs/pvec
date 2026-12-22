@@ -29,9 +29,9 @@ file that records the failure, so the table cannot say more than the files do.
 
 ## Constants
 
-At the freeze the constants are: container 1.0 (`Header::MAJOR` 1, `Header::MINOR` 0), capability format version 1.6.0
-(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30, 1.5.0 until issue 430 added capability 31, 1.6.0 once issue 488 withdrew it before any release, so 1.6.0 is 1.5.0 plus retired id 31 and kind 18; issue 400 changed the layout of capability 30's blocks, which no release carries yet, and so moved neither the format version nor the registry), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
-`0419c221a509f2a7efb7815c4d86282d6228e6c7c48e1121fda1f53fbcc42195`, and the corpus lock
+At the freeze the constants are: container 1.0 (`Header::MAJOR` 1, `Header::MINOR` 0), capability format version 1.7.0
+(`FORMAT_VERSION`, 1.0.0 until ADR 0018 added capability 21, 1.1.0 until ADR 0019 added capability 22, 1.2.0 until ADR 0021 added capabilities 23 to 26, 1.3.0 until issue 324 added 27 and 28, 1.4.0 until issue 346 added 29 and issue 347 added 30, 1.5.0 until issue 430 added capability 31, 1.6.0 once issue 488 withdrew it before any release, so 1.6.0 is 1.5.0 plus retired id 31 and kind 18, and 1.6.0 until issue 551 added capability 32 `text_font` (ADR 0025); issue 400 changed the layout of capability 30's blocks, which no release carries yet, and so moved neither the format version nor the registry), and `wasm_abi_version` 2 (it was 1 until pvec#201 added the spatial directory and the Tier 0 stream to the ABI, before any tag; `docs/WASM_ABI.md` says what changed and what did not). The registry snapshot `docs/capabilities.toml` has sha256
+`e9388d102b18cdc5c1e7b5f9e84a0598424d4fc1662cde7e79a324594f8327a8`, and the corpus lock
 `crates/pvec-bench/benches/corpus/corpus.lock.json` has sha256
 `9df09435a433a1d2ba605a10bc4c59d6f8997f39a116c12aad64f93a5625e25b`. The freeze tests recompute both, so changing the
 registry or the corpus lock turns them red until this page is updated on purpose. The lock digest is recorded so a

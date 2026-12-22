@@ -876,6 +876,11 @@ impl Registry {
                 "identity",
                 "an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 for the lookup pages and the index, and the weak list; embeds no curve; see issues 347 and 400",
             ),
+            c(
+                ids::TEXT_FONT,
+                "text_font",
+                "a table of faces (family class, bold, italic and narrow, an optional weight and width, a name hint of at most 127 bytes) and runs of text records that name a face; never changes layout, embeds no curve; see issue 551 and ADR 0025",
+            ),
         ];
         let mut entries = entries;
         if let Some(c) = entries.iter_mut().find(|c| c.id == ids::LINE_STYLE) {

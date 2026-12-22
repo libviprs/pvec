@@ -13,7 +13,10 @@ fn issue_551_format_version_is_1_7_0_the_seventh_optional_step() {
     assert_eq!(FORMAT_VERSION, Version::new(1, 7, 0));
     assert!(read("docs/capabilities.toml").contains("format_version = \"1.7.0\""));
     let m = read("docs/MIGRATION.md");
-    assert!(m.contains("1.7.0 is the seventh") && m.contains("32 `text_font`"), "MIGRATION.md has no 1.7.0 step");
+    assert!(
+        m.contains("1.7.0 is the seventh") && m.contains("32 `text_font`"),
+        "MIGRATION.md has no 1.7.0 step"
+    );
     assert!(read("docs/FREEZE-v1.md").contains("1.6.0 until issue 551 added capability 32"));
 }
 
@@ -21,7 +24,10 @@ fn issue_551_format_version_is_1_7_0_the_seventh_optional_step() {
 fn issue_551_the_generated_registry_and_the_committed_one_have_row_32() {
     let generated = render_markdown(&Registry::v1());
     let row = generated.lines().find(|l| l.starts_with("| 32 | `text_font` |")).expect("a row for 32");
-    assert!(row.contains("| component | 1.0.0 |") && row.contains("| optional |") && row.contains("ADR 0025"), "{row}");
+    assert!(
+        row.contains("| component | 1.0.0 |") && row.contains("| optional |") && row.contains("ADR 0025"),
+        "{row}"
+    );
     assert!(read("docs/CAPABILITIES.md").contains("| 32 | `text_font` |"));
     let toml = read("docs/capabilities.toml");
     assert!(toml.contains("id = 32\nname = \"text_font\""));

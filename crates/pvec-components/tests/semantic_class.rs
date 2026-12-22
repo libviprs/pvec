@@ -14,9 +14,6 @@ fn id(n: u32) -> EntityId {
     EntityId::new(n).unwrap()
 }
 
-// ---------------------------------------------------------------- the fixture
-
-/// A straight segment as a trimmed line.
 fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = dx.hypot(dy);
@@ -31,8 +28,6 @@ fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
     )
 }
 
-/// A floor plan: a room (walls 0 to 3) with a round column (4) standing in it, and a corridor (walls 5
-/// to 8) beside it. Wall 6 is drawn against the direction the corridor ring walks it.
 fn geometry() -> Vec<(EntityId, Curve)> {
     let circle =
         Circle::new(Placement2::new(Point2::new(5.0, 4.0), Vector2::new(1.0, 0.0)).unwrap(), 0.5).unwrap();
@@ -66,8 +61,6 @@ impl EntityGeometry for Plan {
     }
 }
 
-/// The caller supplies the closure tolerance; the stream crate has none of its own. Test coordinates are
-/// tens of units and the only inexact endpoint is the end of a full circle, off by about 1e-16.
 const TOL: f64 = 0.001;
 
 fn rule(source: SourceTag) -> Origin {
@@ -104,13 +97,10 @@ fn fixture_stream() -> SemanticClassStream {
     }
 }
 
-// ---------------------------------------------------------------- raw bytes for crafted payloads
-
 fn u32s(v: &[u32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-/// One region record by hand: kind, source, no confidence, ring kind, outer ids, no holes.
 fn raw_region(ring_kind: u32, ring: &[u32]) -> Vec<u8> {
     let mut b = u32s(&[1, 4, 0]);
     b.extend_from_slice(&0f64.to_le_bytes());
@@ -146,8 +136,6 @@ fn knows(all: &[CapabilityId]) -> Reader {
     Reader { version: Version::new(1, 0, 0), implemented: all.to_vec() }
 }
 
-// ---------------------------------------------------------------- registry: its own id and version
-
 #[test]
 fn the_semantic_class_stream_has_its_own_optional_component_entry_in_the_registry() {
     let r = Registry::v1();
@@ -157,7 +145,6 @@ fn the_semantic_class_stream_has_its_own_optional_component_entry_in_the_registr
     assert_eq!(c.requirement, Requirement::Optional);
     assert!(c.iso_construct.is_empty(), "no ISO construct");
     assert_eq!(c.version, Version::new(1, 0, 0));
-    // it did not take an id from anything else
     let same: Vec<_> = r.entries().iter().filter(|e| e.id == ids::SEMANTIC_CLASS).collect();
     assert_eq!(same.len(), 1);
     assert_eq!(r.entries().len(), 31);
@@ -182,27 +169,8 @@ fn the_same_stream_always_encodes_to_the_same_bytes() {
     assert!(!fixture_stream().encode().unwrap().is_empty());
 }
 
-// ---------------------------------------------------------------- criterion 1: stripping it changes nothing
-//
-// PLACEHOLDER until P2.5 and P2.6 exist (pvec#41 carries the follow-up). The geometry gates are not
-// there yet, so `verdict` is a stand-in: it decodes the codec block and takes every number a gate would
-// look at. It cannot see the stream set, so on its own it would make "with", "without" and "damaged"
-// compare a function of the same bytes with itself. What these tests really prove is narrower, and is
-// asserted explicitly below:
-//
-// * the block bytes are never touched by opening, stripping or damaging a stream set (they are
-//   compared byte for byte before and after, and the set shares no storage with them),
-// * the stream set opens, or is refused, on its own terms,
-// * a stream cannot declare a geometry capability id.
-//
-// When the gates exist, replace `verdict` with a real run that takes the set as input.
-
-/// Every number a geometry gate looks at, as bits. It is handed the stream set so that the placeholder
-/// has the shape of the real check (the set goes in) even though a codec block cannot be influenced by it.
 fn verdict(block: &[u8], set: &[u8], reader: &Reader) -> Vec<u64> {
     let r = Registry::v1();
-    // the set is opened first and may be refused or skipped; either way the geometry below is read from
-    // the block alone
     let _ = read_streams(set, &r, reader);
     let mut out = Vec::new();
     for (eid, c) in decode(block).unwrap() {
@@ -219,7 +187,6 @@ fn verdict(block: &[u8], set: &[u8], reader: &Reader) -> Vec<u64> {
     out
 }
 
-/// A copy of the payload of a framed stream, for finding it inside a set or a block.
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     needle.len() >= 8 && haystack.windows(needle.len()).any(|w| w == needle)
 }
@@ -246,7 +213,6 @@ fn placeholder_stripping_the_stream_leaves_the_geometry_verdict_identical() {
     assert_eq!(verdict(&block, &without_set, &reader), with, "with the stream stripped");
     assert_eq!(verdict(&block, &empty_set, &reader), with, "with every stream stripped");
 
-    // the parts that are real: the stream is carried apart from the geometry, in both directions
     assert!(contains(&with_set, &framed.payload), "the set carries the payload");
     assert!(!contains(&block, &framed.payload), "the geometry block does not carry the payload");
     assert!(!contains(&without_set, &framed.payload), "the stripped set does not");
@@ -256,7 +222,6 @@ fn placeholder_stripping_the_stream_leaves_the_geometry_verdict_identical() {
     let stripped = read_streams(&without_set, &r, &reader).unwrap();
     assert!(stripped.streams.iter().all(|s| s.capability != ids::SEMANTIC_CLASS));
 
-    // the stream cannot reach a curve: it is not a geometry capability and a frame cannot say it is
     assert_eq!(
         encode_streams(&[Stream {
             capability: ids::CIRCLE,
@@ -281,19 +246,11 @@ fn placeholder_a_damaged_semantic_class_payload_cannot_move_the_geometry_verdict
     let damaged = encode_streams(&[framed]).unwrap();
     assert_eq!(verdict(&block, &damaged, &reader), baseline);
     assert_eq!(block, block_before);
-    // a reader that knows nothing steps over it, reported, and the set still opens
     let opened = read_streams(&damaged, &r, &knows(&[])).unwrap();
     assert_eq!(opened.skipped.len(), 1);
     assert_eq!(opened.skipped[0].capability, ids::SEMANTIC_CLASS);
     assert_eq!(opened.skipped[0].reason, SkipReason::NotImplemented);
 }
-
-// ---------------------------------------------------------------- a damaged payload at a version the reader knows
-//
-// The rule (P3.9, docs/COMPONENT_STREAMS.md): the frame hands a known, compatible payload over undecoded,
-// so a damaged one is found when the semantic reader decodes it. That error fails this stream only. It is
-// reported (`SemanticRead::Damaged`), the set still opened, the other streams are intact, and the geometry
-// is never involved. It does not fail the artifact and it is not silently dropped.
 
 fn damaged_set(payload: Vec<u8>, with_layer: bool) -> Vec<u8> {
     let mut streams =
@@ -327,13 +284,10 @@ fn a_reader_that_knows_the_semantic_class_stream_reports_a_damaged_v1_payload_an
     ];
     for (payload, expected) in cases {
         let set = damaged_set(payload, true);
-        // the set opens: the damaged payload is handed over undecoded, it is not a framing error
         let opened = read_streams(&set, &r, &reader).expect("a damaged payload does not fail the set");
         assert_eq!(opened.streams.len(), 2);
         assert!(opened.skipped.is_empty());
-        // decoding reports it, for this stream only
         assert_eq!(SemanticClassStream::from_opened(&opened), SemanticRead::Damaged(expected));
-        // the sibling stream and the geometry are untouched
         let layer = opened.streams.iter().find(|s| s.capability == ids::LAYER).unwrap();
         assert!(LayerStream::decode(&layer.payload).is_ok());
         assert_eq!(decode(&block).unwrap().len(), 9);
@@ -347,19 +301,15 @@ fn from_opened_reads_a_good_stream_and_reports_absence_for_a_skipped_or_missing_
     let set = encode_streams(&[fixture_stream().into_stream(&r).unwrap()]).unwrap();
     let opened = read_streams(&set, &r, &reader).unwrap();
     assert_eq!(SemanticClassStream::from_opened(&opened), SemanticRead::Present(fixture_stream()));
-    // a reader without support, and a set without the stream, are both just absent
     let opened = read_streams(&set, &r, &knows(&[])).unwrap();
     assert_eq!(SemanticClassStream::from_opened(&opened), SemanticRead::Absent);
     let none = read_streams(&encode_streams(&[]).unwrap(), &r, &reader).unwrap();
     assert_eq!(SemanticClassStream::from_opened(&none), SemanticRead::Absent);
-    // a newer major is skipped, so it is absent and never decoded (garbage in it is not looked at)
     let newer =
         Stream { capability: ids::SEMANTIC_CLASS, version: Version::new(2, 0, 0), payload: vec![0xa5; 97] };
     let opened = read_streams(&encode_streams(&[newer]).unwrap(), &r, &reader).unwrap();
     assert_eq!(SemanticClassStream::from_opened(&opened), SemanticRead::Absent);
 }
-
-// ---------------------------------------------------------------- criterion 2: a newer version still opens
 
 #[test]
 fn an_unknown_newer_semantic_class_version_opens_with_the_stream_reported_skipped() {
@@ -380,8 +330,6 @@ fn an_unknown_newer_semantic_class_version_opens_with_the_stream_reported_skippe
     assert_eq!(decode(&block).unwrap().len(), 9, "the geometry still opens");
 }
 
-// ---------------------------------------------------------------- criterion 3: a bump leaves geometry alone
-
 #[test]
 fn bumping_the_semantic_class_version_leaves_every_geometry_capability_version_unchanged() {
     let before = Registry::v1();
@@ -393,21 +341,16 @@ fn bumping_the_semantic_class_version_leaves_every_geometry_capability_version_u
             assert_eq!(a, b, "{} changed", a.name);
         }
     }
-    // and the bump goes only upwards
     assert!(after.bump_component_version(ids::SEMANTIC_CLASS, Version::new(1, 5, 0)).is_err());
 }
-
-// ---------------------------------------------------------------- criteria 4 and 5: regions fail validation
 
 #[test]
 fn the_fixture_validates_including_a_wall_drawn_against_the_ring_direction_and_a_round_hole() {
     let plan = Plan::new(&encode(&geometry()).unwrap().bytes);
     assert_eq!(fixture_stream().validate(&plan, TOL), Ok(()));
-    // a ring may start on an edge that is drawn against its walk: it closes only by reversing that first edge
     let mut rotated = fixture_stream();
     rotated.regions[1].outer = vec![id(6), id(7), id(8), id(5)];
     assert_eq!(rotated.validate(&plan, TOL), Ok(()));
-    // and the same after a trip through the bytes
     let back = SemanticClassStream::decode(&fixture_stream().encode().unwrap()).unwrap();
     assert_eq!(back.validate(&plan, TOL), Ok(()));
 }
@@ -415,15 +358,12 @@ fn the_fixture_validates_including_a_wall_drawn_against_the_ring_direction_and_a
 #[test]
 fn a_region_whose_boundary_is_not_closed_fails_validation() {
     let plan = Plan::new(&encode(&geometry()).unwrap().bytes);
-    // three of the four walls: the ring stops short of where it began
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(0), id(1), id(2)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::NotClosed { region: 0 }));
-    // walls that do not touch each other
     let mut s = fixture_stream();
     s.regions[1].outer = vec![id(5), id(7), id(6), id(8)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::NotClosed { region: 1 }));
-    // a single open segment is not a ring, a lone circle is
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(0)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::NotClosed { region: 0 }));
@@ -435,28 +375,21 @@ fn a_region_whose_boundary_is_not_closed_fails_validation() {
 #[test]
 fn a_ring_cannot_walk_the_same_entity_twice_even_when_it_closes_on_itself() {
     let plan = Plan::new(&encode(&geometry()).unwrap().bytes);
-    // [A, A] with A an open segment: out along A and back along A ends where it began, which is a
-    // zero-area back and forth and not a boundary
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(0), id(0)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(0) }));
-    // a repeat that is not adjacent is a repeat too
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(0), id(1), id(0), id(1), id(2), id(3)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(0) }));
-    // a closed circle as a ring of one is still fine
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(4)];
     s.regions[0].holes = vec![];
     assert_eq!(s.validate(&plan, TOL), Ok(()));
-    // and the same circle twice is not
     s.regions[0].outer = vec![id(4), id(4)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(4) }));
-    // within a hole
     let mut s = fixture_stream();
     s.regions[0].holes = vec![vec![id(4), id(4)]];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(4) }));
-    // the region index is the region's
     let mut s = fixture_stream();
     s.regions[1].outer = vec![id(5), id(5)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 1, entity: id(5) }));
@@ -468,15 +401,12 @@ fn an_entity_cannot_be_shared_between_the_outer_ring_and_a_hole_or_between_two_h
     let mut s = fixture_stream();
     s.regions[0].holes = vec![vec![id(4)], vec![id(4)]];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(4) }));
-    // outer and hole: the room's own wall used as a hole boundary
     let mut s = fixture_stream();
     s.regions[0].holes = vec![vec![id(0), id(1), id(2), id(3)]];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(0) }));
-    // the circle as both the outer ring and its own hole
     let mut s = fixture_stream();
     s.regions[0].outer = vec![id(4)];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::DuplicateEntity { region: 0, entity: id(4) }));
-    // two different regions may share an entity: a wall between a room and a corridor serves both
     let mut s = fixture_stream();
     s.regions[1].outer = vec![id(5), id(6), id(7), id(1)];
     assert_eq!(s.validate(&plan, TOL), Ok(()));
@@ -488,11 +418,9 @@ fn a_tolerance_that_is_not_finite_and_non_negative_is_refused() {
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -TOL, -f64::MIN_POSITIVE] {
         assert_eq!(fixture_stream().validate(&plan, bad), Err(RegionError::BadTolerance), "{bad}");
     }
-    // infinity must not switch the closure rule off
     let mut open = fixture_stream();
     open.regions[0].outer = vec![id(0), id(1), id(2)];
     assert_eq!(open.validate(&plan, f64::INFINITY), Err(RegionError::BadTolerance));
-    // zero is a legal, exact tolerance (the corridor's coordinates are exact; the circle's end is not)
     let mut corridor = fixture_stream();
     corridor.regions.remove(0);
     assert_eq!(corridor.validate(&plan, 0.0), Ok(()));
@@ -509,11 +437,9 @@ fn a_region_that_references_a_missing_entity_fails_validation() {
     let mut s = fixture_stream();
     s.regions[0].holes = vec![vec![id(901)]];
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::MissingEntity { entity: id(901), region: Some(0) }));
-    // the region index is the region's, not a constant: the same failure in region 1 says 1
     let mut s = fixture_stream();
     s.regions[1].outer[0] = id(903);
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::MissingEntity { entity: id(903), region: Some(1) }));
-    // an element class on an entity that is not there is refused too, and it belongs to no region
     let mut s = fixture_stream();
     s.elements[0].entity = id(902);
     assert_eq!(s.validate(&plan, TOL), Err(RegionError::MissingEntity { entity: id(902), region: None }));
@@ -521,7 +447,6 @@ fn a_region_that_references_a_missing_entity_fails_validation() {
 
 #[test]
 fn a_region_that_embeds_curve_parameters_fails_validation() {
-    // ring kind 1 is references; 2 is the word an inline curve would use, and it is refused as geometry
     let ok = raw_stream(&[raw_region(1, &[0, 1, 2, 3])]);
     assert!(SemanticClassStream::decode(&ok).is_ok());
     let inline = raw_stream(&[raw_region(2, &[0, 1, 2, 3])]);
@@ -540,8 +465,6 @@ fn a_hole_that_embeds_curve_parameters_fails_validation_too() {
         ComponentError::EmbeddedGeometry
     );
 }
-
-// ---------------------------------------------------------------- the enum is closed, the tags are explicit
 
 #[test]
 fn an_undefined_class_region_kind_or_source_tag_is_refused_never_carried_as_a_vendor_value() {
@@ -591,7 +514,6 @@ fn confidence_belongs_to_inferred_entries_only_and_lies_in_zero_to_one() {
     }
     assert!(el(SourceTag::LayerRule, Some(0.5)).encode().is_err());
     assert!(el(SourceTag::Explicit, Some(0.5)).encode().is_err());
-    // and on the way in
     assert!(
         SemanticClassStream::decode(&raw_elements(&[raw_element(0, 1, 1, 1, 0.5)])).is_err(),
         "layer-rule with confidence"
@@ -696,7 +618,6 @@ fn random_corruption_never_panics() {
         match SemanticClassStream::decode(&b) {
             Err(_) => refused += 1,
             Ok(s) => {
-                // whatever gets through is a well-formed stream: it encodes back to exactly these bytes
                 assert_eq!(s.encode().unwrap(), b, "an accepted payload is canonical");
             }
         }
@@ -704,9 +625,6 @@ fn random_corruption_never_panics() {
             changed += 1;
         }
     }
-    // a single changed byte lands in a count, a tag or an id table most of the time, so most mutants
-    // must be refused; the seed is fixed, 93 percent are refused today and the floor is 85 percent, far above
-    // the old floor of 100 in 3000
     assert!(changed > 2900, "the mutator changes the bytes ({changed})");
     assert!(
         refused * 100 > changed * 85,
@@ -714,20 +632,16 @@ fn random_corruption_never_panics() {
     );
 }
 
-// ---------------------------------------------------------------- criterion 6: a reader without support
-
 #[test]
 fn a_reader_with_no_semantic_support_still_reaches_display_fidelity_on_the_fixture() {
     let r = Registry::v1();
     let block = encode(&geometry()).unwrap().bytes;
     let set = encode_streams(&[fixture_stream().into_stream(&r).unwrap()]).unwrap();
-    // it knows every other stream, but not this one
     let reader = knows(&[ids::LAYER, ids::LINE_STYLE, ids::TEXT, ids::HATCH, ids::SOURCE_PROVENANCE]);
     let opened = read_streams(&set, &r, &reader).unwrap();
     assert!(opened.streams.is_empty());
     assert_eq!(opened.skipped.len(), 1, "reported skipped, not an error");
     assert_eq!(opened.skipped[0].reason, SkipReason::NotImplemented);
-    // all the walls, the column and the corridor linework evaluate
     let curves = decode(&block).unwrap();
     assert_eq!(curves.len(), 9);
     for (_, c) in curves {
@@ -735,8 +649,6 @@ fn a_reader_with_no_semantic_support_still_reaches_display_fidelity_on_the_fixtu
         assert!(c.bounds().is_ok());
     }
 }
-
-// ---------------------------------------------------------------- criterion 7: filter by class
 
 #[test]
 fn the_fixture_can_be_filtered_by_class() {
@@ -754,7 +666,6 @@ fn the_fixture_can_be_filtered_by_class() {
     assert_eq!(rooms[0].outer, vec![id(0), id(1), id(2), id(3)]);
     assert_eq!(rooms[0].holes, vec![vec![id(4)]]);
     assert_eq!(s.regions_of(RegionKind::Corridor).len(), 1);
-    // "show only the walls": the filtered entities are real curves in the geometry
     let plan = Plan::new(&encode(&geometry()).unwrap().bytes);
     for e in s.entities_of(ElementClass::Wall) {
         assert!(plan.endpoints(e).is_some());

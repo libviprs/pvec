@@ -296,7 +296,7 @@ Order comes from `provenance.sequence`. With it, the producer writes 23, and the
 
 ### 6.6 Text
 
-The text stream has records of an entity, an anchor, a height, a rotation and a string, and no font. The producer writes, per text-showing operator in render mode 0 (fill):
+The text stream has records of an entity, an anchor, a height, a rotation and a string, and no font; since ADR 0025 the face of each record goes in component stream 32 `text_font` beside it. The producer writes, per text-showing operator in render mode 0 (fill):
 
 * the string, decoded through the font's encoding or `/ToUnicode` (a Type0 font without `/ToUnicode` stays omitted and counted, as now);
 * the anchor, the origin of the text rendering matrix in source units, and the rotation, from the matrix;
@@ -400,7 +400,7 @@ Each issue holds its PR list as a checklist in the body and nothing else is open
 
 * Blend modes, transparency groups, knockout and overprint. `ca` and `CA` are constants; a soft mask in the graphics state (not on an image) stays reported as unsupported, as in the clip policy.
 * Line caps, joins, the miter limit. They are not in any of the 45 regions. They would be fields of a line style 3.0, and the stream has a version for that.
-* Text clipping render modes, and fonts. The stream names no font.
+* Text clipping render modes. Fonts are stream 32 `text_font` (ADR 0025), which never changes the layout this section gives.
 * Mesh shadings (types 4 to 7) and function-based shadings (type 1). Counted and reported as today.
 * Exact curves for fills. The rings are the preview flattening the server already writes; exact Bezier entities are a separate decision.
 * Anything that makes a stream required. Every one of the four is optional for good.

@@ -131,8 +131,6 @@ pub struct GmlExport {
     pub ledger: FidelityLedger,
 }
 
-// ---- the mapping table ------------------------------------------------------------------------------
-
 /// A way a PVec capability is mapped. Each variant is one row of the table in `docs/INTERCHANGE.md`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Case {
@@ -377,6 +375,7 @@ pub const MAPPING: &[MappingRow] = &[
     row!("entity_link", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("source_revision", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!("identity", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
+    row!("text_font", Component, "none", NATIVE, Unsupported, COMPONENT_REASON),
     row!(
         "raster",
         Component,
@@ -397,7 +396,6 @@ pub const MAPPING: &[MappingRow] = &[
 
 /// The row for a geometry case, which is unique per `(capability, case)`.
 fn row_of(case: Case) -> &'static MappingRow {
-    // Component rows are the only ones that share a case, and nothing emits them.
     MAPPING.iter().find(|r| r.case == case).expect("every emitted case has a row")
 }
 
@@ -419,8 +417,6 @@ pub fn mapping_table_markdown() -> String {
     }
     s
 }
-
-// ---- the export ---------------------------------------------------------------------------------------
 
 /// Exports `entities` to GML. Each entity is a curve in the source coordinates; the transform in `crs`
 /// is applied to every one before it is mapped, so the fidelity values describe the curve in the output
@@ -649,7 +645,6 @@ fn map_trimmed(c: &Curve, t: &Trimmed, budget: Budget) -> Result<Vec<Segment>, U
                     ),
                 )])
             }
-            // a trim the cut cannot represent keeps the measured polyline
             Err(_) => tessellate_segment(c, "trimmed_curve", Case::TrimmedTessellated, budget),
         },
         _ => tessellate_segment(c, "trimmed_curve", Case::TrimmedTessellated, budget),
@@ -778,8 +773,6 @@ fn knot(value: f64, multiplicity: usize) -> String {
     )
 }
 
-// ---- approximation -------------------------------------------------------------------------------------
-
 fn tessellate_segment(
     c: &Curve,
     capability: &'static str,
@@ -842,9 +835,6 @@ fn tessellate(c: &Curve, budget: f64) -> Result<(Vec<Point2>, f64), String> {
         let (pts, searched) = measure(c, &params, SAMPLES_SEARCH)?;
         if searched * BOUND_SAFETY <= budget {
             let (_, fine) = measure(c, &params, SAMPLES_FINAL)?;
-            // A bound below what the numeric policy resolves at this size and magnitude would claim a
-            // precision the coordinates do not have (a curve that is flat to the last bit measures
-            // zero), so the policy tolerance is the floor.
             let floor = floor_of(c)?;
             let bound = (fine * BOUND_SAFETY).max(floor);
             if bound <= budget {
@@ -910,8 +900,6 @@ fn point(
 ) -> Result<Point2, Unmapped> {
     r.map_err(|e| Unmapped::new(capability, format!("evaluation failed: {}", e.rule())))
 }
-
-// ---- writing -----------------------------------------------------------------------------------------
 
 /// A number as the shortest decimal that reads back to the same `f64`, with negative zero as zero.
 fn num(v: f64) -> String {

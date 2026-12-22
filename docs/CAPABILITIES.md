@@ -38,6 +38,7 @@ The STEP and GIS columns are what the semantic profile declares for each capabil
 | 28 | `entity_link` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | a URI (http, https or mailto) and a description on an entity; embeds no curve; see issue 324 |
 | 29 | `source_revision` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | what the artifact was compiled from, as the digest and length of the source, the digest of the conversion parameters and a display label, in one block of kind 12 read at open; embeds no curve; see issue 346 |
 | 30 | `identity` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | an id for each entity that survives a recompile of the same source, as a header block of kind 13 read on first use and, from the second revision of a lineage, id pages of kind 14 (deflated when that is smaller), with kinds 15 and 16 for the lookup pages and the index, and the weak list; embeds no curve; see issues 347 and 400 |
+| 32 | `text_font` | component | 1.0.0 | none | none | optional | not applicable | not applicable | 1.0.0 | none | a table of faces (family class, bold, italic and narrow, an optional weight and width, a name hint of at most 127 bytes) and runs of text records that name a face; never changes layout, embeds no curve; see issue 551 and ADR 0025 |
 
 ## Retired ids
 
