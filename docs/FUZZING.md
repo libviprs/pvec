@@ -272,3 +272,7 @@ Run on mars (native x86_64) at main 2478bdb with `tools/fuzz.sh --host mars --se
 | `fuzz_identity_carry` | 1,558,654 | 4,979 | 313 | 29 -> 433 | 561 MB |
 
 No crash, no out-of-memory, no timeout, so there is no reproducer to add to `tests/regressions/`. Each run had a 300 second budget (`-max_total_time=300`); `exec/s` is libFuzzer's own `stat::average_exec_per_sec`, which it averages on its own clock, so executions divided by it comes out a little over 300 and is not a wall time. The identity row of `docs/FREEZE-v1.md` stays NOT FROZEN: it waits on the read side at the facade root and the 1e7 run, and on the last box of issue 405 (the row updated from these runs). The three also ran 14,400 s in the issue 410 run (idn, native x86_64), see the table of the four hour run of issue 410.
+
+## Run of issue 551 (2026-12-22)
+
+`fuzz_component_streams` ran the four hour budget after the text_font round trip and its seed went in (sources at e6dcbea of pvec#552), on MARS (native x86_64) in one devq container (2 cpus, 3 GiB, no swap) with libFuzzer from nightly Rust and `cargo-fuzz` 0.13.2, with `-rss_limit_mb=2560 -timeout=10`: 14,401 s, 328,815,326 executions at 22,832 a second, peak RSS 431 MB, corpus 10 to 291 (coverage 1,356, features 2,040), no crash, no out-of-memory, no timeout. Only this target ran, and only on amd64.
