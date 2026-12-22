@@ -158,9 +158,9 @@ fn issue_352_the_freeze_record_is_dated_after_the_epic_started_and_names_the_new
 }
 
 #[test]
-fn issue_352_the_nine_crates_are_at_0_2_0() {
+fn issue_551_the_nine_crates_are_at_0_2_1() {
     for (name, m) in published() {
-        assert_eq!(m.version, "0.2.0", "{name}");
+        assert_eq!(m.version, "0.2.1", "{name}");
     }
 }
 

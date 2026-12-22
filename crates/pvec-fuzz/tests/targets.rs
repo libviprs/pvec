@@ -303,3 +303,18 @@ fn the_vector_plan_target_plans_a_directory_under_both_budgets_and_refuses_a_hur
         assert_eq!(panics(|| drop(pvec_fuzz::fuzz_vector_plan(input))), None);
     }
 }
+
+#[test]
+fn issue_551_the_component_stream_inputs_carry_a_text_font_stream_that_decodes() {
+    use pvec_capabilities::{Reader, Registry, Version, ids};
+    let registry = Registry::v1();
+    let reader = Reader { version: Version::new(1, 7, 0), implemented: vec![ids::TEXT, ids::TEXT_FONT] };
+    let carries = for_target("fuzz_component_streams", &corpus()).iter().any(|set| {
+        pvec_components::read_streams(set, &registry, &reader).is_ok_and(|opened| {
+            opened.streams.iter().any(|s| {
+                s.capability == ids::TEXT_FONT && pvec_components::TextFontStream::decode(&s.payload).is_ok()
+            })
+        })
+    });
+    assert!(carries, "no seed of fuzz_component_streams holds a text_font stream, so libFuzzer starts blind to 32");
+}
