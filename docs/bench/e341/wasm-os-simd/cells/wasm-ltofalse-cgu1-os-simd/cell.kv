@@ -1,0 +1,16 @@
+cell=wasm-ltofalse-cgu1-os-simd
+target=wasm32-wasip1
+lto=false
+codegen_units=1
+opt_level=s
+rustflags=-C target-feature=+simd128
+rustc=rustc_1.99.1_(58cf8f9c3_2026-10-13)
+cfg_target_features=bulk-memory crt-static multivalue mutable-globals nontrapping-fptoint reference-types sign-ext simd128 
+build_s=10
+wasm_opt=none
+codec_bytes=1303854
+codec_gz_bytes=404200
+tess_bytes=193124
+tess_gz_bytes=70617
+pvec_wasm_bytes=949269
+pvec_wasm_gz_bytes=283549

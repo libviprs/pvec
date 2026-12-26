@@ -1,0 +1,10 @@
+== before 2026-12-26T04:17:12Z
+mercury           colima                arm64   draining   yes       8 cpu, 12GiB            37187640KiB free  6 cpu, 4GiB  (paused)  held back: waits for disk on colima (1/1 heavy, io pressure 0%)  disk 37187640KiB free of 61742108KiB  measured cpu 2% busy, pressure 0% io 0% mem 0% load 0.39  reserved cpu 75% (6 of 8)  measured p95 75% over 15m  seats: 01a2b090-4345-72f1-a4cc-0f202823e81f rv18-ui/retnd 6 cpu  [bench]
+RUNNING      pvec-e341-native-3       heartbeat 14s ago
+depot-home-01a2b090434572f1a4cc0f202823e81f-a1.4wbt29tb2bzvrfp3m68a1iouz.wnik8iwt1ra577f4az2f0jshb 192.168.0.10:5000/depot-retnd-arm64
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard
+== after 2026-12-26T05:18:22Z
+mercury           colima                arm64   ready      yes       8 cpu, 12GiB            36969984KiB free  6 cpu, 3GiB  held back: waits for disk on colima (1/1 heavy, io pressure 0%)  disk 36969984KiB free of 61742108KiB  measured cpu 13% busy, pressure 0% io 0% mem 0% load 1.01  reserved cpu 75% (6 of 8)  measured p95 13% over 15m  seats: 01a2b0c7-98a3-75f7-87c7-701bfeeb932a nowr19-mut/retnd 6 cpu  [bench]
+RUNNING      pv-1883-egui-2           heartbeat 7s ago
+depot-home-01a2b0c798a375f787c7701bfeeb932a-a1.4wbt29tb2bzvrfp3m68a1iouz.jf5ib91dy331dh73eccygeqyi 192.168.0.10:5000/depot-retnd-arm64
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard

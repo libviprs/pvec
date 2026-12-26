@@ -1,0 +1,25 @@
+bench-queue: pvec-e341-native-3 queued as 1798257844.124847-pvec-e341-native-3-9640
+bench-queue: pvec-e341-native-3 is #2 in line
+bench-queue: pvec-e341-native-3 paused the depot bus and waits for these containers on MERCURY to finish:
+  depot-home-01a2b090434572f1a4cc0f202823e81f-a1.4wbt29tb2bzvrfp3m68a1iouz.wnik8iwt1ra577f4az2f0jshb 192.168.0.10:5000/depot-retnd-arm64
+bench-queue: pvec-e341-native-3 has the turn on mercury
+start 2026-12-26T04:17:44Z reserved=0 0GiB
+2026-12-26T04:18:20Z native-ltofalse-cgu1-o3 rep 1 done
+2026-12-26T04:18:57Z native-ltofalse-cgu16-o3 rep 1 done
+2026-12-26T04:19:33Z native-ltofat-cgu1-o3 rep 1 done
+2026-12-26T04:20:09Z native-ltofat-cgu16-o3 rep 1 done
+2026-12-26T04:20:45Z native-ltothin-cgu1-o3 rep 1 done
+2026-12-26T04:21:22Z native-ltothin-cgu16-o3 rep 1 done
+2026-12-26T04:21:58Z native-ltofalse-cgu16-o3 rep 2 done
+2026-12-26T04:22:34Z native-ltofat-cgu1-o3 rep 2 done
+2026-12-26T04:23:10Z native-ltofat-cgu16-o3 rep 2 done
+2026-12-26T04:23:46Z native-ltothin-cgu1-o3 rep 2 done
+2026-12-26T04:24:23Z native-ltothin-cgu16-o3 rep 2 done
+2026-12-26T04:24:59Z native-ltofalse-cgu1-o3 rep 2 done
+2026-12-26T04:25:35Z native-ltofat-cgu1-o3 rep 3 done
+2026-12-26T04:26:11Z native-ltofat-cgu16-o3 rep 3 done
+2026-12-26T04:26:47Z native-ltothin-cgu1-o3 rep 3 done
+2026-12-26T04:27:24Z native-ltothin-cgu16-o3 rep 3 done
+2026-12-26T04:28:00Z native-ltofalse-cgu1-o3 rep 3 done
+2026-12-26T04:28:37Z native-ltofalse-cgu16-o3 rep 3 done
+end 2026-12-26T04:28:37Z rc=0 reserved=0 0GiB

@@ -1,0 +1,10 @@
+== before 2026-12-26T04:40:51Z
+mercury           colima                arm64   draining   yes       8 cpu, 12GiB            37187640KiB free  6 cpu, 6GiB  (paused)  held back: waits for disk on colima (1/1 heavy, io pressure 0%)  disk 37187640KiB free of 61742108KiB  measured cpu 14% busy, pressure 18% io 0% mem 0% load 0.21  reserved cpu 75% (6 of 8)  measured p95 13% over 15m  seats: 01a2b0a6-65db-7419-bfce-9eff1927625f i799/busfactory cache g6b 6 cpu  [bench]
+RUNNING      pvec-e341-wasm-os-simd   heartbeat 13s ago
+depot-home-01a2b0a665db7419bfce9eff1927625f-a1.4wbt29tb2bzvrfp3m68a1iouz.pv2mqu0nsk42dq18ihzizn5h7 192.168.0.10:5000/depot-rust-arm64
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard
+== after 2026-12-26T06:20:29Z
+mercury           colima                arm64   draining   yes       8 cpu, 12GiB            36968012KiB free  0 cpu, 0GiB  (paused)  disk 36968012KiB free of 61742108KiB  measured cpu 6% busy, pressure 0% io 1% mem 0% load 0.85  measured p95 13% over 15m  [bench]
+RUNNING      pvec-e341-wasm-o3-simd-b heartbeat 13s ago
+keen_dijkstra 192.168.0.10:5000/depot-rust-arm64
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard
