@@ -17,12 +17,16 @@ case $TARGET in
     export RUSTUP_HOME=/tmp/rustup-e341
     TC=${E341_TOOLCHAIN:-1.99.1}
     rustup toolchain install "$TC" --profile minimal --target wasm32-wasip1 --target wasm32-unknown-unknown >/dev/null 2>&1
-    BV=${E341_BINARYEN:-version_123}
-    curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/$BV/binaryen-$BV-x86_64-linux.tar.gz" | tar -xz -C /tmp
+    BV=version_123
+    BT=binaryen-$BV-x86_64-linux.tar.gz
+    curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/$BV/$BT" -o "/tmp/$BT"
+    echo "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe  /tmp/$BT" | sha256sum -c - >/dev/null
+    tar -xzf "/tmp/$BT" -C /tmp
     export PATH=/tmp/binaryen-$BV/bin:$PATH
     wasm-opt --version > "$ART/wasm-opt.version"
-    NV=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v24[0-9.]*-linux-arm64.tar.xz' | head -1)
-    curl -fsSL "https://nodejs.org/dist/latest-v24.x/$NV" -o "/tmp/$NV"
+    NV=node-v24.24.0-linux-arm64.tar.xz
+    curl -fsSL "https://nodejs.org/dist/v24.24.0/$NV" -o "/tmp/$NV"
+    echo "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31  /tmp/$NV" | sha256sum -c - >/dev/null
     mkdir -p "$ART/node"
     tar -xJf "/tmp/$NV" -C "$ART/node" --strip-components=2 "${NV%.tar.xz}/bin/node"
     echo "$NV" > "$ART/node.version" ;;
