@@ -14,7 +14,9 @@ cd "$SRC"
 case $TARGET in
   native) TRIPLE=; WT= ;;
   wasm) TRIPLE=wasm32-wasip1; WT="--target wasm32-wasip1"
-    rustup target add --toolchain "$TC" wasm32-wasip1 wasm32-unknown-unknown >/dev/null
+    export RUSTUP_HOME=/tmp/rustup-e341
+    TC=${E341_TOOLCHAIN:-1.99.1}
+    rustup toolchain install "$TC" --profile minimal --target wasm32-wasip1 --target wasm32-unknown-unknown >/dev/null 2>&1
     BV=${E341_BINARYEN:-version_123}
     curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/$BV/binaryen-$BV-x86_64-linux.tar.gz" | tar -xz -C /tmp
     export PATH=/tmp/binaryen-$BV/bin:$PATH
