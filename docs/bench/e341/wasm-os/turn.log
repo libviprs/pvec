@@ -1,0 +1,126 @@
+bench-queue: pvec-e341-wasm-os-b queued as 1798260058.062059-pvec-e341-wasm-os-b-12526
+bench-queue: pvec-e341-wasm-os-b is #6 in line
+bench-queue: pvec-e341-wasm-os-b is #5 in line
+bench-queue: pvec-e341-wasm-os-b is #4 in line
+bench-queue: pvec-e341-wasm-os-b is #3 in line
+bench-queue: pvec-e341-wasm-os-b is #2 in line
+bench-queue: pvec-e341-wasm-os-b has the turn on mercury
+start 2026-12-26T06:48:21Z reserved=0 0GiB
+(node:37) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:49:07Z wasm-ltofalse-cgu1-os rep 1 done
+(node:78) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:49:54Z wasm-ltofalse-cgu1-os-wopt rep 1 done
+(node:116) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:50:35Z wasm-ltofalse-cgu16-o3 rep 1 done
+(node:154) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:51:20Z wasm-ltofalse-cgu16-os rep 1 done
+(node:195) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:52:07Z wasm-ltofalse-cgu16-os-wopt rep 1 done
+(node:236) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:52:52Z wasm-ltofat-cgu1-os rep 1 done
+(node:274) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:53:37Z wasm-ltofat-cgu1-os-wopt rep 1 done
+(node:315) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:54:23Z wasm-ltofat-cgu16-os rep 1 done
+(node:353) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:55:08Z wasm-ltofat-cgu16-os-wopt rep 1 done
+(node:394) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:55:52Z wasm-ltothin-cgu1-os rep 1 done
+(node:432) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:56:37Z wasm-ltothin-cgu1-os-wopt rep 1 done
+(node:473) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:57:23Z wasm-ltothin-cgu16-os rep 1 done
+(node:511) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:58:09Z wasm-ltothin-cgu16-os-wopt rep 1 done
+(node:553) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:58:57Z wasm-ltofalse-cgu1-os-wopt rep 2 done
+(node:591) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T06:59:38Z wasm-ltofalse-cgu16-o3 rep 2 done
+(node:632) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:00:25Z wasm-ltofalse-cgu16-os rep 2 done
+(node:673) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:01:13Z wasm-ltofalse-cgu16-os-wopt rep 2 done
+(node:711) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:01:59Z wasm-ltofat-cgu1-os rep 2 done
+(node:752) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:02:44Z wasm-ltofat-cgu1-os-wopt rep 2 done
+(node:790) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:03:30Z wasm-ltofat-cgu16-os rep 2 done
+(node:831) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:04:17Z wasm-ltofat-cgu16-os-wopt rep 2 done
+(node:872) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:05:04Z wasm-ltothin-cgu1-os rep 2 done
+(node:910) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:05:50Z wasm-ltothin-cgu1-os-wopt rep 2 done
+(node:951) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:06:37Z wasm-ltothin-cgu16-os rep 2 done
+(node:992) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:07:22Z wasm-ltothin-cgu16-os-wopt rep 2 done
+(node:1030) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:08:10Z wasm-ltofalse-cgu1-os rep 2 done
+(node:1069) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:08:51Z wasm-ltofalse-cgu16-o3 rep 3 done
+(node:1110) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:09:36Z wasm-ltofalse-cgu16-os rep 3 done
+(node:1151) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:10:22Z wasm-ltofalse-cgu16-os-wopt rep 3 done
+(node:1189) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:11:06Z wasm-ltofat-cgu1-os rep 3 done
+(node:1230) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:11:53Z wasm-ltofat-cgu1-os-wopt rep 3 done
+(node:1268) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:12:39Z wasm-ltofat-cgu16-os rep 3 done
+(node:1309) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:13:24Z wasm-ltofat-cgu16-os-wopt rep 3 done
+(node:1347) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:14:10Z wasm-ltothin-cgu1-os rep 3 done
+(node:1388) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:14:57Z wasm-ltothin-cgu1-os-wopt rep 3 done
+(node:1429) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:15:44Z wasm-ltothin-cgu16-os rep 3 done
+(node:1467) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:16:29Z wasm-ltothin-cgu16-os-wopt rep 3 done
+(node:1508) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:17:15Z wasm-ltofalse-cgu1-os rep 3 done
+(node:1549) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-26T07:18:02Z wasm-ltofalse-cgu1-os-wopt rep 3 done
+end 2026-12-26T07:18:03Z rc=0 reserved=0 0GiB

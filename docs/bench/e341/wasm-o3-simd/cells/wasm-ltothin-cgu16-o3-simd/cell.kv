@@ -1,0 +1,16 @@
+cell=wasm-ltothin-cgu16-o3-simd
+target=wasm32-wasip1
+lto=thin
+codegen_units=16
+opt_level=3
+rustflags=-C target-feature=+simd128
+rustc=rustc_1.99.1_(58cf8f9c3_2026-10-13)
+cfg_target_features=bulk-memory crt-static multivalue mutable-globals nontrapping-fptoint reference-types sign-ext simd128 
+build_s=8
+wasm_opt=none
+codec_bytes=1362901
+codec_gz_bytes=439767
+tess_bytes=187363
+tess_gz_bytes=70454
+pvec_wasm_bytes=883985
+pvec_wasm_gz_bytes=293834

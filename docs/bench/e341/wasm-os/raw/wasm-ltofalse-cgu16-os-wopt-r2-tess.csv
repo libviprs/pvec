@@ -1,0 +1,4 @@
+curve,platform,host,controls,vertices,tessellate_ms,tessellate_into_ms,into_over_tessellate
+cubic,wasm32-node,mercury,10000,9998,4.4878,4.4212,0.985
+degree7,wasm32-node,mercury,10000,9994,43.9847,50.1306,1.140
+rational-cubic,wasm32-node,mercury,10000,9998,4.7622,4.7205,0.991

@@ -1,0 +1,41 @@
+(node:833) ExperimentalWarning: WASI is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+running 1 test
+test print_the_codec_measurement ... MEASUREMENT-BEGIN
+host: wasm32 
+| fixture | block kind | codec | blocks | raw bytes | stored bytes | ratio | compress MB/s | decompress MB/s | XXH3 of the stored bytes, % of decode time |
+|---|---|---|---|---|---|---|---|---|---|
+| plan-like-200k | hot | lz4 | 1173 | 12057624 | 6959379 | 0.577 | 446 | 2415 | 6.4 |
+| plan-like-200k | hot | deflate | 1173 | 12057624 | 4119723 | 0.342 | 17 | 277 | 0.4 |
+| spline-heavy-20k | hot | lz4 | 40 | 801280 | 164567 | 0.205 | 1949 | 2111 | 1.8 |
+| spline-heavy-20k | hot | deflate | 40 | 801280 | 70679 | 0.088 | 44 | 852 | 0.4 |
+| spline-heavy-20k | records | lz4 | 19 | 640608 | 245223 | 0.383 | 622 | 2596 | 3.9 |
+| spline-heavy-20k | records | deflate | 19 | 640608 | 105197 | 0.164 | 23 | 657 | 0.4 |
+| spline-heavy-20k | arena | lz4 | 95 | 2451664 | 898901 | 0.367 | 574 | 2522 | 3.6 |
+| spline-heavy-20k | arena | deflate | 95 | 2451664 | 426633 | 0.174 | 22 | 503 | 0.4 |
+| with-streams-50k | hot | lz4 | 98 | 2003136 | 412254 | 0.206 | 2042 | 2099 | 1.9 |
+| with-streams-50k | hot | deflate | 98 | 2003136 | 182366 | 0.091 | 44 | 802 | 0.3 |
+| with-streams-50k | components | lz4 | 1 | 541536 | 233058 | 0.430 | 643 | 2382 | 3.9 |
+| with-streams-50k | components | deflate | 1 | 541536 | 115126 | 0.213 | 16 | 525 | 0.4 |
+| corpus-r0-open (16 fixtures) | hot | lz4 | 19 | 1904 | 1112 | 0.584 | 273 | 983 | 19.1 |
+| corpus-r0-open (16 fixtures) | hot | deflate | 19 | 1904 | 1180 | 0.620 | 14 | 29 | 0.5 |
+| corpus-r0-open (16 fixtures) | records | lz4 | 9 | 576 | 332 | 0.576 | 283 | 765 | 18.6 |
+| corpus-r0-open (16 fixtures) | records | deflate | 9 | 576 | 321 | 0.557 | 11 | 20 | 0.5 |
+| corpus-r0-open (16 fixtures) | arena | lz4 | 45 | 3440 | 1942 | 0.565 | 267 | 796 | 14.3 |
+| corpus-r0-open (16 fixtures) | arena | deflate | 45 | 3440 | 1598 | 0.465 | 13 | 24 | 0.4 |
+| corpus-r0-open (16 fixtures) | components | lz4 | 1 | 104 | 91 | 0.875 | 268 | 963 | 22.2 |
+| corpus-r0-open (16 fixtures) | components | deflate | 1 | 104 | 68 | 0.654 | 12 | 24 | 0.6 |
+
+REVERSAL-CHECK (the three generated fixtures) under: the worst XXH3 share is 6.4% of decode time (plan-like-200k hot lz4), threshold 25%
+REVERSAL-CHECK (all rows, tiny corpus blocks too) under: the worst XXH3 share is 22.2% of decode time (corpus-r0-open (16 fixtures) components lz4), threshold 25%
+| hash | MB/s over the largest fixture |
+|---|---|
+| XXH3-64 | 26514 |
+| SHA-256 (the safe implementation in `integrity.rs`) | 191 |
+
+MEASUREMENT-END
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 32.46s
+

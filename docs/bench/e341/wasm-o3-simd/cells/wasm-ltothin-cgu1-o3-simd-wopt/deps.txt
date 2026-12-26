@@ -1,0 +1,16 @@
+lz4_flex feature "alloc"
+lz4_flex feature "safe-decode"
+lz4_flex feature "safe-encode"
+lz4_flex feature "std"
+lz4_flex v0.14.0
+miniz_oxide feature "default"
+miniz_oxide feature "with-alloc"
+miniz_oxide v0.9.1
+miniz_oxide v0.9.1 (*)
+xxhash-rust feature "xxh3"
+xxhash-rust v0.8.19
+xxhash-rust has a path for target_feature = "avx2"
+xxhash-rust has a path for target_feature = "avx512f"
+xxhash-rust has a path for target_feature = "neon"
+xxhash-rust has a path for target_feature = "simd128"
+xxhash-rust has a path for target_feature = "sse2"
