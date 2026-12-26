@@ -6,7 +6,7 @@ RES=${3:?result directory}
 shift 3
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$RES/raw"
-if [ $# -gt 0 ]; then CELLS=("$@"); else CELLS=($(ls "$ART" | grep -E '^(native|wasm)-' )); fi
+if [ $# -gt 0 ]; then CELLS=("$@"); else CELLS=($(cd "$ART" && for C in native-* wasm-*; do if [ -d "$C" ]; then echo "$C"; fi; done)); fi
 NODE=$ART/node/node
 ( while :; do echo "$(date +%s) $(cut -d' ' -f1-3 /proc/loadavg)" >> "$RES/load.samples"; sleep 10; done ) & LS=$!
 trap 'kill $LS 2>/dev/null || true' EXIT
