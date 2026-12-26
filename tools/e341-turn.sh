@@ -22,7 +22,7 @@ INNER="set -euo pipefail
 '$DH' d mercury run --rm -i --platform linux/arm64 --network none -v $VOL:/w alpine:3.20 sh -c 'mkdir -p /w/out/e341-art && tar xzf - -C /w/out/e341-art' < '$TARBALL'
 echo \"start \$(date -u +%FT%TZ)\"
 rc=0
-'$DH' d mercury run --rm --platform linux/arm64 --network none --pull never --memory 8g --memory-swap 8g -v $VOL:/tmp/pvsrc -w /tmp/pvsrc '$IMAGE' bash tools/e341-measure.sh out/e341-art $REPS out/e341-res $* || rc=\$?
+'$DH' d mercury run --rm --platform linux/arm64 --network none --pull never -u 0 --memory 8g --memory-swap 8g -v $VOL:/tmp/pvsrc -w /tmp/pvsrc '$IMAGE' bash tools/e341-measure.sh out/e341-art $REPS out/e341-res $* || rc=\$?
 echo \"end \$(date -u +%FT%TZ) rc=\$rc\"
 '$DH' d mercury run --rm --platform linux/arm64 --network none -v $VOL:/w alpine:3.20 tar czf - -C /w/out e341-res > '$OUT/res.tar.gz' || true
 '$DH' d mercury volume rm -f $VOL >/dev/null || true
