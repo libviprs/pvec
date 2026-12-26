@@ -33,7 +33,9 @@ echo \"end \$(date -u +%FT%TZ) rc=\$rc reserved=\$(reserved)\"
 '$DH' d mercury volume rm -f $VOL >/dev/null || true
 exit \$rc"
 rc=0
-"$BQ" run "$JOB" -- bash -c "$INNER" 2>&1 | tee "$OUT/turn.log" || rc=$?
+"$BQ" run "$JOB" -- bash -c "$INNER" 2>&1 | tee "$OUT/turn.log" || true
+rc=$(sed -n 's/^end .* rc=\([0-9]*\).*/\1/p' "$OUT/turn.log" | tail -1)
+rc=${rc:-9}
 quiet after >> "$OUT/quiet.txt"
 [ -s "$OUT/res.tar.gz" ] && tar xzf "$OUT/res.tar.gz" -C "$OUT"
 echo "turn $JOB rc=$rc, rows in $OUT/e341-res/rows.csv"

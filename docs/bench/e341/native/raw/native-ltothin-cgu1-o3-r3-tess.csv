@@ -1,0 +1,4 @@
+curve,platform,host,controls,vertices,tessellate_ms,tessellate_into_ms,into_over_tessellate
+cubic,linux-aarch64,mercury,10000,9998,1.2251,1.2101,0.988
+degree7,linux-aarch64,mercury,10000,9994,11.2160,11.2125,1.000
+rational-cubic,linux-aarch64,mercury,10000,9998,1.7312,1.6991,0.981

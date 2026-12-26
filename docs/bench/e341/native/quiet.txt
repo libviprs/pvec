@@ -1,0 +1,10 @@
+== before 2026-12-26T04:04:03Z
+mercury           colima                arm64   draining   yes       8 cpu, 12GiB            35245480KiB free  6 cpu, 6GiB  (paused)  held back: waits for disk on colima (1/1 heavy, io pressure 6%)  disk 35245480KiB free of 61742108KiB  measured cpu 19% busy, pressure 0% io 6% mem 0% load 4.47  reserved cpu 75% (6 of 8)  measured p95 82% over 15m  seats: 01a2b07a-4647-758f-9c95-3a0dbf019e04 rev819/busfactory cache rev819r2-regarm 6 cpu  [bench]
+RUNNING      pv-w1885-m2-prep         heartbeat 0s ago
+depot-home-01a2b07a4647758f9c953a0dbf019e04-a1.4wbt29tb2bzvrfp3m68a1iouz.i79h21sw5x5bkohgizeowm2rm 192.168.0.10:5000/depot-rust-arm64
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard
+== after 2026-12-26T04:28:41Z
+mercury           colima                arm64   draining   yes       8 cpu, 12GiB            37122956KiB free  0 cpu, 0GiB  (paused)  disk 37122956KiB free of 61742108KiB  measured cpu 13% busy, pressure 0% io 0% mem 0% load 1.11  measured p95 13% over 15m  [bench]
+RUNNING      pvec-e341-wasm-o3        heartbeat 8s ago
+eager_heyrovsky alpine:3.20
+depot-guard-colima.1.oenx76tt1b41uxp24w0i0q6ri 192.168.0.10:5000/depot-guard
