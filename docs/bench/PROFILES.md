@@ -90,7 +90,7 @@ What the 48 cells say:
 - **opt-level s loses badly on speed.** At `lto = false` LZ4 decode drops from about 2050 to about 245 MB/s (8x slower), XXH3 from 16,300 to 5,800, degree 7 tessellation from 11.7 to 49 ms. Fat LTO pulls LZ4 back to about 1030 MB/s, still half the reference. That's the cell #399 recommended (`fat-cgu1-opts`), and it was a loss there too once a faster reference is in the room.
 - **LTO and codegen units barely matter on wasm.** Without simd128, fat LTO with one codegen unit is the best LZ4 cell (+9 percent) but it costs 12 percent on XXH3, so it lost; thin and fat LTO both cost 11 to 13 percent on XXH3.
 - **wasm-opt is a size tool here.** `-O3` moves speed by a few percent either way. On size it takes `pvec-wasm` from 902293 to 687557 bytes, but stripping the name section alone already gets to 733746, so the optimiser's own share is about 6 percent. Gzipped it's 298477 down to 274427.
-- **Smallest module.** opt-level s with `wasm-opt -Oz` is the smallest: 576251 bytes, 240283 gzipped (-19 percent on the reference's 298477). It costs half the LZ4 decode speed even with fat LTO, so it's only for a consumer that ships bytes and decodes little.
+- **Smallest module.** opt-level s with `wasm-opt -Oz` is the smallest: 576251 bytes, 240283 gzipped (19 percent under the reference's 298477). It costs half the LZ4 decode speed even with fat LTO, so it's only for a consumer that ships bytes and decodes little.
 
 ## The dependencies' own SIMD paths, per cell
 
@@ -128,7 +128,7 @@ CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 RUSTFLAGS="-C target-feature=+simd128" car
 wasm-opt -O3 pvec_wasm.wasm -o pvec_wasm.wasm
 ```
 
-That's `wasm-ltofalse-cgu1-o3-simd-wopt`, the best cell: LZ4 decode 22 percent faster, XXH3 61 percent faster, tessellation 25 to 30 percent faster, and the module -28 percent on bytes (650644) and -12 percent gzipped (261172). The codegen units and LTO are secondary: the 16 codegen unit twin `wasm-ltofalse-cgu16-o3-simd-wopt` also wins (+18 percent on LZ4), and every simd128 cell at opt-level 3 sits within a few percent of the best. simd128 needs a runtime with fixed-width SIMD (every current browser engine and node 16.4 or later). For a runtime without it, build two modules or drop the `RUSTFLAGS` line and keep the rest; the release defaults are then as good as anything I measured.
+That's `wasm-ltofalse-cgu1-o3-simd-wopt`, the best cell: LZ4 decode 22 percent faster, XXH3 61 percent faster, tessellation 25 to 30 percent faster, and the module 28 percent smaller (650644 bytes) and 12 percent smaller gzipped (261172). The codegen units and LTO are secondary: the 16 codegen unit twin `wasm-ltofalse-cgu16-o3-simd-wopt` also wins (+18 percent on LZ4), and every simd128 cell at opt-level 3 sits within a few percent of the best. simd128 needs a runtime with fixed-width SIMD (every current browser engine and node 16.4 or later). For a runtime without it, build two modules or drop the `RUSTFLAGS` line and keep the rest; the release defaults are then as good as anything I measured.
 
 Don't use `opt-level = "s"` or `"z"` for PVec on wasm unless size is all you care about: it makes LZ4 decode 2x to 8x slower and tessellation up to 4x slower. If it is, opt-level s with `wasm-opt -Oz` gives the smallest module (240283 bytes gzipped). This replaces the wasm paragraph of #399, which recommended opt-level s on one repetition.
 
