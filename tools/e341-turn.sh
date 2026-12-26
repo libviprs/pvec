@@ -15,15 +15,20 @@ IMAGE=${E341_IMAGE:-192.168.0.10:5000/depot-rust-arm64@sha256:eb5e1d6e54b0a20d32
 VOL=$JOB
 mkdir -p "$OUT"
 quiet() { echo "== $1 $(date -u +%FT%TZ)"; busfactory depot buses 2>&1 | grep -E '^mercury ' || true; "$BQ" status 2>&1 || true; "$DH" d mercury ps --format '{{.Names}} {{.Image}}' 2>&1 || true; }
+reserved() { busfactory depot buses 2>/dev/null | awk '$1 == "mercury" { for (i = 1; i <= NF; i++) if ($i == "cpu," && $(i+1) ~ /GiB$/ && $(i-1) ~ /^[0-9.]+$/) r = $(i-1) " " $(i+1); print r }' | tail -1; }
 quiet before > "$OUT/quiet.txt"
+( while :; do echo "$(date -u +%FT%TZ) $(busfactory depot buses 2>/dev/null | grep -E '^mercury ' | cut -c1-260)" >> "$OUT/buses.samples"; sleep 20; done ) & SAMPLER=$!
+trap 'kill $SAMPLER 2>/dev/null || true' EXIT
+export -f reserved
 INNER="set -euo pipefail
 '$DH' d mercury volume create $VOL >/dev/null
 (cd '$ROOT' && git ls-files -co --exclude-standard -z | xargs -0 tar cf -) | '$DH' d mercury run --rm -i --platform linux/arm64 --network none -v $VOL:/w alpine:3.20 tar xf - -C /w
 '$DH' d mercury run --rm -i --platform linux/arm64 --network none -v $VOL:/w alpine:3.20 sh -c 'mkdir -p /w/out/e341-art && tar xzf - -C /w/out/e341-art' < '$TARBALL'
-echo \"start \$(date -u +%FT%TZ)\"
+R=\$(reserved); case \"\$R\" in *' '0GiB|'0 0GiB') ;; *) echo \"mercury has reserved seats (\$R), giving the turn back unmeasured\"; '$DH' d mercury volume rm -f $VOL >/dev/null || true; exit 5 ;; esac
+echo \"start \$(date -u +%FT%TZ) reserved=\$R\"
 rc=0
 '$DH' d mercury run --rm --platform linux/arm64 --network none --pull never -u 0 --memory 8g --memory-swap 8g -v $VOL:/tmp/pvsrc -w /tmp/pvsrc '$IMAGE' bash tools/e341-measure.sh out/e341-art $REPS out/e341-res $* || rc=\$?
-echo \"end \$(date -u +%FT%TZ) rc=\$rc\"
+echo \"end \$(date -u +%FT%TZ) rc=\$rc reserved=\$(reserved)\"
 '$DH' d mercury run --rm --platform linux/arm64 --network none -v $VOL:/w alpine:3.20 tar czf - -C /w/out e341-res > '$OUT/res.tar.gz' || true
 '$DH' d mercury volume rm -f $VOL >/dev/null || true
 exit \$rc"
