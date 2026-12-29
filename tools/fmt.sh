@@ -15,6 +15,6 @@ for d in spikes/*/; do
 done
 mkdir -p fmt-out
 find crates tests spikes -name "*.rs" -not -path "*/target/*" | tar -cf fmt-out/fmt.tar -T -
-' fmt "$TOOLCHAIN" | jq -r .passenger.id)
+' fmt "$TOOLCHAIN" | sed -n 's/.*"passenger":{[^}]*"id":"\([^"]*\)".*/\1/p' | head -n 1)
 busfactory depot parcels fetch --output "$out" "$passenger"
 tar -xf "$(find "$out" -name fmt.tar | head -n 1)" -C "$ROOT"
