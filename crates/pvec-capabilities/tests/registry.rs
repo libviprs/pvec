@@ -49,7 +49,11 @@ fn the_v1_registry_is_valid_and_its_ids_are_dense_unique_and_pinned() {
     ids.extend(r.retired().iter().map(|x| x.id.get()));
     ids.sort();
     let n = ids.len() as u32;
-    assert_eq!(ids, (1..=n).collect::<Vec<_>>(), "live and retired ids together are dense and none is used twice");
+    assert_eq!(
+        ids,
+        (1..=n).collect::<Vec<_>>(),
+        "live and retired ids together are dense and none is used twice"
+    );
     let mut names: Vec<&str> = r.entries().iter().map(|c| c.name).collect();
     names.sort();
     names.dedup();
