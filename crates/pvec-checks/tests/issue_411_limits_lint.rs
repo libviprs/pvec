@@ -73,6 +73,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "crates/pvec-container/src/identity.rs",
+        "entities.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
+    ),
+    (
+        "crates/pvec-container/src/identity.rs",
         "countasusize",
         "the entity count of the file taken from the directory after LIMIT-07 and LIMIT-08 held it, and the identity table is charged to the accountant (E3.8)",
     ),
@@ -130,6 +135,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "crates/pvec-container/src/engine.rs",
         "self.entries.len()",
         "the block directory entries, whose count LIMIT-06 held before the directory was parsed",
+    ),
+    (
+        "crates/pvec-container/src/reader.rs",
+        "ids.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
+    ),
+    (
+        "crates/pvec-container/src/reader.rs",
+        "ids.len()",
+        "sized by a slice or collection already in memory that the caller owns, not by a count read from the file",
     ),
     (
         "crates/pvec-container/src/reader.rs",
