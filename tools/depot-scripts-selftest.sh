@@ -96,11 +96,11 @@ if [ $rc = 3 ]; then pass; else fail "exit $rc, wanted 3"; fi
 name=msrv_is_one_passenger_with_the_declared_toolchain
 reset
 msrv=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' "$T/tree/Cargo.toml" | head -1)
-"$T/tree/tools/msrv.sh" >"$T/out" 2>&1; rc=$?
+"$T/tree/tools/msrv.sh" --no-fail-fast >"$T/out" 2>&1; rc=$?
 if [ $rc != 0 ]; then fail "exit $rc: $(head -n 3 "$T/out")"
 elif expect_one_depot_run unit-test pvec-msrv; then
   call=$(depot_runs)
-  if [ -n "$msrv" ] && has_arg "$call" "$msrv" && body_has "$call" 'toolchain install' && body_has "$call" 'cargo test --workspace --locked'; then pass
+  if [ -n "$msrv" ] && has_arg "$call" "$msrv" && has_arg "$call" --no-fail-fast && body_has "$call" 'toolchain install' && body_has "$call" 'cargo test --workspace --locked'; then pass
   else fail "the declared '$msrv' is not the toolchain, or the test line is missing"; fi
 fi
 

@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Runs `cargo fmt --all` on MARS in a container and copies the formatted Rust sources back,
-# so rustfmt never has to exist on this machine.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-NAS_SH=${NAS_SH:-$ROOT/../tools/nas.sh}
-NAS=${NAS:-devshell@192.168.0.100}
-WORK=${WORK:-/work/nas-work}
-IMAGE=${1:-pvec-rust:1.99.1}
-NAME=pvec-fmt-$$
-trap '"$NAS_SH" clean "$NAME" >/dev/null 2>&1 || true' EXIT
-"$NAS_SH" push "$ROOT" "$NAME"
-"$NAS_SH" run "$NAME" "$IMAGE" "export CARGO_HOME=/tmp/cargo; cargo fmt --all; cargo generate-lockfile >/dev/null 2>&1; for d in spikes/*/; do [ -f \$d/Cargo.toml ] && (cd \$d && cargo fmt && cargo generate-lockfile >/dev/null 2>&1); done; true"
-dirs=$(cd "$ROOT" && ls -d crates tests spikes 2>/dev/null | tr '\n' ' ' || true)
-ssh -o BatchMode=yes -o LogLevel=ERROR "$NAS" "cd $WORK/$NAME && tar -cf - $dirs Cargo.lock" | tar -xf - -C "$ROOT"
+TOOLCHAIN=${1:-1.99.1}
+cd "$ROOT"
+out=$(mktemp -d "${TMPDIR:-/tmp}/pvec-fmt.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+passenger=$(busfactory depot run --json --profile lint --image rust --platform amd64 --project pvec --cache-key pvec-fmt --timeout 20m --require-parcel fmt-out/fmt.tar -- bash -ec '
+toolchain=$1
+rustup toolchain install "$toolchain" --profile minimal -c rustfmt >/dev/null
+export RUSTUP_TOOLCHAIN=$toolchain
+cargo fmt --all
+for d in spikes/*/; do
+  if [ -f "$d/Cargo.toml" ]; then (cd "$d" && cargo fmt); fi
+done
+mkdir -p fmt-out
+find crates tests spikes -name "*.rs" -not -path "*/target/*" | tar -cf fmt-out/fmt.tar -T -
+' fmt "$TOOLCHAIN" | jq -r .passenger.id)
+busfactory depot parcels fetch --output "$out" "$passenger"
+tar -xf "$(find "$out" -name fmt.tar | head -n 1)" -C "$ROOT"
