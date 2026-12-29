@@ -128,5 +128,79 @@ elif expect_one_depot_run lint pvec-fmt; then
   if [ "$(cat "$T/tree/crates/demo/src/lib.rs")" = 'fn main() {}' ]; then pass; else fail "the formatted source did not come back"; fi
 fi
 
+mkdir -p "$T/execfakes" "$T/run/tools"
+cat > "$T/execfakes/busfactory" <<'FAKE'
+#!/usr/bin/env bash
+while [ $# -gt 0 ] && [ "$1" != -- ]; do
+  if [ "$1" = --env ]; then export "$2"; fi
+  shift 2
+done
+shift
+exec "$@"
+FAKE
+cat > "$T/execfakes/cargo" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s|%s\n' "$(basename "$PWD")" "$*" >> "$RUN_LOG/cargo.log"
+if [ "$(basename "$PWD")" = "${CARGO_FAIL:-}" ] && [ "$1" = test ]; then exit 101; fi
+exit 0
+FAKE
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/execfakes/rustup"
+printf '#!/usr/bin/env bash\necho rustc-standin\n' > "$T/execfakes/rustc"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$T/execfakes/pkg-config"
+chmod +x "$T/execfakes/"*
+cp "$REPO/tools/gate.sh" "$T/run/tools/gate.sh"
+for s in exponent-check compat-old-reader; do printf '#!/usr/bin/env bash\necho %s-standin\n' "$s" > "$T/run/tools/$s.sh"; done
+chmod +x "$T/run/tools/"*.sh
+for d in aaa-ok bad-spike step-hdf step-hdf-wasm tier0; do mkdir -p "$T/run/spikes/$d"; done
+mkdir -p "$T/hdf5/include"
+: > "$T/hdf5/include/hdf5.h"
+
+run_gate_body() {
+  rm -rf "$T/runlog"; mkdir -p "$T/runlog"
+  env -u HDF5_DIR -u PVEC_GATE_REQUIRE_HDF5 -u CARGO_FAIL RUN_LOG="$T/runlog" PATH="$T/execfakes:$PATH" "$@" "$T/run/tools/gate.sh" >"$T/runlog/out" 2>&1
+}
+ran() { grep -q -F -x -- "$1" "$T/runlog/cargo.log"; }
+named_lines() { grep -c -F 'needs busfactory#874' "$T/runlog/out" || true; }
+
+name=gate_body_without_headers_names_the_hdf5_spike_and_still_runs_every_step
+run_gate_body; rc=$?
+if [ $rc != 0 ]; then fail "exit $rc: $(tail -n 3 "$T/runlog/out")"
+elif ran 'step-hdf|test --locked'; then fail "step-hdf ran without the headers"
+elif ! ran 'step-hdf-wasm|test --locked'; then fail "step-hdf-wasm did not run"
+elif ! ran 'tier0|test --locked'; then fail "tier0 did not run"
+elif ! ran "$(basename "$T/run")|build -p pvec-geometry -p pvec-container --target wasm32-unknown-unknown --locked"; then fail "the wasm32 build did not run"
+elif [ "$(named_lines)" -lt 2 ]; then fail "the named line is not printed twice, got $(named_lines)"
+elif ! grep -q -F 'NOT RUN' "$T/runlog/out"; then fail "the closing line does not say a spike was not run"
+else pass; fi
+
+name=gate_body_collects_a_failing_spike_and_fails
+run_gate_body CARGO_FAIL=bad-spike; rc=$?
+if [ $rc = 0 ]; then fail "exit 0 with a failing spike"
+elif ! ran 'tier0|test --locked'; then fail "tier0 did not run after the failing spike"
+elif ! ran "$(basename "$T/run")|build -p pvec-geometry -p pvec-container --target wasm32-unknown-unknown --locked"; then fail "the wasm32 build did not run"
+elif ! grep -q -F 'FAILED spikes/bad-spike/' "$T/runlog/out"; then fail "the failing spike is not named"
+elif [ "$(named_lines)" -lt 2 ]; then fail "the named line is missing"
+else pass; fi
+
+name=gate_body_fails_on_missing_headers_when_the_flag_is_set
+run_gate_body PVEC_GATE_REQUIRE_HDF5=1; rc=$?
+if [ $rc = 0 ]; then fail "exit 0 with PVEC_GATE_REQUIRE_HDF5=1 and no headers"
+elif ! ran 'tier0|test --locked'; then fail "tier0 did not run"
+elif [ "$(named_lines)" -lt 2 ]; then fail "the named line is missing"
+else pass; fi
+
+name=gate_body_runs_step_hdf_when_the_headers_are_there
+run_gate_body HDF5_DIR="$T/hdf5"; rc=$?
+if [ $rc != 0 ]; then fail "exit $rc: $(tail -n 3 "$T/runlog/out")"
+elif ! ran 'step-hdf|test --locked'; then fail "step-hdf did not run"
+elif [ "$(named_lines)" != 0 ]; then fail "the named line is printed with the headers present"
+else pass; fi
+
+name=gate_body_fails_when_step_hdf_fails_with_the_headers
+run_gate_body HDF5_DIR="$T/hdf5" CARGO_FAIL=step-hdf; rc=$?
+if [ $rc = 0 ]; then fail "exit 0 with a failing step-hdf"
+elif ! ran 'tier0|test --locked'; then fail "tier0 did not run after it"
+else pass; fi
+
 [ $fails = 0 ] || { echo "$fails failed" >&2; exit 1; }
 echo "all passed"
