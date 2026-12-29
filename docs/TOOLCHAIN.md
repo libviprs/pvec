@@ -20,5 +20,5 @@ Rules that go with it:
 - Cargo.lock is committed. Library crates have no dependency that a spike introduced.
 
 The MSRV claim is only as good as the last run that built with it. `tools/msrv.sh` builds and tests
-the workspace with the declared MSRV toolchain on MARS (native x86_64). The latest run, on the commit
+the workspace with the declared MSRV toolchain in one busfactory depot passenger (amd64). The latest run, on the commit
 that introduced this file, used rustc 1.85 and passed all checks. The gate itself runs on 1.99.1.
