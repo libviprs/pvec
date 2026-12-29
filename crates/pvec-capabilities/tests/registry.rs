@@ -41,10 +41,15 @@ fn section(number: u32, constructs: &str) -> ProfileSection {
 #[test]
 fn the_v1_registry_is_valid_and_its_ids_are_dense_unique_and_pinned() {
     let r = Registry::v1();
-    let ids: Vec<u32> = r.entries().iter().map(|c| c.id.get()).collect();
+    let live: Vec<u32> = r.entries().iter().map(|c| c.id.get()).collect();
+    assert!(live.len() >= 13, "the thirteen profile capabilities are registered");
+    assert!(live.windows(2).all(|w| w[0] < w[1]), "live ids are in order and unique");
+    assert!(live.contains(&32), "text_font (32) is registered");
+    let mut ids = live.clone();
+    ids.extend(r.retired().iter().map(|x| x.id.get()));
+    ids.sort();
     let n = ids.len() as u32;
-    assert!(n >= 13, "the thirteen profile capabilities are registered");
-    assert_eq!(ids, (1..=n).collect::<Vec<_>>(), "ids are dense and in order");
+    assert_eq!(ids, (1..=n).collect::<Vec<_>>(), "live and retired ids together are dense and none is used twice");
     let mut names: Vec<&str> = r.entries().iter().map(|c| c.name).collect();
     names.sort();
     names.dedup();
