@@ -21,4 +21,4 @@ Rules that go with it:
 
 The MSRV claim is only as good as the last run that built with it. `tools/msrv.sh` builds and tests
 the workspace with the declared MSRV toolchain in one busfactory depot passenger (amd64). The latest run, on the commit
-that introduced this file, used rustc 1.85 and passed all checks. The gate itself runs on 1.99.1.
+that introduced this file, used rustc 1.85 and passed all checks. The gate itself runs on 1.99.1. The rust alias has no libhdf5 headers, so `tools/gate.sh` does not run `spikes/step-hdf` there: it prints `needs busfactory#874` and says it again in its closing summary, and `PVEC_GATE_REQUIRE_HDF5=1` turns that into a failure.
